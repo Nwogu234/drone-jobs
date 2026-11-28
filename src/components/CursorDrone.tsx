@@ -12,13 +12,14 @@ const DAMPING = 0.8;
 /**
  * A small drone tethered to the mouse pointer. It lags behind, swings and
  * settles, the way a balloon follows a child who is running with it.
- * Decoration only: desktop pointers only, off under reduced motion, and it
- * never catches clicks.
+ * Its light blinks when the visitor clicks. Decoration only: desktop pointers
+ * only, off under reduced motion, and it never catches clicks.
  */
 export default function CursorDrone() {
   const layerRef = useRef<SVGSVGElement>(null);
   const droneRef = useRef<SVGGElement>(null);
   const stringRef = useRef<SVGPathElement>(null);
+  const signalRef = useRef<SVGGElement>(null);
 
   useEffect(() => {
     const layer = layerRef.current;
@@ -73,15 +74,29 @@ export default function CursorDrone() {
       if (!frame) frame = window.requestAnimationFrame(tick);
     };
 
+    // A click makes the drone's light blink twice and sends out a ring, so the
+    // visitor sees that the site registered what they did.
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || !started) return;
+      const signal = signalRef.current;
+      if (!signal) return;
+      signal.classList.remove("dj-click");
+      // Reading the box restarts the animation when clicks come quickly.
+      void signal.getBoundingClientRect();
+      signal.classList.add("dj-click");
+    };
+
     const onLeave = () => {
       layer.style.opacity = "0";
     };
 
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     window.addEventListener("blur", onLeave);
     return () => {
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("blur", onLeave);
       if (frame) window.cancelAnimationFrame(frame);
@@ -115,7 +130,10 @@ export default function CursorDrone() {
         </g>
         {/* Body */}
         <rect x="-4.5" y="-4.5" width="9" height="9" rx="2.5" fill="#22d3ee" />
-        <circle cx="0" cy="0" r="1.6" fill="#020617" />
+        <g ref={signalRef}>
+          <circle className="dj-click-ring" cx="0" cy="0" r="16" fill="none" stroke="#6ee7b7" strokeWidth="1.5" opacity="0" />
+          <circle className="dj-click-light" cx="0" cy="0" r="1.6" fill="#020617" />
+        </g>
       </g>
     </svg>
   );

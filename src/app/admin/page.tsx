@@ -398,7 +398,7 @@ export default async function AdminPage({
                   const market = getMarket(pilot.country_code);
                   const whatsapp = buildWhatsAppLink(
                     pilot.whatsapp_phone,
-                    `Hi ${pilot.contact_name.split(/\s+/)[0]}, this is the Drone Jobs dispatch team.`,
+                    `Hi ${pilot.contact_name.split(/\s+/)[0]}, this is the Hire a Drone dispatch team.`,
                   );
                   return (
                     <tr key={pilot.id} className="align-top">
