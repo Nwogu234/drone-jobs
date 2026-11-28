@@ -3,7 +3,10 @@ import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
 import { adminNotificationEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import { FOUNDING_WELCOME_CREDITS, WELCOME_CREDITS } from "@/config/credits";
+import { SITE } from "@/config/site";
 import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
+import { addCredits } from "@/lib/credits";
 import { geocode } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -87,6 +90,9 @@ export async function POST(request: Request) {
     return fail("Please choose at least one service you offer.", 400, "specialties");
   }
 
+  // Job alerts on WhatsApp need a number and a clear yes.
+  const whatsappOptIn = Boolean(whatsappPhone) && body.whatsapp_opt_in === true;
+
   const droneModels = cleanString(body.drone_models, 300);
   const rawPortfolio = cleanString(body.portfolio_url, 300);
   const portfolioUrl = normalizeUrl(rawPortfolio);
@@ -106,6 +112,12 @@ export async function POST(request: Request) {
 
   try {
     const supabase = getServiceClient();
+    // Founding Pilots are the first spots in each country.
+    const { count: existing } = await supabase
+      .from("pilots")
+      .select("id", { count: "exact", head: true })
+      .eq("country_code", market.code);
+    const isFounding = (existing ?? 0) < SITE.foundingSpotsPerCountry;
     const pilot = {
       id: randomUUID(),
       country_code: market.code,
@@ -126,6 +138,8 @@ export async function POST(request: Request) {
       portfolio_url: portfolioUrl || null,
       is_verified: true,
       is_pro: false,
+      whatsapp_opt_in: whatsappOptIn,
+      whatsapp_opt_in_at: whatsappOptIn ? new Date().toISOString() : null,
     };
 
     const { error } = await supabase.from("pilots").insert(pilot);
@@ -145,17 +159,35 @@ export async function POST(request: Request) {
       console.error("[pilots] could not create settings link", linkError);
     }
 
-    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot, settingsUrl)];
+    // Free starter credits, so a new pilot can quote on their first jobs.
+    const freeCredits = isFounding ? FOUNDING_WELCOME_CREDITS : WELCOME_CREDITS;
+    let creditsGiven = 0;
+    try {
+      const added = await addCredits(supabase, {
+        pilotId: pilot.id,
+        delta: freeCredits,
+        reason: "welcome",
+        externalRef: `welcome:${pilot.id}`,
+        note: isFounding ? "Founding Pilot welcome credits" : "Welcome credits",
+      });
+      if (added) creditsGiven = freeCredits;
+    } catch (creditError) {
+      console.error("[pilots] could not add welcome credits", creditError);
+    }
+
+    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot, settingsUrl, creditsGiven)];
     const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
       `Contact: ${contactName} <${email}>${whatsappPhone ? `, WhatsApp ${whatsappPhone}` : ""}`,
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
       `Licence: ${licenseId} (${certification})`,
       `Services: ${specialties.join(", ")}`,
+      `WhatsApp job alerts: ${whatsappOptIn ? "yes" : "no"}`,
+      `Free credits: ${creditsGiven}${isFounding ? " (Founding Pilot)" : ""}`,
     ]);
     if (adminCopy) messages.push(adminCopy);
     await sendEmails(messages);
 
-    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, settingsUrl });
+    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, settingsUrl, credits: creditsGiven, whatsappOptIn });
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`[pilots] ${error.message}`);

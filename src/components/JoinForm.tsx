@@ -2,9 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import LicencePreview from "@/components/LicencePreview";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, type ServiceSlug } from "@/config/services";
+
+/** Our business WhatsApp number, digits only, if set. */
+const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
 
 const RADIUS_OPTIONS = [15, 25, 50, 75, 100, 150, 250, 500];
 
@@ -16,6 +20,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  const [whatsappAlerts, setWhatsappAlerts] = useState(true);
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [radius, setRadius] = useState(50);
@@ -29,7 +34,12 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ located?: string; settingsUrl?: string } | null>(null);
+  const [done, setDone] = useState<{
+    located?: string;
+    settingsUrl?: string;
+    credits?: number;
+    whatsappOptIn?: boolean;
+  } | null>(null);
 
   function changeCountry(code: MarketCode) {
     setCountry(code);
@@ -72,6 +82,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           contact_name: contactName,
           email,
           whatsapp_phone: whatsapp,
+          whatsapp_opt_in: Boolean(whatsapp.trim()) && whatsappAlerts,
           city,
           postal_code: postalCode,
           travel_radius_km: radius,
@@ -85,13 +96,18 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         }),
       });
       const data = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; located?: string; settingsUrl?: string }
+        | { ok?: boolean; error?: string; located?: string; settingsUrl?: string; credits?: number; whatsappOptIn?: boolean }
         | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
-      setDone({ located: data.located, settingsUrl: data.settingsUrl });
+      setDone({
+        located: data.located,
+        settingsUrl: data.settingsUrl,
+        credits: data.credits,
+        whatsappOptIn: data.whatsappOptIn,
+      });
     } catch {
       setError("We could not reach the server. Check your connection and try again.");
     } finally {
@@ -122,9 +138,33 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
           <strong className="text-white">{businessName}</strong> is now a Founding Pilot in{" "}
           {market.nameInSentence}, covering {radius} km around {city}
-          {done.located ? ` (located at ${done.located})` : ""}. Matching job briefs will be emailed
-          to <span className="text-white">{email}</span>.
+          {done.located ? ` (located at ${done.located})` : ""}. New jobs near you will be emailed
+          to <span className="text-white">{email}</span>
+          {done.whatsappOptIn ? " and sent to your WhatsApp" : ""}.
         </p>
+        {Boolean(done.credits) && (
+          <p className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+            <strong>{done.credits} free credits</strong> are in your account, enough to quote on your
+            first jobs.
+          </p>
+        )}
+        {done.whatsappOptIn && WHATSAPP_NUMBER && (
+          <a
+            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi, this is ${businessName}. Please send me new drone jobs.`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-100"
+          >
+            <span>
+              <strong className="block text-white">Save our WhatsApp number</strong>
+              Say hi so job alerts land in a chat you know, not a stranger&apos;s.
+            </span>
+            <span className="btn shrink-0 !bg-emerald-500 !px-4 !py-2 text-slate-950">Open WhatsApp</span>
+          </a>
+        )}
+        {done.settingsUrl && (
+          <JobAlertsPrompt token={done.settingsUrl.split("/").pop()} className="mt-5" />
+        )}
         {licenceCard("Issued", "mt-5")}
         {done.settingsUrl && (
           <div className="mt-5 rounded-xl border border-brand-500/40 bg-brand-500/10 p-4">
@@ -236,6 +276,20 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
             maxLength={40}
             autoComplete="tel"
           />
+          {whatsapp.trim() && (
+            <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-slate-300">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-cyan-500"
+                checked={whatsappAlerts}
+                onChange={(e) => setWhatsappAlerts(e.target.checked)}
+              />
+              <span>
+                Send me new jobs near me on WhatsApp, with a link to quote. Reply STOP any time to
+                turn them off.
+              </span>
+            </label>
+          )}
         </div>
       </div>
 

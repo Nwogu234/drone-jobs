@@ -1,0 +1,159 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import JobTicket from "@/components/JobTicket";
+import LeadQuote from "@/components/LeadQuote";
+import { CREDIT_PACKS, MAX_QUOTES_PER_JOB, formatAmount, marketPricing, quoteCost } from "@/config/credits";
+import { getMarket } from "@/config/markets";
+import { getPriceRange, getService, isServiceSlug, urgencyLabel } from "@/config/services";
+import { formatBidPrice } from "@/lib/bids";
+import { briefReference, countryName } from "@/lib/brief-text";
+import { creditBalance, readLeadCode } from "@/lib/credits";
+import { haversineKm } from "@/lib/geo";
+import { isStripeConfigured } from "@/lib/stripe";
+import { getServiceClient } from "@/lib/supabase";
+import type { Bid, JobBrief, Pilot, PilotBidRule } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+
+export const metadata: Metadata = {
+  title: "Quote on this job",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
+function Gone({ text }: { text: string }) {
+  return (
+    <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
+      <div className="card w-full max-w-md p-6 sm:p-8">
+        <p className="readout-label">Job link</p>
+        <h1 className="mt-2 text-2xl font-bold text-white">{text}</h1>
+        <Link href="/pilot/bids" className="btn-secondary mt-6">
+          Go to my pilot desk
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export default async function LeadPage({
+  params,
+  searchParams,
+}: {
+  params: { code: string };
+  searchParams?: { paid?: string };
+}) {
+  const lead = readLeadCode(params.code);
+  if (!lead) return <Gone text="This job link is not valid" />;
+  const supabase = getServiceClient();
+  const [{ data: briefRow }, { data: pilotRow }, { data: bidRows }] = await Promise.all([
+    supabase.from("job_briefs").select("*").eq("id", lead.briefId).maybeSingle(),
+    supabase.from("pilots").select("*").eq("id", lead.pilotId).maybeSingle(),
+    supabase.from("bids").select("*").eq("brief_id", lead.briefId),
+  ]);
+  if (!briefRow || !pilotRow) return <Gone text="This job is no longer available" />;
+  const brief = briefRow as JobBrief;
+  const pilot = pilotRow as Pilot;
+  const bids = (bidRows ?? []) as Bid[];
+  const mine = bids.find((b) => b.pilot_id === pilot.id) ?? null;
+  const market = getMarket(brief.country_code);
+  const service = getService(brief.service_slug);
+  const cost = quoteCost(brief.service_slug);
+  const balance = await creditBalance(supabase, pilot.id);
+  const { data: rule } = await supabase
+    .from("pilot_bid_rules")
+    .select("*")
+    .eq("pilot_id", pilot.id)
+    .eq("service_slug", brief.service_slug)
+    .maybeSingle();
+  const myRule = rule as PilotBidRule | null;
+  const suggested = market && isServiceSlug(brief.service_slug) ? getPriceRange(brief.service_slug, market.code) : null;
+  const distanceKm =
+    brief.latitude !== null && brief.longitude !== null
+      ? Math.round(haversineKm({ latitude: brief.latitude, longitude: brief.longitude }, pilot))
+      : null;
+  const pricing = marketPricing(pilot.country_code);
+  const ageMinutes = Math.max(0, Math.round((Date.now() - new Date(brief.created_at).getTime()) / 60000));
+  const age =
+    ageMinutes < 1 ? "just now" : ageMinutes < 60 ? `${ageMinutes} min ago` : ageMinutes < 1440 ? `${Math.round(ageMinutes / 60)} h ago` : `${Math.round(ageMinutes / 1440)} days ago`;
+
+  return (
+    <div className="container-page py-8 lg:py-14">
+      <p className="eyebrow">New job · posted {age}</p>
+      <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        {service?.shortName ?? "Drone job"} in {brief.job_location_query}
+      </h1>
+      <p className="mt-2 text-sm text-slate-400">
+        For {pilot.business_name} · {distanceKm === null ? countryName(brief.country_code) : distanceKm < 1 ? "under 1 km from your base" : `about ${distanceKm} km from your base`}
+      </p>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-5">
+          <JobTicket
+            reference={briefReference(brief.id)}
+            fields={[
+              { label: "Service", value: service?.shortName ?? brief.service_slug },
+              { label: "When", value: urgencyLabel(brief.urgency) },
+              { label: "Site", value: `${brief.job_location_query}, ${countryName(brief.country_code)}` },
+              { label: "Quotes in", value: `${bids.length} of ${MAX_QUOTES_PER_JOB}` },
+            ]}
+          />
+          {brief.project_details && !mine && (
+            <div className="card p-5">
+              <p className="readout-label">What the client said</p>
+              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-200">{brief.project_details}</p>
+            </div>
+          )}
+
+          <LeadQuote
+            code={params.code}
+            cost={cost}
+            balance={balance}
+            currency={market?.currency ?? ""}
+            quotesIn={bids.length}
+            maxQuotes={MAX_QUOTES_PER_JOB}
+            paid={searchParams?.paid === "credits" || searchParams?.paid === "pro"}
+            stripeReady={isStripeConfigured()}
+            defaults={{
+              priceFrom: String(myRule?.price_from || suggested?.from || ""),
+              priceTo: String(myRule?.price_to || suggested?.to || ""),
+              message: myRule?.message ?? "",
+            }}
+            packs={CREDIT_PACKS.map((p, i) => ({
+              id: p.id,
+              credits: p.credits,
+              price: formatAmount(pricing.packs[i], pilot.country_code),
+            }))}
+            unlocked={
+              mine
+                ? {
+                    price: formatBidPrice(mine.price_from, mine.price_to, brief.country_code),
+                    message: mine.message,
+                    clientName: brief.client_name,
+                    clientEmail: brief.client_email,
+                    clientPhone: brief.client_phone,
+                    details: brief.project_details,
+                  }
+                : null
+            }
+          />
+        </div>
+
+        <aside className="space-y-4">
+          <JobAlertsPrompt code={params.code} />
+          <div className="card p-5 text-sm leading-relaxed text-slate-400">
+            <p className="readout-label">How quoting works</p>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4">
+              <li>Seeing the job is free. Quoting costs {cost} credits.</li>
+              <li>Your price reaches the client instantly, and you get their name, email and phone.</li>
+              <li>Only {MAX_QUOTES_PER_JOB} pilots can quote on each job.</li>
+              <li>Fake or spam job? We refund your credits.</li>
+              <li>0% commission. The client pays you directly.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

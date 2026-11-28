@@ -10,6 +10,7 @@ import {
   countryName,
 } from "@/lib/brief-text";
 import { formatBidPrice, isTokenShape, pilotSettingsUrl } from "@/lib/bids";
+import { creditBalances } from "@/lib/credits";
 import { haversineKm } from "@/lib/geo";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Bid, JobBrief, Pilot, PilotBidRule } from "@/lib/types";
@@ -81,6 +82,7 @@ interface DashboardData {
   pilots: Pilot[];
   bids: Bid[];
   rules: PilotBidRule[];
+  balances: Map<string, number>;
   loadError: string | null;
 }
 
@@ -94,7 +96,9 @@ async function loadDashboard(): Promise<DashboardData> {
       supabase.from("pilot_bid_rules").select("*").eq("is_active", true),
     ]);
     const loadError = briefsResult.error?.message ?? pilotsResult.error?.message ?? null;
+    const balances = await creditBalances(supabase).catch(() => new Map<string, number>());
     return {
+      balances,
       briefs: (briefsResult.data ?? []) as JobBrief[],
       pilots: (pilotsResult.data ?? []) as Pilot[],
       bids: (bidsResult.data ?? []) as Bid[],
@@ -108,7 +112,7 @@ async function loadDashboard(): Promise<DashboardData> {
         : error instanceof Error
           ? error.message
           : "Could not load data.";
-    return { briefs: [], pilots: [], bids: [], rules: [], loadError: message };
+    return { briefs: [], pilots: [], bids: [], rules: [], balances: new Map(), loadError: message };
   }
 }
 
@@ -153,8 +157,18 @@ function BriefCard({
         </span>
         {bids.length > 0 && (
           <span className="badge border-amber-400/50 bg-amber-400/10 text-amber-200">
-            {bids.length} instant quote{bids.length === 1 ? "" : "s"}
+            {bids.length} quote{bids.length === 1 ? "" : "s"} ·{" "}
+            {bids.reduce((sum, b) => sum + (b.credits_spent ?? 0), 0)} credits
           </span>
+        )}
+        {bids.some((b) => (b.credits_spent ?? 0) > 0) && (
+          <form method="post" action="/api/admin/credits">
+            <input type="hidden" name="action" value="refund" />
+            <input type="hidden" name="brief_id" value={brief.id} />
+            <button type="submit" className="badge border-red-500/40 bg-red-500/10 text-red-200 hover:bg-red-500/20">
+              Fake lead: refund credits
+            </button>
+          </form>
         )}
       </div>
 
@@ -227,7 +241,7 @@ function BriefCard({
                     </p>
                     {bid && (
                       <p className="mt-1 text-sm text-amber-200">
-                        Instant quote: {formatBidPrice(bid.price_from, bid.price_to, brief.country_code)}
+                        {bid.source === "auto" ? "Automatic quote" : "Quote"}: {formatBidPrice(bid.price_from, bid.price_to, brief.country_code)}
                         {bid.message ? ` · “${bid.message}”` : ""}
                       </p>
                     )}
@@ -275,7 +289,7 @@ export default async function AdminPage({
     return <LoginScreen error={searchParams?.error} />;
   }
 
-  const { briefs, pilots, bids, rules, loadError } = await loadDashboard();
+  const { briefs, pilots, bids, rules, balances, loadError } = await loadDashboard();
   const pilotsById = new Map(pilots.map((p) => [p.id, p]));
   const bidsByBrief = new Map<string, Bid[]>();
   for (const bid of bids) bidsByBrief.set(bid.brief_id, [...(bidsByBrief.get(bid.brief_id) ?? []), bid]);
@@ -294,7 +308,8 @@ export default async function AdminPage({
     { label: "Unmatched briefs", value: unmatched },
     { label: "Registered pilots", value: pilots.length },
     { label: "Pilots with auto-bids", value: rulesByPilot.size },
-    { label: "Instant quotes sent", value: bids.length },
+    { label: "Quotes sent", value: bids.length },
+    { label: "Credits spent", value: bids.reduce((sum, b) => sum + (b.credits_spent ?? 0), 0) },
   ];
 
   return (
@@ -327,7 +342,7 @@ export default async function AdminPage({
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-7">
         {stats.map((stat) => (
           <div key={stat.label} className="card p-4">
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -365,7 +380,7 @@ export default async function AdminPage({
           <p className="card mt-5 p-6 text-sm text-slate-400">No pilots have registered yet.</p>
         ) : (
           <div className="card mt-5 overflow-x-auto">
-            <table className="w-full min-w-[70rem] text-left text-sm">
+            <table className="w-full min-w-[78rem] text-left text-sm">
               <thead className="border-b border-slate-800 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Business</th>
@@ -374,6 +389,7 @@ export default async function AdminPage({
                   <th className="px-4 py-3 font-semibold">Licence</th>
                   <th className="px-4 py-3 font-semibold">Services</th>
                   <th className="px-4 py-3 font-semibold">Auto-bids</th>
+                  <th className="px-4 py-3 font-semibold">Credits</th>
                   <th className="px-4 py-3 font-semibold">Joined</th>
                 </tr>
               </thead>
@@ -471,6 +487,24 @@ export default async function AdminPage({
                             </button>
                           </form>
                         )}
+                      </td>
+                      <td className="px-4 py-3 text-slate-300">
+                        <p className="text-lg font-bold text-white">{balances.get(pilot.id) ?? 0}</p>
+                        {pilot.whatsapp_opt_in && <p className="text-xs text-emerald-300">WhatsApp alerts on</p>}
+                        <form method="post" action="/api/admin/credits" className="mt-1 flex items-center gap-1">
+                          <input type="hidden" name="action" value="gift" />
+                          <input type="hidden" name="pilot_id" value={pilot.id} />
+                          <input
+                            name="amount"
+                            type="number"
+                            defaultValue={10}
+                            className="input !w-16 !px-2 !py-1 text-xs"
+                            aria-label="Credits to add"
+                          />
+                          <button type="submit" className="text-xs text-brand-300 underline">
+                            Add
+                          </button>
+                        </form>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-400">
                         {formatDate(pilot.created_at)}

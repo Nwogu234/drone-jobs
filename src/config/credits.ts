@@ -1,0 +1,83 @@
+import { getMarket, type MarketCode } from "./markets";
+import type { ServiceSlug } from "./services";
+
+/**
+ * Pilot credits. Clients post jobs free. Pilots see a job's service, area and
+ * timing free; sending a quote (which also shows them the client's contact
+ * details) costs credits. Change prices here.
+ */
+
+/** Credits a quote costs, by service. Bigger jobs cost more to quote on. */
+export const QUOTE_COST: Record<ServiceSlug, number> = {
+  "aerial-photography": 4,
+  "roof-inspection": 6,
+  "thermal-solar": 6,
+  "construction-progress": 10,
+  "lidar-topographic": 10,
+};
+
+export function quoteCost(slug: string): number {
+  return QUOTE_COST[slug as ServiceSlug] ?? 6;
+}
+
+/** Most quotes a single job can receive, so every quote has a fair chance. */
+export const MAX_QUOTES_PER_JOB = 5;
+
+/** Free credits for a new pilot. Founding Pilots are the first spots in each country. */
+export const WELCOME_CREDITS = 10;
+export const FOUNDING_WELCOME_CREDITS = 30;
+
+/** Credits included with each month of Pro Verified. */
+export const PRO_MONTHLY_CREDITS = 30;
+
+export interface CreditPack {
+  id: "starter" | "standard" | "bulk";
+  credits: number;
+}
+
+export const CREDIT_PACKS: CreditPack[] = [
+  { id: "starter", credits: 20 },
+  { id: "standard", credits: 50 },
+  { id: "bulk", credits: 120 },
+];
+
+export interface MarketPricing {
+  /** ISO 4217 code Stripe charges in. */
+  currency: string;
+  /** Price of each pack, in whole currency units, in CREDIT_PACKS order. */
+  packs: [number, number, number];
+  /** Pro Verified per month, whole currency units. */
+  proMonthly: number;
+}
+
+/**
+ * Local prices. The UK is the base (20 for £20, 50 for £45, 120 for £100,
+ * Pro £29/month); the others are set to feel similar locally, not converted
+ * at the exchange rate.
+ */
+export const MARKET_PRICING: Record<MarketCode, MarketPricing> = {
+  uk: { currency: "gbp", packs: [20, 45, 100], proMonthly: 29 },
+  ie: { currency: "eur", packs: [24, 54, 119], proMonthly: 35 },
+  de: { currency: "eur", packs: [24, 54, 119], proMonthly: 35 },
+  ca: { currency: "cad", packs: [35, 79, 175], proMonthly: 49 },
+  au: { currency: "aud", packs: [39, 89, 195], proMonthly: 55 },
+  ae: { currency: "aed", packs: [95, 215, 475], proMonthly: 135 },
+  za: { currency: "zar", packs: [399, 899, 1999], proMonthly: 549 },
+  ng: { currency: "ngn", packs: [15000, 33000, 72000], proMonthly: 22000 },
+};
+
+export function marketPricing(marketCode: string): MarketPricing {
+  const market = getMarket(marketCode);
+  return market ? MARKET_PRICING[market.code] : MARKET_PRICING.uk;
+}
+
+export function formatAmount(amount: number, marketCode: string): string {
+  const market = getMarket(marketCode);
+  return `${market?.currency ?? "£"}${amount.toLocaleString("en-GB")}`;
+}
+
+export function packPrice(packId: string, marketCode: string): { pack: CreditPack; amount: number } | null {
+  const index = CREDIT_PACKS.findIndex((p) => p.id === packId);
+  if (index < 0) return null;
+  return { pack: CREDIT_PACKS[index], amount: marketPricing(marketCode).packs[index] };
+}

@@ -19,6 +19,9 @@ export interface Pilot {
   portfolio_url: string | null;
   is_verified: boolean | null;
   is_pro: boolean | null;
+  whatsapp_opt_in?: boolean | null;
+  whatsapp_opt_in_at?: string | null;
+  stripe_customer_id?: string | null;
 }
 
 /** Columns of the public pilot_directory view (see supabase/schema.sql). */
@@ -85,6 +88,7 @@ export interface Bid {
   currency: string;
   message: string | null;
   distance_km: number | null;
+  credits_spent?: number;
 }
 
 /** What the client sees about a bid on the dispatch screen. No contact details. */

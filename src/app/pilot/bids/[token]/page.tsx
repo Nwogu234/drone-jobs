@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
+import BuyCredits from "@/components/BuyCredits";
+import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
+import { CREDIT_PACKS, PRO_MONTHLY_CREDITS, QUOTE_COST, formatAmount, marketPricing } from "@/config/credits";
+import { creditBalance } from "@/lib/credits";
+import { isStripeConfigured } from "@/lib/stripe";
+import { businessWhatsAppNumber } from "@/lib/whatsapp";
 import { getMarket } from "@/config/markets";
 import { SERVICES, getPriceRange, getService, isServiceSlug, URGENCY_OPTIONS } from "@/config/services";
 import { formatBidPrice, pilotFromToken } from "@/lib/bids";
@@ -41,7 +48,13 @@ function ExpiredLink() {
   );
 }
 
-export default async function PilotBidsPage({ params }: { params: { token: string } }) {
+export default async function PilotBidsPage({
+  params,
+  searchParams,
+}: {
+  params: { token: string };
+  searchParams?: { paid?: string };
+}) {
   let supabase;
   try {
     supabase = getServiceClient();
@@ -64,6 +77,8 @@ export default async function PilotBidsPage({ params }: { params: { token: strin
       .limit(20),
   ]);
   const rules = (ruleRows ?? []) as PilotBidRule[];
+  const balance = await creditBalance(supabase, pilot.id).catch(() => 0);
+  const pricing = marketPricing(pilot.country_code);
   const bids = (bidRows ?? []) as Bid[];
   const briefIds = bids.map((b) => b.brief_id);
   const { data: briefRows } = briefIds.length
@@ -104,8 +119,8 @@ export default async function PilotBidsPage({ params }: { params: { token: strin
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
         Set your usual price once. When a client sends a brief that fits, your quote is on their
-        screen the moment they press send, before anyone replying by hand. You still get the
-        client&apos;s details by email to follow up.
+        screen the moment they press send, before anyone replying by hand. A quote only spends
+        credits when it is actually sent, and you get the client&apos;s details to follow up.
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -117,7 +132,43 @@ export default async function PilotBidsPage({ params }: { params: { token: strin
           urgencyOptions={URGENCY_OPTIONS.map((u) => ({ value: u.value, label: u.label }))}
         />
 
-        <aside className="space-y-4">
+        <aside className="order-first space-y-4 lg:order-none">
+          <div className="card p-5">
+            <p className="readout-label !text-amber-300">Credits</p>
+            <p className="mt-1 text-4xl font-extrabold text-white">{balance}</p>
+            {searchParams?.paid && (
+              <p className="mt-2 text-sm text-emerald-300">
+                Payment received. If your balance has not changed yet, refresh in a few seconds.
+              </p>
+            )}
+            <p className="mt-2 text-xs leading-relaxed text-slate-400">
+              A quote costs{" "}
+              {Array.from(new Set(Object.values(QUOTE_COST)))
+                .sort((a, b) => a - b)
+                .join(", ")}{" "}
+              credits depending on the job. Automatic bids only spend credits when a quote is sent.
+            </p>
+            <div className="mt-4">
+              <BuyCredits
+                token={params.token}
+                stripeReady={isStripeConfigured()}
+                packs={CREDIT_PACKS.map((p, i) => ({
+                  id: p.id,
+                  credits: p.credits,
+                  price: formatAmount(pricing.packs[i], pilot.country_code),
+                }))}
+                pro={{ price: formatAmount(pricing.proMonthly, pilot.country_code), credits: PRO_MONTHLY_CREDITS }}
+                isPro={Boolean(pilot.is_pro && pilot.stripe_customer_id)}
+              />
+            </div>
+          </div>
+          <JobAlertsPrompt token={params.token} />
+          <WhatsAppAlertsToggle
+            token={params.token}
+            initialOn={Boolean(pilot.whatsapp_opt_in)}
+            phone={pilot.whatsapp_phone}
+            businessNumber={businessWhatsAppNumber()}
+          />
           <div className="card p-5">
             <p className="readout-label">Your bids</p>
             {bids.length === 0 ? (
@@ -136,6 +187,7 @@ export default async function PilotBidsPage({ params }: { params: { token: strin
                       </p>
                       <p className="text-slate-400">
                         {formatBidPrice(bid.price_from, bid.price_to, pilot.country_code)} ·{" "}
+                        {bid.credits_spent ? `${bid.credits_spent} credits · ` : ""}
                         {formatDate(bid.created_at)} UTC ·{" "}
                         <span className="readout text-xs">{briefReference(bid.brief_id)}</span>
                       </p>

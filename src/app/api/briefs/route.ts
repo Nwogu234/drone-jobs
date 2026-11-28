@@ -3,13 +3,15 @@ import { NextResponse } from "next/server";
 import { getOtherCountry } from "@/config/countries";
 import { getMarket } from "@/config/markets";
 import { getService, isUrgency } from "@/config/services";
+import { quoteCost } from "@/config/credits";
+import { alertPilotsOfJob } from "@/lib/alerts";
+import { placeQuote } from "@/lib/credits";
 import { pickAutoBids, toPublicBid, type AutoBidCandidate } from "@/lib/bids";
 import {
   adminNotificationEmail,
   autoBidPilotEmail,
   bidToClientEmail,
   clientConfirmationEmail,
-  pilotAlertEmail,
   sendEmails,
   type EmailMessage,
 } from "@/lib/email";
@@ -131,11 +133,19 @@ export async function POST(request: Request) {
       if (ruleError) console.error("[briefs] could not load bid rules", ruleError.message);
       autoBids = pickAutoBids(point, urgency, pilots, (ruleRows ?? []) as PilotBidRule[]);
     }
-    const bidderIds = new Set(autoBids.map((b) => b.pilot.id));
-    // Bidders are notified with their quote; everyone else gets the usual alert.
-    const alertOnly = matches.filter((m) => !bidderIds.has(m.item.id));
+    // Everyone who hears about the job: automatic bidders plus the radius match.
+    const notifyIds = new Set<string>();
+    const notify: { pilot: Pilot; distanceKm: number }[] = [];
+    for (const entry of [
+      ...autoBids.map((b) => ({ pilot: b.pilot, distanceKm: b.distanceKm })),
+      ...matches.map((m) => ({ pilot: m.item, distanceKm: m.distanceKm })),
+    ]) {
+      if (notifyIds.has(entry.pilot.id)) continue;
+      notifyIds.add(entry.pilot.id);
+      notify.push(entry);
+    }
 
-    // 3. Save the brief with the matched pilot ids.
+    // 3. Save the brief with the notified pilot ids.
     const brief = {
       id: randomUUID(),
       country_code: countryCode,
@@ -148,53 +158,67 @@ export async function POST(request: Request) {
       service_slug: service.slug,
       urgency,
       project_details: projectDetails || null,
-      matched_pilot_ids: [...autoBids.map((b) => b.pilot.id), ...alertOnly.map((m) => m.item.id)],
+      matched_pilot_ids: notify.map((n) => n.pilot.id),
     };
 
     const { error: insertError } = await supabase.from("job_briefs").insert(brief);
     if (insertError) throw new Error(insertError.message);
 
-    if (autoBids.length > 0) {
-      const { error: bidError } = await supabase.from("bids").insert(
-        autoBids.map((b) => ({
-          brief_id: brief.id,
-          pilot_id: b.pilot.id,
-          source: "auto",
-          price_from: b.rule.price_from,
-          price_to: b.rule.price_to,
+    // 3b. Send automatic quotes. Each one spends the pilot's credits, and a job
+    //     takes at most MAX_QUOTES_PER_JOB. Pilots short of credits are alerted instead.
+    const cost = quoteCost(service.slug);
+    const placed: AutoBidCandidate[] = [];
+    const shortOfCredits = new Set<string>();
+    for (const candidate of autoBids) {
+      try {
+        const outcome = await placeQuote(supabase, {
+          briefId: brief.id,
+          pilotId: candidate.pilot.id,
+          cost,
+          priceFrom: candidate.rule.price_from,
+          priceTo: candidate.rule.price_to,
           currency: market?.currency ?? "",
-          message: b.rule.message,
-          distance_km: Math.round(b.distanceKm * 10) / 10,
-        })),
-      );
-      if (bidError) {
-        console.error("[briefs] could not save automatic bids", bidError.message);
-        autoBids = [];
+          message: candidate.rule.message,
+          distanceKm: Math.round(candidate.distanceKm * 10) / 10,
+          source: "auto",
+        });
+        if (outcome === "ok") placed.push(candidate);
+        else if (outcome === "insufficient") shortOfCredits.add(candidate.pilot.id);
+        else if (outcome === "full") break;
+      } catch (bidError) {
+        console.error("[briefs] could not place automatic bid", bidError);
       }
     }
-    const notifiedCount = autoBids.length + alertOnly.length;
-    const publicBids = autoBids.map((b) => toPublicBid(b, countryCode));
+    const placedIds = new Set(placed.map((b) => b.pilot.id));
+    const alertOnly = notify.filter((n) => !placedIds.has(n.pilot.id));
+    const notifiedCount = notify.length;
+    const publicBids = placed.map((b) => toPublicBid(b, countryCode));
 
-    // 4. Alert matched pilots, send the client each automatic quote, and confirm.
+    // 4. Alert pilots (email, WhatsApp, browser), send the client each automatic
+    //    quote, and confirm to the client.
+    await alertPilotsOfJob(
+      supabase,
+      brief,
+      alertOnly.map((n) => ({ ...n, missedAutoBid: shortOfCredits.has(n.pilot.id) })),
+    );
     const messages: EmailMessage[] = [
-      clientConfirmationEmail(brief, notifiedCount, autoBids.length),
-      ...alertOnly.map((m) => pilotAlertEmail(brief, m.item, m.distanceKm, usedFallback)),
-      ...autoBids.flatMap((b, i) => [
+      clientConfirmationEmail(brief, notifiedCount, placed.length),
+      ...placed.flatMap((b, i) => [
         autoBidPilotEmail(brief, b.pilot, publicBids[i]),
         bidToClientEmail(brief, b.pilot, publicBids[i]),
       ]),
     ];
     const adminCopy = adminNotificationEmail(
       market
-        ? `New brief: ${service.shortName} in ${location} (${notifiedCount} notified, ${autoBids.length} instant quotes)`
+        ? `New brief: ${service.shortName} in ${location} (${notifiedCount} notified, ${placed.length} instant quotes)`
         : `Hand-match needed: ${service.shortName} in ${location}, ${countryLabel}`,
       [
         `Client: ${clientName} <${clientEmail}>${clientPhone ? `, ${clientPhone}` : ""}`,
         `Service: ${service.name}`,
         `Location: ${location}, ${countryLabel}`,
         `Urgency: ${urgency}`,
-        `Instant quotes: ${autoBids.map((b, i) => `${b.pilot.business_name} (${publicBids[i].price})`).join(", ") || "none"}`,
-        `Also notified: ${alertOnly.map((m) => m.item.business_name).join(", ") || "none"}`,
+        `Instant quotes: ${placed.map((b, i) => `${b.pilot.business_name} (${publicBids[i].price})`).join(", ") || "none"}`,
+        `Also notified: ${alertOnly.map((n) => n.pilot.business_name).join(", ") || "none"}`,
         usedFallback ? "No pilot covered this location, so the nearest pilots were used." : "",
         market ? "" : "This country is outside the launch markets. Check the network by hand.",
       ].filter(Boolean),

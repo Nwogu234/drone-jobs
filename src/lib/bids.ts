@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { absoluteUrl } from "@/config/site";
 import { getMarket, type MarketCode } from "@/config/markets";
 import { formatMoney } from "@/config/services";
+import { readLeadCode } from "@/lib/credits";
 import { DEFAULT_TRAVEL_RADIUS_KM, haversineKm, type GeoPoint } from "@/lib/geo";
 import type { Pilot, PilotBidRule, PublicBid } from "@/lib/types";
 
@@ -118,4 +119,25 @@ export function toPublicBid(candidate: AutoBidCandidate, marketCode: string): Pu
     insured: Boolean(pilot.has_commercial_insurance),
     isPro: Boolean(pilot.is_pro),
   };
+}
+
+/**
+ * The pilot behind a request: their private settings link (`token`) or a
+ * signed job link (`code`). Returns null when neither checks out.
+ */
+export async function pilotFromAuth(
+  supabase: SupabaseClient,
+  auth: { token?: unknown; code?: unknown },
+): Promise<{ pilot: Pilot; briefId: string | null } | null> {
+  const lead = readLeadCode(auth.code);
+  if (lead) {
+    const { data, error } = await supabase.from("pilots").select("*").eq("id", lead.pilotId).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? { pilot: data as Pilot, briefId: lead.briefId } : null;
+  }
+  if (typeof auth.token === "string") {
+    const pilot = await pilotFromToken(supabase, auth.token);
+    return pilot ? { pilot, briefId: null } : null;
+  }
+  return null;
 }

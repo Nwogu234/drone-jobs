@@ -276,3 +276,138 @@ revoke all on public.pilot_access, public.pilot_bid_rules, public.bids from anon
 grant select, insert, update, delete
   on public.pilot_access, public.pilot_bid_rules, public.bids to anon, authenticated;
 grant all on public.pilot_access, public.pilot_bid_rules, public.bids to service_role;
+
+-- =============================================================================
+-- Credits
+--   Pilots spend credits to quote on a job (which also shows them the client's
+--   contact details). Every change to a balance is a row in credit_ledger, so
+--   the balance is the sum of a pilot's rows and nothing is ever overwritten.
+--   place_quote() spends credits and saves the quote in one locked step, so a
+--   pilot cannot overspend and a job never takes more quotes than allowed.
+-- =============================================================================
+alter table public.pilots add column if not exists whatsapp_opt_in boolean not null default false;
+alter table public.pilots add column if not exists whatsapp_opt_in_at timestamptz;
+alter table public.pilots add column if not exists stripe_customer_id text;
+
+create table if not exists public.credit_ledger (
+  id            uuid primary key default gen_random_uuid(),
+  created_at    timestamptz not null default now(),
+  pilot_id      uuid not null references public.pilots (id) on delete cascade,
+  delta         int4 not null,
+  reason        text not null,
+  brief_id      uuid references public.job_briefs (id) on delete set null,
+  -- Stripe session / invoice id, or "refund:<ledger id>". Unique, so a payment
+  -- or refund can never be counted twice.
+  external_ref  text unique,
+  note          text,
+  constraint credit_ledger_delta_check check (delta <> 0),
+  constraint credit_ledger_reason_check
+    check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin'))
+);
+
+create index if not exists credit_ledger_pilot_idx on public.credit_ledger (pilot_id);
+create index if not exists credit_ledger_brief_idx on public.credit_ledger (brief_id);
+
+alter table public.bids add column if not exists credits_spent int4 not null default 0;
+
+alter table public.credit_ledger enable row level security;
+
+drop policy if exists "Server manages credits" on public.credit_ledger;
+create policy "Server manages credits"
+  on public.credit_ledger for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+revoke all on public.credit_ledger from anon, authenticated;
+grant select, insert on public.credit_ledger to anon, authenticated;
+grant all on public.credit_ledger to service_role;
+
+-- The server updates a pilot's Pro status, WhatsApp choice and Stripe customer.
+drop policy if exists "Server can update pilots" on public.pilots;
+create policy "Server can update pilots"
+  on public.pilots for update to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+grant update (is_pro, whatsapp_phone, whatsapp_opt_in, whatsapp_opt_in_at, stripe_customer_id)
+  on public.pilots to anon, authenticated;
+
+-- Spends a pilot's credits and saves their quote in one step.
+-- Returns 'ok', 'duplicate' (already quoted), 'full' (job has p_max quotes)
+-- or 'insufficient' (not enough credits). Runs with the caller's rights, so
+-- the row level security above still applies.
+create or replace function public.place_quote(
+  p_brief       uuid,
+  p_pilot       uuid,
+  p_cost        int4,
+  p_price_from  int4,
+  p_price_to    int4,
+  p_currency    text,
+  p_message     text,
+  p_distance    float8,
+  p_source      text,
+  p_max         int4
+)
+returns text
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_balance int4;
+begin
+  if not private.is_app_server() then
+    raise exception 'not allowed';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('brief:' || p_brief::text));
+  perform pg_advisory_xact_lock(hashtext('pilot:' || p_pilot::text));
+
+  if exists (select 1 from public.bids where brief_id = p_brief and pilot_id = p_pilot) then
+    return 'duplicate';
+  end if;
+  if (select count(*) from public.bids where brief_id = p_brief) >= p_max then
+    return 'full';
+  end if;
+  select coalesce(sum(delta), 0) into v_balance from public.credit_ledger where pilot_id = p_pilot;
+  if v_balance < p_cost then
+    return 'insufficient';
+  end if;
+
+  insert into public.bids
+    (brief_id, pilot_id, source, price_from, price_to, currency, message, distance_km, credits_spent)
+  values
+    (p_brief, p_pilot, p_source, p_price_from, p_price_to, p_currency, p_message, p_distance, p_cost);
+  if p_cost > 0 then
+    insert into public.credit_ledger (pilot_id, delta, reason, brief_id)
+    values (p_pilot, -p_cost, 'quote', p_brief);
+  end if;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.place_quote(uuid, uuid, int4, int4, int4, text, text, float8, text, int4) from public;
+grant execute on function public.place_quote(uuid, uuid, int4, int4, int4, text, text, float8, text, int4)
+  to anon, authenticated, service_role;
+
+-- -----------------------------------------------------------------------------
+-- Browser push subscriptions: one row per pilot device that said yes to
+-- instant job alerts. Removed automatically when the browser reports it gone.
+-- -----------------------------------------------------------------------------
+create table if not exists public.push_subscriptions (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  pilot_id    uuid not null references public.pilots (id) on delete cascade,
+  endpoint    text not null unique,
+  p256dh      text not null,
+  auth        text not null
+);
+
+create index if not exists push_subscriptions_pilot_idx on public.push_subscriptions (pilot_id);
+
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "Server manages push subscriptions" on public.push_subscriptions;
+create policy "Server manages push subscriptions"
+  on public.push_subscriptions for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+revoke all on public.push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on public.push_subscriptions to anon, authenticated;
+grant all on public.push_subscriptions to service_role;
