@@ -4,7 +4,7 @@ import FoundingBanner from "@/components/FoundingBanner";
 import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import ServiceArt from "@/components/ServiceArt";
-import { getNearbyCities, type City, type Market } from "@/config/markets";
+import { allPlaces, getNearbyCities, type City, type Market } from "@/config/markets";
 import { COUNTRY_RULES } from "@/config/regulations";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
 import { SITE } from "@/config/site";
@@ -63,7 +63,7 @@ export default function PilotJobsLanding({ market, city }: { market: Market; cit
   if (city) crumbs.push({ name: city.name, path: `/${market.code}/${city.slug}` });
   crumbs.push({ name: "Drone pilot jobs", path });
   const faqs = buildFaqs(market, place);
-  const nearby = city ? getNearbyCities(market, city, 6) : market.cities;
+  const nearby = city ? getNearbyCities(market, city, 6) : allPlaces(market);
 
   return (
     <>

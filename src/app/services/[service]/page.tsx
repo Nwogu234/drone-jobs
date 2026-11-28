@@ -5,12 +5,12 @@ import FaqList from "@/components/FaqList";
 import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import ServiceArt from "@/components/ServiceArt";
-import { MARKET_LIST } from "@/config/markets";
+import { MARKET_LIST, allPlaces } from "@/config/markets";
 import { SERVICE_CONTENT } from "@/config/service-content";
 import { SERVICE_LIST, SERVICE_SLUGS, formatPriceRange, getService, type Service } from "@/config/services";
-import { SITE, absoluteUrl } from "@/config/site";
+import { SITE, absoluteUrl, DEFAULT_OG_IMAGES } from "@/config/site";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
-import { capitalize, type Crumb, type Faq } from "@/lib/seo";
+import { capitalize, hasServicePage, type Crumb, type Faq } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -34,7 +34,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title(service) },
     description: `${service.summary} Compare quotes from licensed, insured pilots in ${MARKET_LIST.length} countries.`,
     alternates: { canonical: path },
-    openGraph: { title: title(service), description: service.summary, url: path, type: "website" },
+    openGraph: { title: title(service), description: service.summary, url: path, type: "website", images: DEFAULT_OG_IMAGES },
   };
 }
 
@@ -170,7 +170,7 @@ export default function ServiceHubPage({ params }: PageProps) {
                 {m.flag} {m.name}
               </h3>
               <ul className="mt-2 text-sm sm:space-y-1.5">
-                {m.cities.map((c) => (
+                {allPlaces(m).filter((c) => hasServicePage(c, service.slug)).map((c) => (
                   <li key={c.slug}>
                     <Link href={`/${m.code}/${c.slug}/${service.slug}`} className="prose-link tap">
                       {service.shortName} in {c.name}

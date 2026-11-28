@@ -1,5 +1,5 @@
 import type { City, Market } from "@/config/markets";
-import { SERVICE_LIST, formatPriceRange, type Service } from "@/config/services";
+import { SERVICE_LIST, formatPriceRange, isCoreService, type Service } from "@/config/services";
 import { serviceFaqs } from "@/config/service-content";
 import { SITE, absoluteUrl } from "@/config/site";
 
@@ -12,6 +12,16 @@ export interface LandingContext {
   market: Market;
   city?: City;
   service?: Service;
+}
+
+/** Towns only get pages for the five core services; dispatch hub cities get all of them. */
+export function hasServicePage(city: City, slug: string): boolean {
+  return !city.town || isCoreService(slug);
+}
+
+/** Link for a service near a place: the city page when it exists, else the country page. */
+export function serviceHref(market: Market, city: City | undefined, slug: string): string {
+  return city && hasServicePage(city, slug) ? `/${market.code}/${city.slug}/${slug}` : `/${market.code}/${slug}`;
 }
 
 export function capitalize(text: string): string {

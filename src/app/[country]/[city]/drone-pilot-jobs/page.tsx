@@ -1,7 +1,8 @@
+import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PilotJobsLanding, { pilotJobsDescription, pilotJobsTitle } from "@/components/PilotJobsLanding";
-import { MARKET_LIST, getCity, getMarket } from "@/config/markets";
+import { MARKET_LIST, allPlaces, getCity, getMarket } from "@/config/markets";
 import { pilotJobsPath } from "@/lib/country-guides";
 
 export const dynamicParams = false;
@@ -12,7 +13,7 @@ interface PageProps {
 
 export function generateStaticParams() {
   return MARKET_LIST.flatMap((market) =>
-    market.cities.map((city) => ({ country: market.code, city: city.slug })),
+    allPlaces(market).map((city) => ({ country: market.code, city: city.slug })),
   );
 }
 
@@ -27,7 +28,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title },
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, type: "website" },
+    openGraph: { title, description, url: path, type: "website", images: DEFAULT_OG_IMAGES },
   };
 }
 

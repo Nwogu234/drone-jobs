@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PilotJobsLanding, { pilotJobsDescription, pilotJobsTitle } from "@/components/PilotJobsLanding";
@@ -24,7 +25,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title },
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, type: "website" },
+    openGraph: { title, description, url: path, type: "website", images: DEFAULT_OG_IMAGES },
   };
 }
 

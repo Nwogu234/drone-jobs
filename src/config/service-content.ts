@@ -125,6 +125,336 @@ export const SERVICE_CONTENT: Record<ServiceSlug, ServiceContent> = {
       },
     ],
   },
+  "wedding-event-filming": {
+    explainer:
+      "A drone adds the shots a ground camera cannot get: the venue from above, the guests arriving, the whole celebration in one frame. Pilots check the venue's airspace in advance, agree safe take-off spots and keep the drone away from guests. Many work alongside your photographer or videographer and hand over raw clips for them to edit in.",
+    priceFactors: [
+      "Hours on site and number of locations",
+      "Raw footage only, or an edited highlight film",
+      "Venue airspace: sites near airports or in cities need more planning",
+      "Travel and evening or weekend timing",
+    ],
+    faqs: [
+      {
+        question: "Can a drone fly at my wedding venue in {place}?",
+        answer:
+          "Usually, yes, with the venue's permission and a check of local airspace. A licensed pilot does this before the day and tells you if any area is off limits.",
+      },
+      {
+        question: "Is drone filming safe around wedding guests?",
+        answer:
+          "A professional pilot plans the flight to keep safe distances from guests, uses small drones near people where the rules allow, and has insurance in place.",
+      },
+    ],
+  },
+  "film-tv-production": {
+    explainer:
+      "Aerial cinematography uses high-end drones and cinema cameras to capture moving shots for film, TV and adverts. The pilot often works with a separate camera operator, plans each shot with the director, and handles permissions, risk assessments and location checks so the shoot day runs to schedule.",
+    priceFactors: [
+      "Camera and drone package: prosumer, cinema or heavy-lift",
+      "Crew size: pilot only, or pilot plus camera operator",
+      "Permissions for city centres, crowds or restricted airspace",
+      "Shoot days, travel and standby time",
+    ],
+    faqs: [
+      {
+        question: "Do I need permission to film with a drone in {place}?",
+        answer:
+          "The pilot needs the right licence and any airspace permissions, and you need the landowner's permission for take-off and landing. Some locations also need a filming permit.",
+      },
+      {
+        question: "Can a drone carry a cinema camera?",
+        answer:
+          "Yes. Heavy-lift drones can carry cinema cameras and lenses. They need more experienced crews and permissions, so book them early.",
+      },
+    ],
+  },
+  "gutter-chimney-inspection": {
+    explainer:
+      "A gutter and chimney inspection is a short drone flight around your roofline that shows blockages, broken brackets, cracked pots and failed flashing in close-up. It is the cheapest way to see what is going on up there before you pay someone to climb a ladder or put up scaffolding.",
+    priceFactors: [
+      "Size of the house and number of chimneys",
+      "Photos only, or a short written summary",
+      "Access to a safe take-off spot",
+      "Combining it with a full roof inspection",
+    ],
+    faqs: [
+      {
+        question: "How much does a drone gutter inspection cost in {place}?",
+        answer:
+          "Gutter and chimney checks are among the cheapest drone jobs, usually less than a full roof inspection. Post a brief to get exact quotes.",
+      },
+      {
+        question: "Can a drone see inside my gutters?",
+        answer:
+          "Yes. The drone can fly above the gutter line and look straight down into it, showing leaves, moss and standing water.",
+      },
+    ],
+  },
+  "facade-inspection": {
+    explainer:
+      "A drone facade inspection flies each elevation of a building in close-up passes, capturing every panel, window and joint. Engineers and surveyors use the images to spot cracks, spalling concrete, failed sealant and loose cladding without abseil teams, and the stitched images give a permanent record of the building's condition.",
+    priceFactors: [
+      "Building height and number of elevations",
+      "Image detail needed: overview or close-up defect level",
+      "City-centre airspace and permissions",
+      "Extras such as thermal imaging or a written defect report",
+    ],
+    faqs: [
+      {
+        question: "Can a drone inspect cladding on a tall building?",
+        answer:
+          "Yes. Drones capture close-up images of cladding panels and fixings at any height, which engineers then assess.",
+      },
+      {
+        question: "Is a drone facade survey cheaper than abseiling?",
+        answer:
+          "For inspection, usually yes. A drone covers a whole elevation in hours, with no rigging or access equipment.",
+      },
+    ],
+  },
+  "insurance-claims-survey": {
+    explainer:
+      "After a storm, fire or flood, a drone survey records the damage safely and quickly. Every photo is dated and geo-tagged, which gives insurers and loss adjusters clear evidence and helps claims move faster. It is especially useful where the roof or building is unsafe to access.",
+    priceFactors: [
+      "Size of the property and the area of damage",
+      "Photos only, or a written evidence report",
+      "Urgency: same-day call-outs cost more",
+      "Access and airspace around the site",
+    ],
+    faqs: [
+      {
+        question: "Will my insurer accept drone photos as evidence?",
+        answer:
+          "Most insurers and loss adjusters accept dated, geo-tagged drone images. Check with your insurer if they need a particular report format.",
+      },
+      {
+        question: "How fast can I get a storm damage survey in {place}?",
+        answer:
+          "Many pilots can fly within a day or two of a storm, weather permitting. Mark your brief as urgent.",
+      },
+    ],
+  },
+  "wind-turbine-inspection": {
+    explainer:
+      "A drone wind turbine inspection photographs each blade on all four sides while the turbine is stopped. Software or an engineer then reviews the images for leading-edge erosion, cracks, lightning damage and delamination. It is far quicker than rope access and gives a consistent record year on year.",
+    priceFactors: [
+      "Number of turbines and their size",
+      "Image capture only, or full defect analysis and grading",
+      "Travel to remote sites",
+      "Weather windows: inspections need low wind",
+    ],
+    faqs: [
+      {
+        question: "How long does a drone wind turbine inspection take?",
+        answer:
+          "Usually under an hour per turbine once the turbine is stopped and locked. Large farms can be inspected over a few days.",
+      },
+      {
+        question: "Can drones inspect small single turbines in {place}?",
+        answer:
+          "Yes. Farms, businesses and community projects with one or two turbines use drone inspections as an affordable alternative to rope access.",
+      },
+    ],
+  },
+  "telecom-mast-inspection": {
+    explainer:
+      "Drones capture every antenna, mount and cable on a telecom mast in one short visit. The images and 3D model give engineers accurate heights, angles and conditions for site audits and upgrade planning, without sending climbers up the structure.",
+    priceFactors: [
+      "Number of sites and their height",
+      "Imagery only, or 3D model and measurements",
+      "Rooftop sites in cities need more permissions",
+      "Travel between sites",
+    ],
+    faqs: [
+      {
+        question: "Can a drone measure antenna tilt and azimuth?",
+        answer:
+          "Yes. Photogrammetry and close-up imagery let engineers measure antenna height, azimuth and tilt from the drone data.",
+      },
+      {
+        question: "Do drones interfere with telecom equipment?",
+        answer:
+          "Professional pilots follow procedures and keep safe distances. Drones are now a standard tool for mast surveys.",
+      },
+    ],
+  },
+  "power-line-inspection": {
+    explainer:
+      "Drones fly along overhead lines and around poles and substations, capturing visual and thermal images of insulators, joints and fittings. Hot spots, damaged components and trees growing too close to lines show up clearly, so utilities can plan repairs before failures happen.",
+    priceFactors: [
+      "Line length or number of structures",
+      "Visual only, or visual plus thermal",
+      "Beyond-visual-line-of-sight permissions for long routes",
+      "Access, terrain and travel",
+    ],
+    faqs: [
+      {
+        question: "Do drone pilots need special permission for power line work?",
+        answer:
+          "Often, yes. Long linear surveys may need extra permissions, and operators must follow the utility's safety rules. Choose a pilot with utility experience.",
+      },
+      {
+        question: "Can a drone find faults in power lines?",
+        answer:
+          "Thermal cameras show overheating joints and components, and close-up images show cracked insulators and damaged fittings.",
+      },
+    ],
+  },
+  "bridge-inspection": {
+    explainer:
+      "Drone bridge and infrastructure inspections capture close-up images of decks, piers, bearings and joints, including underneath where access is hard. They reduce the need for lane closures and access platforms, and the data can be turned into 3D models for engineers to measure and compare over time.",
+    priceFactors: [
+      "Size and complexity of the structure",
+      "Access underneath and around water or rail",
+      "Imagery only, or 3D models and defect reports",
+      "Permissions, road or rail possessions and site safety",
+    ],
+    faqs: [
+      {
+        question: "Can drones inspect underneath a bridge?",
+        answer:
+          "Yes. Pilots use drones with upward-facing cameras or collision-tolerant drones to inspect bearings and the underside of decks.",
+      },
+      {
+        question: "Do drone inspections replace engineers?",
+        answer:
+          "No. The drone collects the images, and a qualified engineer assesses them. It makes the engineer's job safer and faster.",
+      },
+    ],
+  },
+  "confined-space-inspection": {
+    explainer:
+      "Confined space drones sit inside a protective cage and carry their own lights, so they can bump into walls and keep flying. They go inside tanks, boilers, silos, sewers and ducts and send back live video, which means engineers can inspect without the risk of entering the space.",
+    priceFactors: [
+      "Size and number of spaces to inspect",
+      "Access points and how the asset is isolated",
+      "Video only, or 3D models and measured defects",
+      "Specialist drones such as caged collision-tolerant models",
+    ],
+    faqs: [
+      {
+        question: "Is a confined space drone inspection safer?",
+        answer:
+          "Yes. Nobody has to enter the space for the inspection, which removes the main hazards of confined space work.",
+      },
+      {
+        question: "What can a confined space drone inspect?",
+        answer:
+          "Tanks, silos, boilers, furnaces, chimneys, sewers, culverts, ducts and roof voids are common jobs.",
+      },
+    ],
+  },
+  "stockpile-volume-survey": {
+    explainer:
+      "A drone flies over the stockpiles in a grid and the images are processed into a 3D surface. Software then measures the volume of each pile. It is safer than walking piles with a GPS pole, covers a whole site in one flight, and gives consistent figures for monthly stock checks.",
+    priceFactors: [
+      "Site area and number of stockpiles",
+      "Accuracy needed and ground control points",
+      "One-off survey or regular monthly visits",
+      "Reporting formats and CAD outputs",
+    ],
+    faqs: [
+      {
+        question: "How accurate is a drone stockpile survey?",
+        answer:
+          "With ground control, drone volume surveys are typically within one to two percent of the true volume, which is good enough for stock reconciliation.",
+      },
+      {
+        question: "How long does a stockpile survey take?",
+        answer:
+          "Most sites are flown in under an hour, with the volume report ready within a couple of days.",
+      },
+    ],
+  },
+  "3d-modelling": {
+    explainer:
+      "Drone 3D modelling uses hundreds of overlapping photos to build a measured, textured model of a building or site. Architects, planners and owners use the models to measure, design, share and keep a permanent record, and they can be viewed in a browser without special software.",
+    priceFactors: [
+      "Size and detail of the subject",
+      "Accuracy needed and ground control",
+      "Outputs: mesh, point cloud, CAD drawings or an online viewer",
+      "Combining aerial and ground photos for full detail",
+    ],
+    faqs: [
+      {
+        question: "What file formats do drone 3D models come in?",
+        answer:
+          "Common formats are OBJ and FBX for meshes, LAS for point clouds, and DWG or DXF drawings for CAD. Ask for what your software uses.",
+      },
+      {
+        question: "Can I use a drone 3D model for a planning application?",
+        answer:
+          "Yes. Models help show the site in context and produce accurate elevations and roof plans.",
+      },
+    ],
+  },
+  "agricultural-survey": {
+    explainer:
+      "Agricultural drone surveys use multispectral cameras that see light the human eye cannot. Healthy and stressed plants reflect it differently, so the maps show crop health, disease, pests and drainage problems weeks before they are visible from the ground. Farmers use the maps to scout and to apply inputs only where needed.",
+    priceFactors: [
+      "Number of hectares or acres",
+      "Multispectral or standard camera",
+      "One-off survey or a season of repeat flights",
+      "Analysis and prescription maps",
+    ],
+    faqs: [
+      {
+        question: "What is an NDVI map?",
+        answer:
+          "NDVI is a measure of plant health calculated from multispectral images. On the map, healthy crops show one colour and stressed areas another, so you can see problems at a glance.",
+      },
+      {
+        question: "How often should crops be surveyed by drone?",
+        answer:
+          "At key growth stages, often two to four times a season, and after events like storms or flooding.",
+      },
+    ],
+  },
+  "crop-spraying": {
+    explainer:
+      "Spray drones carry tanks of crop protection products, fertiliser or seed and fly pre-planned routes over the field. They reach steep, wet and small fields that tractors cannot, and they apply products precisely. Spray drone work is tightly regulated, so only use operators with the right approvals.",
+    priceFactors: [
+      "Area to treat and application rate",
+      "Product type and buffer zone requirements",
+      "Field access, slope and obstacles",
+      "Permissions required in your country",
+    ],
+    faqs: [
+      {
+        question: "Is drone crop spraying legal in {place}?",
+        answer:
+          "Drone spraying needs specific approvals in most countries, covering the aircraft, the operator and the products. Ask your operator to show their permissions before booking.",
+      },
+      {
+        question: "What can spray drones apply?",
+        answer:
+          "Approved crop protection products, liquid fertilisers, and seed for cover crops, depending on the approvals the operator holds.",
+      },
+    ],
+  },
+  "tree-survey": {
+    explainer:
+      "Drone tree and forestry surveys map whole woodlands from above, measuring canopy height, counting trees and spotting dead or diseased crowns. Close-up flights help arborists check individual trees for ash dieback or damage. Ecologists use the maps for habitat surveys and biodiversity baselines.",
+    priceFactors: [
+      "Area of woodland or number of trees",
+      "Standard imagery, multispectral or LiDAR",
+      "Close-up inspection of individual trees",
+      "Reporting and GIS outputs",
+    ],
+    faqs: [
+      {
+        question: "Can a drone survey find ash dieback?",
+        answer:
+          "Yes. Close-up and multispectral imagery shows the crown dieback typical of ash dieback, helping prioritise trees for an arborist's inspection.",
+      },
+      {
+        question: "Can drones survey trees near roads and railways?",
+        answer:
+          "Yes. Drone surveys are a safe way to check trees along transport routes without lane closures.",
+      },
+    ],
+  },
 };
 
 export function serviceFaqs(slug: ServiceSlug, place: string) {

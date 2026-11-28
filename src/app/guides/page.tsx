@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import GuideHero from "@/components/GuideHero";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   title: { absolute: title },
   description,
   alternates: { canonical: "/guides" },
-  openGraph: { title, description, url: "/guides", type: "website" },
+  openGraph: { title, description, url: "/guides", type: "website", images: DEFAULT_OG_IMAGES },
 };
 
 export default function GuidesPage() {
