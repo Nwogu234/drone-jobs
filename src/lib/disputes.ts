@@ -59,8 +59,11 @@ export interface Dispute {
   appealed_at: string | null;
   appeal_result: string | null;
   appeal_decided_at: string | null;
+  /** True while this side has asked for the case to be taken out of the gallery. The company decides. */
   claimant_opt_out: boolean;
   respondent_opt_out: boolean;
+  gallery_request_note: string | null;
+  gallery_request_at: string | null;
   public_summary: string | null;
   published_at: string | null;
 }

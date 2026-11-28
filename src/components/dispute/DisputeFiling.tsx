@@ -212,7 +212,8 @@ export default function DisputeFiling({ token, party, categories, maxFiles, maxB
         <p className="mt-3 text-xs text-slate-500">
           {party === "claimant"
             ? "Once sent, you cannot change it. The other side will see your statement and evidence."
-            : "Once sent, you cannot change it. The person who raised the case sees your side after the decision."}
+            : "Once sent, you cannot change it. The person who raised the case sees your side after the decision."} By sending, you agree to our{" "}
+          <a href="/terms#dispute-lab" className="underline">Dispute Lab terms</a>.
         </p>
       </div>
     </form>

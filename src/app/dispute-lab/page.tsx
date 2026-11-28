@@ -71,6 +71,10 @@ export default function DisputeLabPage() {
                 <li>
                   Evidence is stored privately. Only the two sides and our team can open it.
                 </li>
+                <li>
+                  We may publish an anonymous summary of any decided case in the case gallery. Either side can ask us to take it
+                  down, and the final decision is ours. See our <Link href="/terms#dispute-lab" className="text-brand-300 underline">terms</Link>.
+                </li>
               </ul>
             </div>
           </div>

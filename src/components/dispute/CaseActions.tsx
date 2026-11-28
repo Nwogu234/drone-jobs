@@ -8,15 +8,18 @@ interface Props {
   canAppeal: boolean;
   appealDeadline: string | null;
   canWithdraw: boolean;
-  optedOut: boolean;
+  /** This side has a takedown request waiting for our decision. */
+  requested: boolean;
   showPrivacy: boolean;
 }
 
-export default function CaseActions({ token, canAppeal, appealDeadline, canWithdraw, optedOut, showPrivacy }: Props) {
+export default function CaseActions({ token, canAppeal, appealDeadline, canWithdraw, requested, showPrivacy }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [appealing, setAppealing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
   const [text, setText] = useState("");
 
   async function send(action: string, extra: Record<string, unknown> = {}) {
@@ -71,12 +74,29 @@ export default function CaseActions({ token, canAppeal, appealDeadline, canWithd
         <div className="card p-5">
           <p className="font-semibold text-white">Public case gallery</p>
           <p className="mt-1 text-sm text-slate-400">
-            Decided cases can be shown in the public gallery as a short anonymous summary written for us and checked by our team. No names, photos, videos or addresses are ever shown.
-            {optedOut ? " You have opted out, so this case will not be shown." : " If either side opts out, it is not shown."}
+            We may show any decided case in the public gallery as a short anonymous summary checked by our team. No names, photos, videos or addresses are ever shown.
+            You can ask us to take it down and tell us why. The final decision is ours. See our <a href="/terms#dispute-lab" className="text-brand-300 underline">terms</a>.
           </p>
-          <button type="button" className="btn-secondary mt-3 w-full sm:w-auto" disabled={busy} onClick={() => send(optedOut ? "opt_in" : "opt_out")}>
-            {optedOut ? "Allow an anonymous summary" : "Keep my case out of the gallery"}
-          </button>
+          {requested ? (
+            <p className="mt-3 text-sm text-amber-200">You have asked us to take this case down. We will email you our decision.</p>
+          ) : asking ? (
+            <>
+              <textarea
+                className="input mt-3 min-h-[100px]"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={2000}
+                placeholder="Why should this case not be shown? For example, it could identify you."
+              />
+              <button type="button" className="btn-secondary mt-3 w-full sm:w-auto" disabled={busy || reason.trim().length < 20} onClick={() => send("gallery_request", { text: reason })}>
+                Send request
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-secondary mt-3 w-full sm:w-auto" onClick={() => setAsking(true)}>
+              Ask us to take it down
+            </button>
+          )}
         </div>
       )}
 

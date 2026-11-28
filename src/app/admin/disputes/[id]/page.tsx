@@ -21,7 +21,8 @@ const FLASH: Record<string, string> = {
   saved: "Public summary saved.",
   published: "Case published in the public gallery.",
   unpublished: "Case removed from the public gallery.",
-  cannot_publish: "Not published. The case must be decided, have a summary, and neither side may have opted out.",
+  cannot_publish: "Not published. The case must be decided and have a summary.",
+  kept: "Kept in the gallery. The side that asked has been emailed.",
   missing: "Not saved. Fill in the outcome, a summary of at least 20 characters, and any note asked for.",
   closed: "Case closed.",
   strike_removed: "Strike removed.",
@@ -234,16 +235,26 @@ export default async function AdminDispute({ params, searchParams }: { params: {
           <p className="font-semibold text-white">Public case gallery</p>
           <p className="mt-1 text-sm text-slate-400">
             Read the summary carefully: no names, businesses, contact details, addresses or exact dates.
-            {d.claimant_opt_out || d.respondent_opt_out ? " One side has opted out, so this case cannot be published." : ""}
+
             {d.published_at ? ` Published ${formatDay(d.published_at)}.` : ""}
           </p>
+          {(d.claimant_opt_out || d.respondent_opt_out) && (
+            <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-amber-100">
+              <p className="font-semibold">Takedown request. The decision is yours.</p>
+              <p className="mt-1 whitespace-pre-wrap">{d.gallery_request_note}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button name="action" value="gallery_remove" className="btn-secondary !px-4 !py-2">Take it down and tell them</button>
+                <button name="action" value="gallery_keep" className="btn-secondary !px-4 !py-2">Keep it and tell them</button>
+              </div>
+            </div>
+          )}
           <textarea name="public_summary" className="input mt-3 min-h-[130px]" defaultValue={d.public_summary ?? ""} />
           <div className="mt-3 flex flex-wrap gap-2">
             <button name="action" value="save_public" className="btn-secondary !px-4 !py-2">Save summary</button>
             {d.published_at ? (
               <button name="action" value="unpublish" className="btn-secondary !px-4 !py-2">Remove from gallery</button>
             ) : (
-              <button name="action" value="publish" className="btn-primary !px-4 !py-2" disabled={d.claimant_opt_out || d.respondent_opt_out}>Publish</button>
+              <button name="action" value="publish" className="btn-primary !px-4 !py-2">Publish</button>
             )}
           </div>
         </form>

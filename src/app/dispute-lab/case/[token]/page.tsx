@@ -178,7 +178,7 @@ export default async function CasePage({ params }: { params: { token: string } }
             canAppeal={appealOpen(d)}
             appealDeadline={appealDeadline}
             canWithdraw={party === "claimant" && ["awaiting_response", "awaiting_review"].includes(d.status)}
-            optedOut={party === "claimant" ? d.claimant_opt_out : d.respondent_opt_out}
+            requested={party === "claimant" ? d.claimant_opt_out : d.respondent_opt_out}
             showPrivacy
           />
         )}

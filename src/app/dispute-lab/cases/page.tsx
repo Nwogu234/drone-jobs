@@ -20,8 +20,7 @@ export default async function CaseGallery() {
       <p className="eyebrow">Dispute Lab · Case gallery</p>
       <h1 className="mt-3 text-2xl font-bold text-white sm:text-3xl">How we decide disputes</h1>
       <p className="mt-3 max-w-2xl text-slate-300">
-        Every summary is anonymous and checked by our team. No names, photos, videos or addresses are shown, and either side
-        can keep their case out of the gallery. Vote on whether each decision was fair. Votes never change a decision.
+        Every summary is anonymous and checked by our team. No names, photos, videos or addresses are shown. Vote on whether each decision was fair. Votes never change a decision.
       </p>
 
       {cases.length === 0 ? (

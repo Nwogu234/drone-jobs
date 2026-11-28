@@ -53,6 +53,11 @@ create table if not exists public.disputes (
   published_at          timestamptz
 );
 
+-- The case gallery is the company's decision. A side can ask for a case to be
+-- taken down; these hold their reasons until an admin decides.
+alter table public.disputes add column if not exists gallery_request_note text;
+alter table public.disputes add column if not exists gallery_request_at timestamptz;
+
 create index if not exists disputes_status_idx on public.disputes (status);
 create index if not exists disputes_created_at_idx on public.disputes (created_at desc);
 create index if not exists disputes_published_idx on public.disputes (published_at desc) where published_at is not null;

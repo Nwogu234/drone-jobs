@@ -184,7 +184,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
     case "publish": {
       const summary = cleanMultiline(form.get("public_summary"), 2000) || d.public_summary;
-      const allowed = d.status === "decided" && !d.claimant_opt_out && !d.respondent_opt_out && Boolean(summary);
+      // Publishing is the company's decision (see /terms); a takedown request does not block it.
+      const allowed = d.status === "decided" && Boolean(summary);
       if (!allowed) return back(request, d.id, "cannot_publish");
       await updateDispute(d.id, { public_summary: summary, published_at: new Date().toISOString() });
       return back(request, d.id, "published");
@@ -193,6 +194,34 @@ export async function POST(request: Request, { params }: { params: { id: string 
     case "unpublish": {
       await updateDispute(d.id, { published_at: null });
       return back(request, d.id, "unpublished");
+    }
+
+    case "gallery_remove":
+    case "gallery_keep": {
+      const remove = action === "gallery_remove";
+      const askers = (["claimant", "respondent"] as Party[]).filter((p) => (p === "claimant" ? d.claimant_opt_out : d.respondent_opt_out));
+      await updateDispute(d.id, {
+        claimant_opt_out: false,
+        respondent_opt_out: false,
+        gallery_request_note: `${d.gallery_request_note ?? ""}\n\n${new Date().toISOString().slice(0, 10)}: ${remove ? "Removed from the gallery." : "Kept in the gallery."}`.trim(),
+        ...(remove ? { published_at: null } : {}),
+      });
+      for (const party of askers) {
+        const token = await grantAccess(d.id, party, partyEmail(bundle, party));
+        await notifyParty(
+          bundle,
+          party,
+          `Your gallery request on case ${d.reference}`,
+          remove
+            ? ["We have taken this case out of the public case gallery, as you asked."]
+            : [
+                "We looked at your request and decided to keep the anonymous summary of this case in the public case gallery.",
+                "It shows no names, photos, videos or addresses. Under our terms, what the gallery shows is our decision.",
+              ],
+          { label: "View your case", token },
+        );
+      }
+      return back(request, d.id, remove ? "unpublished" : "kept");
     }
 
     case "withdraw": {
