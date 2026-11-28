@@ -17,6 +17,7 @@ import {
 } from "@/lib/email";
 import { CUSTOM_JOB_MATCHES, geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { isTestName } from "@/config/test-data";
 import { CUSTOM_SERVICE_SLUG } from "@/lib/brief-assist";
 import { briefReference } from "@/lib/brief-text";
 import { isClientSuspended } from "@/lib/disputes";
@@ -129,7 +130,9 @@ export async function POST(request: Request) {
         .eq("country_code", market.code)
         .eq("is_verified", true);
       if (pilotError) throw new Error(pilotError.message);
-      pilots = (pilotRows ?? []) as Pilot[];
+      // Test jobs only reach test pilots, and real jobs never reach them.
+      const testJob = isTestName(clientName);
+      pilots = ((pilotRows ?? []) as Pilot[]).filter((p) => isTestName(p.business_name) === testJob);
     }
     const { matches, usedFallback } =
       market && point
