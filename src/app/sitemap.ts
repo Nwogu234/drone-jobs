@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { GUIDES } from "@/config/guides";
-import { MARKET_LIST } from "@/config/markets";
+import { MARKET_LIST, allPlaces } from "@/config/markets";
 import { SERVICE_SLUGS } from "@/config/services";
 import { absoluteUrl } from "@/config/site";
 import { pilotJobsPath, pricesPath, regulationsPath } from "@/lib/country-guides";
+import { hasServicePage } from "@/lib/seo";
 
 type Entry = MetadataRoute.Sitemap[number];
 
@@ -36,10 +37,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entries.push(entry(regulationsPath(market), 0.6, "monthly"));
     entries.push(entry(pricesPath(market), 0.6, "monthly"));
     entries.push(entry(pilotJobsPath(market), 0.7));
-    for (const city of market.cities) {
+    for (const city of allPlaces(market)) {
       entries.push(entry(`/${market.code}/${city.slug}`, 0.8));
       entries.push(entry(pilotJobsPath(market, city), 0.5));
-      for (const service of SERVICE_SLUGS) {
+      for (const service of SERVICE_SLUGS.filter((s) => hasServicePage(city, s))) {
         entries.push(entry(`/${market.code}/${city.slug}/${service}`, 0.7));
       }
     }

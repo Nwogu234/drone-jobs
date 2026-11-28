@@ -240,7 +240,7 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams?: { error?: string };
+  searchParams?: { error?: string; indexnow?: string };
 }) {
   if (!isAdminAuthenticated()) {
     return <LoginScreen error={searchParams?.error} />;
@@ -268,7 +268,7 @@ export default async function AdminPage({
             Dispatch dashboard
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <a href="#briefs" className="btn-secondary !px-4 !py-2">
             Briefs
           </a>
@@ -278,6 +278,15 @@ export default async function AdminPage({
           <a href="/admin/disputes" className="btn-secondary !px-4 !py-2">
             Disputes
           </a>
+          <form method="post" action="/api/admin/indexnow">
+            <button
+              type="submit"
+              className="btn-secondary !px-4 !py-2"
+              title="Tell Bing and other search engines to re-crawl every page in the sitemap"
+            >
+              Ping search engines
+            </button>
+          </form>
           <form method="post" action="/api/admin/logout">
             <button type="submit" className="btn-secondary !px-4 !py-2">
               Sign out
@@ -285,6 +294,14 @@ export default async function AdminPage({
           </form>
         </div>
       </div>
+
+      {searchParams?.indexnow && (
+        <p role="status" className="mt-6 rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-200">
+          {searchParams.indexnow.startsWith("sent-")
+            ? `Search engines notified about ${searchParams.indexnow.slice(5)} pages.`
+            : "Search engines were not notified. Try again in a few minutes."}
+        </p>
+      )}
 
       {loadError && (
         <p role="alert" className="mt-6 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">

@@ -25,3 +25,6 @@ export function absoluteUrl(path = "/"): string {
   const clean = path.startsWith("/") ? path : `/${path}`;
   return `${SITE.url}${clean === "/" ? "" : clean}`;
 }
+
+/** Default share image (src/app/opengraph-image.tsx), for pages that set their own openGraph. */
+export const DEFAULT_OG_IMAGES = [{ url: "/opengraph-image", width: 1200, height: 630 }];

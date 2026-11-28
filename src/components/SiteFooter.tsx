@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MARKET_LIST } from "@/config/markets";
-import { SERVICE_LIST } from "@/config/services";
+import { CORE_SERVICE_LIST, SERVICE_LIST } from "@/config/services";
 import { SITE } from "@/config/site";
 
 export default function SiteFooter() {
@@ -50,7 +50,7 @@ export default function SiteFooter() {
         <div>
           <p className="readout-label !text-slate-300">Services</p>
           <ul className="mt-2 text-sm sm:mt-3 sm:space-y-2">
-            {SERVICE_LIST.map((service) => (
+            {CORE_SERVICE_LIST.map((service) => (
               <li key={service.slug}>
                 <Link
                   href={`/services/${service.slug}`}
@@ -60,6 +60,11 @@ export default function SiteFooter() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link href="/services" className="tap text-slate-400 hover:text-brand-300">
+                All {SERVICE_LIST.length} services
+              </Link>
+            </li>
           </ul>
         </div>
         <div>

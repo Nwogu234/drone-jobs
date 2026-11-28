@@ -5,10 +5,10 @@ import FaqList from "@/components/FaqList";
 import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import ServiceArt from "@/components/ServiceArt";
-import { MARKET_CODES, getMarket, type Market } from "@/config/markets";
+import { MARKET_CODES, allPlaces, getMarket, type Market } from "@/config/markets";
 import { SERVICE_CONTENT } from "@/config/service-content";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
-import { SITE } from "@/config/site";
+import { SITE, DEFAULT_OG_IMAGES } from "@/config/site";
 import { pilotJobsPath, pricesPath, regulationsPath } from "@/lib/country-guides";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import type { Crumb, Faq } from "@/lib/seo";
@@ -39,7 +39,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title(market) },
     description: description(market),
     alternates: { canonical: path },
-    openGraph: { title: title(market), description: description(market), url: path, type: "article" },
+    openGraph: { title: title(market), description: description(market), url: path, type: "article", images: DEFAULT_OG_IMAGES },
   };
 }
 
@@ -142,7 +142,7 @@ export default function PricesPage({ params }: PageProps) {
         <p className="eyebrow">By city</p>
         <h2 className="section-title mt-2">Drone prices by city in {market.nameInSentence}</h2>
         <ul className="mt-5 grid gap-x-6 text-sm sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-3">
-          {market.cities.map((c) => (
+          {allPlaces(market).map((c) => (
             <li key={c.slug}>
               <Link href={`/${market.code}/${c.slug}`} className="prose-link tap">
                 Drone pilot prices in {c.name}
