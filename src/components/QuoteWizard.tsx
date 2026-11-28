@@ -16,6 +16,8 @@ interface QuoteWizardProps {
   /** Pre-selected market. On the home page this follows the country switcher. */
   country?: MarketCode;
   onCountryChange?: (code: MarketCode) => void;
+  /** Called with the country name when one outside the launch markets is chosen, else null. */
+  onOtherCountryChange?: (name: string | null) => void;
   initialService?: ServiceSlug;
   /** Pre-filled city or postcode. */
   initialLocation?: string;
@@ -36,6 +38,7 @@ const STEPS = ["Country", "Service", "Location", "Contact"] as const;
 export default function QuoteWizard({
   country,
   onCountryChange,
+  onOtherCountryChange,
   initialService,
   initialLocation,
   initialStep,
@@ -73,6 +76,10 @@ export default function QuoteWizard({
   const marketCode = internalCountry;
   const market = MARKETS[marketCode];
   const otherCountry = isOther ? getOtherCountry(otherCode) : undefined;
+  const otherName = otherCountry?.name ?? null;
+  useEffect(() => {
+    onOtherCountryChange?.(otherName);
+  }, [otherName, onOtherCountryChange]);
   const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
   const countryInSentence = isOther ? countryLabel : market.nameInSentence;
   const selectedService = service ? SERVICES[service] : undefined;

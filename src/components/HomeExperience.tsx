@@ -29,6 +29,8 @@ function detectMarket(): MarketCode | null {
 export default function HomeExperience() {
   const [country, setCountry] = useState<MarketCode>(DEFAULT_MARKET);
   const market = MARKETS[country];
+  // Set when the visitor picks a country outside the launch markets.
+  const [otherName, setOtherName] = useState<string | null>(null);
 
   // Defaults to the UK, then switches to the visitor's market when we can tell.
   useEffect(() => {
@@ -74,9 +76,19 @@ export default function HomeExperience() {
             Local pilots quote you directly. You pay the pilot, not us.
           </p>
           <p className="mt-5 hidden max-w-xl text-lg leading-relaxed text-slate-300 sm:block">
-            Post one brief. We match it to {market.regulatorShort} licensed pilots who cover your
-            site in {market.nameInSentence}. They quote you directly, and you pay the pilot, not
-            us.
+            {otherName ? (
+              <>
+                Post one brief. We do not match automatically in {otherName} yet, so we check our
+                network for a licensed, insured pilot who is nearby or can travel to your site.
+                You pay the pilot, not us.
+              </>
+            ) : (
+              <>
+                Post one brief. We match it to {market.regulatorShort} licensed pilots who cover
+                your site in {market.nameInSentence}. They quote you directly, and you pay the
+                pilot, not us.
+              </>
+            )}
           </p>
           <a href="#quote" data-primary-cta className="btn-primary mt-5 w-full !min-h-[56px] lg:hidden">
             Get my 3 quotes
@@ -87,6 +99,7 @@ export default function HomeExperience() {
           <QuoteWizard
             country={country}
             onCountryChange={changeCountry}
+            onOtherCountryChange={setOtherName}
             heading={`Get 3 quotes in ${market.name}`}
           />
           <p className="mt-3 text-center text-xs text-slate-500">
@@ -99,27 +112,33 @@ export default function HomeExperience() {
           <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:border-0 sm:bg-transparent lg:mt-7">
             <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Regulator
+                {otherName ? "Pilots" : "Regulator"}
               </dt>
-              <dd className="mt-1 text-sm font-semibold text-white">{market.regulator}</dd>
+              <dd className="mt-1 text-sm font-semibold text-white">
+                {otherName ? "Licensed for commercial work" : market.regulator}
+              </dd>
             </div>
             <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Insurance
               </dt>
-              <dd className="mt-1 text-sm font-semibold text-white">{market.insurance}</dd>
+              <dd className="mt-1 text-sm font-semibold text-white">
+                {otherName ? "Commercial liability cover" : market.insurance}
+              </dd>
             </div>
             <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Roof inspection from
+                {otherName ? `Pricing in ${otherName}` : "Roof inspection from"}
               </dt>
               <dd className="mt-1 text-sm font-semibold text-white">
-                {formatPriceRange("roof-inspection", country).split(" to ")[0]}
+                {otherName
+                  ? "Quote on request"
+                  : formatPriceRange("roof-inspection", country).split(" to ")[0]}
               </dd>
             </div>
           </dl>
 
-          <div className="mt-6">
+          <div className={otherName ? "hidden" : "mt-6"}>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Popular in {market.name}
             </p>
