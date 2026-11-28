@@ -57,6 +57,10 @@ function buildFaqs(market: Market): Faq[] {
       answer: rules.certification.costs,
     },
     {
+      question: `Can I use a drone licence from another country in ${market.nameInSentence}?`,
+      answer: rules.foreignPilots.join(" "),
+    },
+    {
       question: `Do drones need to be registered in ${market.nameInSentence}?`,
       answer: rules.registration,
     },
@@ -189,6 +193,18 @@ export default function RegulationsPage({ params }: PageProps) {
           <Link href="/guides/how-to-start-a-drone-business" className="btn-secondary">
             Read the drone business blueprint
           </Link>
+        </div>
+      </section>
+
+      <section id="foreign-licence" className="container-page section-pad">
+        <p className="eyebrow eyebrow-amber">Licensed in another country?</p>
+        <h2 className="section-title mt-2">Using a foreign drone licence in {market.nameInSentence}</h2>
+        <div className="card mt-6 max-w-3xl space-y-3 p-5">
+          {rules.foreignPilots.map((line) => (
+            <p key={line.slice(0, 40)} className="text-sm leading-relaxed text-slate-300">
+              {line}
+            </p>
+          ))}
         </div>
       </section>
 

@@ -33,6 +33,8 @@ export interface CountryRules {
   commercial: string;
   /** Insurance position, in one sentence. */
   insurance: string;
+  /** Whether a licence from another country counts here, in plain words. */
+  foreignPilots: string[];
   /** Step-by-step route to becoming a certified commercial pilot. */
   certification: CertificationGuide;
 }
@@ -48,6 +50,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
       "Paid work is allowed in the Open category with just a Flyer ID, an Operator ID and insurance, but most survey and inspection jobs near people and buildings need an A2 CofC or a GVC with an Operational Authorisation.",
     insurance:
       "Anyone flying for money must hold liability insurance that meets EC 785/2004.",
+    foreignPilots: [
+      "A drone licence from another country does not replace the UK ones. Visiting pilots still pass the free CAA test for a Flyer ID and register for an Operator ID before flying.",
+      "Since Brexit, UK and EU drone certificates are separate systems, so plan to take the UK A2 CofC or GVC if your work needs them.",
+    ],
     certification: {
       time: "You can start paid work the same day: a Flyer ID, an Operator ID and insurance let you take paid jobs in the A1 and A3 Open subcategories. An A2 CofC takes a few days. A GVC plus an Operational Authorisation usually takes 4 to 8 weeks.",
       costs:
@@ -94,6 +100,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
       "A Basic or Advanced Operations Pilot Certificate is needed. Advanced is required for controlled airspace and for flying near or over people.",
     insurance:
       "Insurance is not set by a single rule for every flight, but clients should expect at least $1M aviation liability cover from a commercial pilot.",
+    foreignPilots: [
+      "Transport Canada says a foreign pilot flying a drone of 250 g or more needs a Canadian drone pilot certificate, even if they are licensed at home. There are no credits for foreign licences.",
+      "Foreign pilots also need a Special Flight Operations Certificate. For paid work it is only open to citizens and companies of countries with a listed trade agreement, such as the UK, the USA and Australia, and it takes about 60 business days.",
+    ],
     certification: {
       time: "The Basic certificate is issued the moment you pass the online exam, and Canada's rules do not separate paid from unpaid flying, so Basic is enough for paid work away from people and outside controlled airspace. Advanced usually takes a few weeks, including the flight review.",
       costs:
@@ -138,6 +148,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
       "Most commercial work needs a Remote Pilot Licence (RePL) and a Remote Operator's Certificate (ReOC). Some small-drone work fits the excluded category with operator accreditation.",
     insurance:
       "Public liability insurance is expected for commercial work. AUD $10M is the common standard.",
+    foreignPilots: [
+      "A foreign licence does not automatically count in Australia. The simplest route for paid work is CASA\"s free online operator accreditation, which lets you fly a drone up to 2 kg under the standard operating conditions.",
+      "A drone registered in another country cannot be registered in Australia; you apply to CASA through myCASA for permission to fly it. For bigger work, get an Australian Remote Pilot Licence.",
+    ],
     certification: {
       time: "Paid work with a drone up to 2 kg can start within a day: an ARN, free operator accreditation and registration are all online. A RePL course usually takes a few days to two weeks.",
       costs:
@@ -181,6 +195,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     commercial:
       "Ireland follows the EU drone rules. A1/A3 training is the minimum, an A2 certificate is needed for flying closer to people, and Specific category work needs an IAA authorisation or declaration.",
     insurance: "Commercial operators must hold liability insurance that meets EC 785/2004.",
+    foreignPilots: [
+      "Ireland uses the EU drone rules, so A1/A3, A2 and STS certificates from any EU country (plus Norway, Iceland, Liechtenstein and Switzerland) are valid here, and you only register once, in your home EU country.",
+      "Pilots from outside the EU, including the UK, register with the first EU country they plan to fly in and take the EU online tests. UK certificates are not accepted in the EU.",
+    ],
     certification: {
       time: "Registration, the free A1/A3 test and insurance can all be done in a day, which is enough for paid work in the A1 and A3 Open subcategories. The A2 adds a proctored exam a few days later.",
       costs:
@@ -218,6 +236,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     commercial:
       "Individuals may not fly drones for money. Commercial work needs a company with GCAA operator authorisation plus a permit for each flight in restricted zones, and the DCAA's rules apply in Dubai.",
     insurance: "Commercial UAV liability insurance is required as part of operator approval.",
+    foreignPilots: [
+      "A foreign drone licence does not allow paid work in the UAE. Individuals cannot fly for money at all; commercial drone work runs through a UAE-licensed company with GCAA operator authorisation.",
+      "Personal drone permits are for UAE residents, so visitors should work with a local licensed company for any paid job.",
+    ],
     certification: {
       time: "Operator authorisation takes about 3 weeks, and each flight permit in a restricted zone up to 14 working days.",
       costs:
@@ -261,6 +283,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     commercial:
       "The pilot needs a Remote Pilot Licence (RPL), and commercial work must run under an RPAS Operator Certificate (ROC).",
     insurance: "Commercial operators must carry third-party liability insurance under Part 101.",
+    foreignPilots: [
+      "A foreign licence does not let you fly commercially in South Africa on its own. The SACAA can credit foreign theory training and other experience towards a South African Remote Pilot Licence, so you may not have to start from zero.",
+      "You still need the South African licence, a registered drone and an operator certificate, your own or a South African company\"s.",
+    ],
     certification: {
       time: "RPL training usually takes 6 to 8 weeks. Your own operator certificate can take many months, so most new pilots start by flying for a company that already has one.",
       costs:
@@ -299,6 +325,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     commercial:
       "Germany follows the EU drone rules. A1/A3 is the minimum, A2 or an STS certificate is needed closer to people, and Specific category work needs an authorisation.",
     insurance: "Liability insurance is mandatory for every drone flight in Germany, private or commercial.",
+    foreignPilots: [
+      "Germany uses the EU drone rules, so A1/A3, A2 and STS certificates from any EU country (plus Norway, Iceland, Liechtenstein and Switzerland) are valid here, and you only register once, in your home EU country.",
+      "Pilots from outside the EU, including the UK, register with the first EU country they plan to fly in and take the EU online tests. UK certificates are not accepted in the EU. Liability insurance is always required in Germany.",
+    ],
     certification: {
       time: "Insurance, registration and A1/A3 can all be done in a day, which is enough for paid work in the A1 and A3 Open subcategories. The A2 needs a booked exam at a test centre.",
       costs:
@@ -339,6 +369,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     commercial:
       "Commercial operators need an NCAA RPAS Operator Certificate (ROC) and a licensed remote pilot, under Part 21 of the Nigeria Civil Aviation Regulations. Commercial flights also need ONSA security clearance.",
     insurance: "Insurance covering the drone and third-party risk is required, with proof lodged with the NCAA.",
+    foreignPilots: [
+      "A licence from another country, including the UK, is not enough to fly for money in Nigeria. Foreign operators need NCAA approval, applied for at least 90 days ahead, plus ONSA security clearance.",
+      "For a short job, the NCAA can give a temporary authorisation of up to 21 days, but it requires an operator certificate from the pilot\"s home country. The quickest practical route is often to fly for a Nigerian company that already holds an NCAA operator certificate.",
+    ],
     certification: {
       time: "Registration and pilot training take a few weeks. An operator certificate should be applied for at least 90 days before you plan to start paid work.",
       costs:

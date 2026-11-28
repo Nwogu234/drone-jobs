@@ -248,7 +248,7 @@ export const BUSINESS_GUIDES: Guide[] = [
       {
         question: "Can I join Hire a Drone before I am certified?",
         answer:
-          "Use our free checklists and guides while you train. Your listing goes live once you have your licence or registration details, because clients ask to see them.",
+          "Yes, start as a trainee. Pick \"Not yet (trainee)\" on the sign-up page and we show you the exact steps to get licensed in your country. Your listing goes live once you have your licence details, because clients ask to see them.",
       },
       {
         question: "What is the most profitable drone service?",
