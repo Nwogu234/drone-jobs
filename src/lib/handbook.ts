@@ -23,7 +23,13 @@ export interface HandbookEntry {
   updated_by: string | null;
 }
 
-export type StarterEntry = Pick<HandbookEntry, "kind" | "title" | "how_often" | "summary" | "body" | "sort_order">;
+export type StarterEntry = Pick<HandbookEntry, "kind" | "title" | "how_often" | "summary" | "body" | "sort_order"> & {
+  /** Earlier titles of this entry, so an untouched copy in the database can be updated. */
+  aliases?: string[];
+};
+
+/** Who the starter entries are saved as. A row still saved by this name has not been edited by a person. */
+export const STARTER_AUTHOR = "Starter handbook";
 
 export const KIND_LABELS: Record<HandbookKind, { plural: string; single: string; intro: string }> = {
   task: {
@@ -120,7 +126,7 @@ Search words to use in groups: drone, aerial photos, roof survey, need a drone p
     title: "Join groups and stay active in them",
     how_often: "Join 2 new groups a week, help in your groups every day",
     summary: "Groups only welcome people who help. Be a useful member first so our replies are trusted.",
-    body: `Join local community, property, construction, farming, wedding and event groups in the countries we serve (UK, Ireland, USA, Canada, Australia, New Zealand, Germany, Nigeria).
+    body: `Join local community, property, construction, farming, wedding and event groups in the countries we serve (UK, Ireland, Canada, Australia, Germany, South Africa, the UAE and Nigeria).
 
 - Read the group rules before posting anything. Some groups ban business links: in those, answer the question and say "message me if you want the link".
 - Answer drone questions even when there is no job in it (rules, costs, what a survey shows). Our price and rules pages help: https://hireadrone.co/guides
@@ -130,17 +136,60 @@ Search words to use in groups: drone, aerial photos, roof survey, need a drone p
   {
     kind: "task",
     sort_order: 60,
-    title: "List Hire a Drone on directories",
-    how_often: "When a manager gives you a list",
-    summary: "Adding our business to directory and listing sites. Each one needs a person to fill in forms and confirm emails.",
-    body: `A manager will give you the copy-paste details (name, description, logo, links) and a list of sites.
+    title: "List Hire a Drone on business directories",
+    aliases: ["List Hire a Drone on directories"],
+    how_often: "About 1 hour in total (5 minutes a site), then whenever a manager adds sites",
+    summary: "Add our business to 14 directory and profile sites. Each one needs a person to fill in forms and confirm emails.",
+    body: `Each listing is a link from a trusted site to hireadrone.co, which helps us show up higher on Google. Work down the list in order: the first ones matter most.
 
-1. Make one account per site using the work email the manager gives you.
-2. Paste the details exactly. Do not change the business name, address or phone number: they must match everywhere.
-3. Confirm the email and any verification step.
-4. Write the site and the listing link in your daily report.
+## Before you start
 
-Never pay for a listing without a manager saying yes.`,
+- Use only the **listings email** your manager gives you to sign up and to confirm. Never use your personal email.
+- Copy the details below **exactly**. The name, website and description must be the same on every site, so search engines trust them.
+- When a form asks for a street address, choose **service area** or **online only**. We have no shop. Never type a made-up address.
+- Never pay for anything. If a site asks for money or a card, stop and tell a manager.
+
+## Copy-paste details
+
+- **Business name:** Hire a Drone
+- **Website:** https://hireadrone.co
+- **Contact email:** the listings email from your manager
+- **Categories:** Drone services, Aerial photography, Surveying, Building inspection, Online marketplace
+- **Logo:** ask your manager for the logo file
+- **Business type:** online service, service area, no street address
+
+**Short description** (under 160 characters):
+
+> Get 3 free quotes from licensed, insured local drone pilots for roof inspections, surveys, filming and more in 8 countries.
+
+**Long description:**
+
+> Hire a Drone connects homeowners, businesses and builders with licensed, insured drone pilots near them. Describe your job once and get up to 3 quotes from local pilots, free and with no obligation. We cover 20 drone services, including roof and building inspections, land and topographic surveys, solar panel inspections, property photography, construction progress filming, wedding and event filming, and agricultural surveys. Pilots are checked for their licence and insurance before they can quote. We operate in the UK, Ireland, Canada, Australia, Germany, South Africa, the UAE and Nigeria.
+
+## The sites, in order
+
+1. **Bing Places** (https://www.bingplaces.com): add the business as a service-area business. Ask your manager which Microsoft account to use.
+2. **Google Business Profile** (https://business.google.com): service-area business, no address shown. Skip it if Google insists on a shop address, and tell your manager.
+3. **LinkedIn company page** (https://www.linkedin.com/company/setup/new/): name, website, logo and the long description.
+4. **Facebook page** (https://www.facebook.com/pages/create): category "Drone service", the website link and the short description.
+5. **Instagram and X profiles**: put https://hireadrone.co in the bio of each.
+6. **Trustpilot** (https://business.trustpilot.com): claim the free business page.
+7. **Crunchbase** (https://www.crunchbase.com/add-new): add the company as a startup with the website and short description.
+8. **Product Hunt** (https://www.producthunt.com): create the product page only. Do not press launch.
+9. **Yell.com** (https://www.yell.com/free-listing/): free UK listing, category "Aerial photography".
+10. **FreeIndex** (https://www.freeindex.co.uk): free UK listing, category "Drone services".
+11. **Cylex UK** (https://www.cylex-uk.co.uk): free UK listing.
+12. **Apple Business Connect** (https://businessconnect.apple.com): puts the business on Apple Maps.
+13. **Hotfrog** (https://www.hotfrog.co.uk): free listing.
+14. **BetaList** (https://betalist.com/submit): free listing for new startups.
+
+## When each one is done
+
+1. Open the confirmation email in the listings inbox and press the link.
+2. Copy the link to the live listing.
+3. Put the site name and the listing link in your daily report. Write "waiting for approval" if the site checks listings first.
+
+Some sites send a postcard or phone call to check the business. If that happens, stop and tell your manager.`,
   },
   {
     kind: "task",
@@ -351,9 +400,9 @@ Why it fails: shouting, a promise we cannot keep, asks for a DM nobody offered, 
     summary: "Facts to use when people ask about Hire a Drone.",
     body: `- **What is Hire a Drone?** A website where people post a drone job for free and local, checked pilots send quotes.
 - **Does it cost the customer anything?** Posting a job and getting quotes is free. They agree the price with the pilot they choose.
-- **Where do you work?** UK, Ireland, USA, Canada, Australia, New Zealand, Germany and Nigeria.
+- **Where do you work?** UK, Ireland, Canada, Australia, Germany, South Africa, the UAE and Nigeria.
 - **What jobs?** Roof and building inspections, property and estate agent photos, weddings and events, surveys and mapping, construction progress, farming, and more. List: https://hireadrone.co/services
-- **How much does it cost?** It depends on the job. Price guides: https://hireadrone.co/uk/drone-service-prices (change "uk" for other countries: ie, us, ca, au, nz, de, ng).
+- **How much does it cost?** It depends on the job. Price guides: https://hireadrone.co/uk/drone-service-prices (change "uk" for other countries: ie, ca, au, de, za, ae, ng).
 - **Are the pilots legal?** Pilots must hold the licence and insurance their country requires. Rules by country: https://hireadrone.co/uk/drone-regulations
 - **I'm a pilot, how do I join?** https://hireadrone.co/pilots
 

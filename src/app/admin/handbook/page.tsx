@@ -7,6 +7,7 @@ import {
   type HandbookEntry,
   type HandbookKind,
   KIND_LABELS,
+  STARTER_AUTHOR,
   STARTER_ENTRIES,
   anchorFor,
 } from "@/lib/handbook";
@@ -40,7 +41,7 @@ function formatDate(value: string): string {
 }
 
 function starterRows(): HandbookEntry[] {
-  return STARTER_ENTRIES.map((entry, i) => ({
+  return STARTER_ENTRIES.map(({ aliases: _aliases, ...entry }, i) => ({
     ...entry,
     id: `starter-${i}`,
     updated_at: new Date().toISOString(),
@@ -48,18 +49,45 @@ function starterRows(): HandbookEntry[] {
   }));
 }
 
+/**
+ * Starter entries nobody has edited yet (still saved by the starter author) are kept in step with
+ * the text in src/lib/handbook.ts, so improvements to the starter handbook reach the live one.
+ * Entries a person edited, added or removed are left alone.
+ */
+async function refreshStarterRows(rows: HandbookEntry[]): Promise<HandbookEntry[]> {
+  const supabase = getServiceClient();
+  const fields = ["kind", "title", "how_often", "summary", "body", "sort_order"] as const;
+  const result = [...rows];
+  for (const { aliases = [], ...starter } of STARTER_ENTRIES) {
+    const index = result.findIndex(
+      (row) => row.updated_by === STARTER_AUTHOR && (row.title === starter.title || aliases.includes(row.title)),
+    );
+    if (index === -1) continue;
+    const row = result[index];
+    if (fields.every((key) => (row[key] ?? null) === (starter[key] ?? null))) continue;
+    const { error } = await supabase
+      .from("handbook_entries")
+      .update({ ...starter, updated_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .eq("updated_by", STARTER_AUTHOR);
+    if (!error) result[index] = { ...row, ...starter };
+  }
+  return result.sort((a, b) => a.sort_order - b.sort_order);
+}
+
 async function loadEntries(): Promise<{ entries: HandbookEntry[]; error: string | null }> {
   try {
     const supabase = getServiceClient();
     const first = await supabase.from("handbook_entries").select("*").order("sort_order").order("created_at");
     if (first.error) return { entries: starterRows(), error: first.error.message };
-    if ((first.data ?? []).length > 0) return { entries: first.data as HandbookEntry[], error: null };
+    const rows = (first.data ?? []) as HandbookEntry[];
+    if (rows.length > 0) return { entries: await refreshStarterRows(rows), error: null };
 
     // Empty table: add the starter entries so managers can edit them.
     // (Use the inserted rows: a second identical read in the same render would return the cached empty one.)
     const { data, error } = await supabase
       .from("handbook_entries")
-      .insert(STARTER_ENTRIES.map((entry) => ({ ...entry, updated_by: "Starter handbook" })))
+      .insert(STARTER_ENTRIES.map(({ aliases: _aliases, ...entry }) => ({ ...entry, updated_by: STARTER_AUTHOR })))
       .select("*");
     if (error || !data) return { entries: starterRows(), error: error?.message ?? "Could not add the starter handbook." };
     return { entries: (data as HandbookEntry[]).sort((a, b) => a.sort_order - b.sort_order), error: null };
