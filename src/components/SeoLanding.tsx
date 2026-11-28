@@ -1,5 +1,8 @@
 import Link from "next/link";
+import DispatchConsole from "@/components/DispatchConsole";
 import FoundingBanner from "@/components/FoundingBanner";
+import HeroBackdrop from "@/components/HeroBackdrop";
+import ServiceArt from "@/components/ServiceArt";
 import JsonLd from "@/components/JsonLd";
 import QuoteWizard from "@/components/QuoteWizard";
 import { getNearbyCities, type City, type Market } from "@/config/markets";
@@ -35,14 +38,11 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
       <JsonLd data={jsonLd} />
 
       <section className="relative overflow-hidden border-b border-slate-800">
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(6,182,212,0.16),transparent_55%)]"
-          aria-hidden="true"
-        />
+        <HeroBackdrop />
         <div className="container-page relative grid gap-6 pb-8 pt-6 lg:grid-cols-[1.05fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-0 lg:py-16">
           {/* First screen on a phone: headline, one line, one button. */}
           <div className="lg:col-start-1 lg:row-start-1">
-            <nav aria-label="Breadcrumb" className="hidden text-xs text-slate-400 sm:block">
+            <nav aria-label="Breadcrumb" className="readout hidden text-[11px] text-slate-400 sm:block">
               <ol className="flex flex-wrap items-center gap-1.5">
                 <li>
                   <Link href="/" className="hover:text-brand-300">
@@ -116,24 +116,22 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
           </div>
 
           <div className="lg:col-start-1 lg:row-start-2">
-            <ul className="grid gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:border-0 sm:bg-transparent lg:mt-6">
-              <li className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  {service ? "Typical price" : "Roof inspection from"}
-                </p>
-                <p className="mt-1 text-lg font-bold text-white">
-                  {service
-                    ? formatPriceRange(service.slug, market.code)
-                    : formatPriceRange("roof-inspection", market.code).split(" to ")[0]}
-                </p>
-              </li>
-              <li className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Insurance standard
-                </p>
-                <p className="mt-1 text-sm font-semibold text-white">{market.insurance}</p>
-              </li>
-            </ul>
+            <div className="lg:mt-6">
+              <DispatchConsole
+                market={market}
+                location={city?.name}
+                readouts={[
+                  { label: "Regulator", value: market.regulator },
+                  { label: "Insurance", value: market.insurance },
+                  service
+                    ? { label: "Typical price", value: formatPriceRange(service.slug, market.code) }
+                    : {
+                        label: "Roof inspection from",
+                        value: formatPriceRange("roof-inspection", market.code).split(" to ")[0],
+                      },
+                ]}
+              />
+            </div>
 
             <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-400">
               <li>✓ Free for clients</li>
@@ -186,8 +184,19 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
 
       {service && (
         <section className="container-page section-pad">
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="card p-6">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[0.8fr_1fr_1fr]">
+            <figure className="card hidden overflow-hidden lg:flex lg:flex-col">
+              <figcaption className="panel-head">
+                <span>Site view</span>
+                <span className="text-slate-500">Illustration</span>
+              </figcaption>
+              <ServiceArt slug={service.slug} className="min-h-[14rem] w-full flex-1" />
+            </figure>
+            <div className="card overflow-hidden">
+              <p className="panel-head">
+                <span>Handover pack</span>
+              </p>
+              <div className="p-6">
               <h2 className="text-xl font-bold text-white">What you receive</h2>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
                 {service.deliverables.map((item) => (
@@ -198,8 +207,13 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                 ))}
               </ul>
               <p className="mt-4 text-xs text-slate-500">{service.typicalTurnaround}.</p>
+              </div>
             </div>
-            <div className="card p-6">
+            <div className="card overflow-hidden">
+              <p className="panel-head">
+                <span>Typical jobs</span>
+              </p>
+              <div className="p-6">
               <h2 className="text-xl font-bold text-white">
                 Common uses{city ? ` in ${city.name}` : ""}
               </h2>
@@ -211,13 +225,14 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                   </li>
                 ))}
               </ul>
+              </div>
             </div>
           </div>
         </section>
       )}
 
       <section className="container-page section-pad">
-        <p className="eyebrow">Price guide</p>
+        <p className="eyebrow">Rate card</p>
         <h2 className="section-title mt-2">
           {service ? `${service.shortName} prices` : "Drone service prices"} in {place} (
           {market.currency.trim()})
@@ -225,7 +240,10 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
         <ul className="mt-5 space-y-3 sm:hidden">
           {priceServices.map((s) => (
             <li key={s.slug} className="card p-4">
-              <p className="text-sm text-slate-300">{s.shortName}</p>
+              <p className="flex items-center gap-3 text-sm text-slate-300">
+                <ServiceArt slug={s.slug} className="h-9 w-12 shrink-0 rounded-md" />
+                {s.shortName}
+              </p>
               <p className="mt-1 text-xl font-bold text-white">
                 {formatPriceRange(s.slug, market.code)}
               </p>
@@ -243,7 +261,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
         </ul>
         <div className="card mt-6 hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[34rem] text-left text-sm">
-            <thead className="border-b border-slate-800 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-slate-800 bg-slate-950/50 font-mono text-[11px] uppercase tracking-wider text-slate-400">
               <tr>
                 <th className="px-5 py-3 font-semibold">Service</th>
                 <th className="px-5 py-3 font-semibold">Typical price</th>
@@ -253,7 +271,9 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
             <tbody className="divide-y divide-slate-800">
               {priceServices.map((s) => (
                 <tr key={s.slug}>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-3">
+                    <span className="flex items-center gap-3">
+                    <ServiceArt slug={s.slug} className="h-8 w-11 shrink-0 rounded-md" />
                     {city && !service ? (
                       <Link href={`/${market.code}/${city.slug}/${s.slug}`} className="prose-link">
                         {s.name}
@@ -261,8 +281,9 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                     ) : (
                       <span className="text-slate-100">{s.name}</span>
                     )}
+                    </span>
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3.5 font-semibold text-white">
+                  <td className="readout whitespace-nowrap px-5 py-3.5 font-semibold normal-case text-white">
                     {formatPriceRange(s.slug, market.code)}
                   </td>
                   <td className="px-5 py-3.5 text-slate-400">{s.typicalTurnaround}</td>
@@ -278,7 +299,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
       </section>
 
       <section className="container-page section-pad">
-        <p className="eyebrow">Compliance checklist</p>
+        <p className="eyebrow">Pre-flight checklist</p>
         <h2 className="section-title mt-2">
           What a legal commercial drone flight needs in {market.nameInSentence}
         </h2>
@@ -373,6 +394,10 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                     >
                       Drone pilots in {c.name}
                     </Link>
+                    <p className="readout mt-0.5 text-[11px] text-slate-500">
+                      {Math.abs(c.latitude).toFixed(2)}° {c.latitude >= 0 ? "N" : "S"}{" "}
+                      {Math.abs(c.longitude).toFixed(2)}° {c.longitude >= 0 ? "E" : "W"}
+                    </p>
                     <ul className="mt-2 space-y-1 text-sm">
                       {SERVICE_LIST.map((s) => (
                         <li key={s.slug}>

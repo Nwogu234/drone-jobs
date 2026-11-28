@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import HeroBackdrop from "@/components/HeroBackdrop";
 import JoinForm from "@/components/JoinForm";
 import { MARKET_LIST, getMarket } from "@/config/markets";
 import { SITE } from "@/config/site";
@@ -40,11 +41,15 @@ export default function JoinPage({
   const proIsExternal = /^https?:\/\//.test(SITE.proUpgradeUrl);
 
   return (
-    <div className="container-page pb-10 pt-6 lg:py-14">
+    <div className="relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[32rem]" aria-hidden="true">
+        <HeroBackdrop tone="amber" />
+      </div>
+    <div className="container-page relative pb-10 pt-6 lg:py-14">
       <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
         {/* First screen on a phone: headline, one line, one button. */}
         <div className="lg:col-start-1 lg:row-start-1">
-          <p className="eyebrow hidden sm:block">2-minute pilot onboarding</p>
+          <p className="eyebrow eyebrow-amber hidden sm:block">Pilot onboarding · 2 minutes</p>
           <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-3 sm:text-4xl">
             <span className="sm:hidden">
               Claim 1 of {SITE.foundingSpotsPerCountry}
@@ -88,13 +93,19 @@ export default function JoinPage({
             ))}
           </ul>
 
-          <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-            <p className="text-sm font-semibold text-white">Markets now open</p>
-            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-slate-300">
+          <div className="card mt-8 overflow-hidden">
+            <p className="panel-head">
+              <span className="flex items-center gap-2">
+                <span className="dj-blink h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                Markets open
+              </span>
+              <span className="text-slate-500">{SITE.foundingSpotsPerCountry} spots each</span>
+            </p>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-2 p-5 text-sm text-slate-300">
               {MARKET_LIST.map((market) => (
                 <li key={market.code}>
                   <span aria-hidden="true">{market.flag}</span> {market.name}
-                  <span className="block text-xs text-slate-500">{market.regulatorShort}</span>
+                  <span className="readout block text-[11px] text-slate-500">{market.regulatorShort}</span>
                 </li>
               ))}
             </ul>
@@ -137,6 +148,7 @@ export default function JoinPage({
         </div>
 
       </div>
+    </div>
     </div>
   );
 }

@@ -70,6 +70,10 @@ export default function MobileMenu() {
               );
             })}
           </ul>
+          <p className="readout flex items-center gap-2 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+            <span className="dj-blink h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            Dispatch desk open
+          </p>
         </nav>
       )}
     </div>

@@ -6,7 +6,7 @@ export default function FoundingBanner({ countryName }: { countryName?: string }
     <div className="relative overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/15 via-amber-400/10 to-slate-900 p-6 sm:p-8">
       <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">
+          <p className="eyebrow eyebrow-amber">
             For commercial drone pilots
           </p>
           <p className="mt-2 text-2xl font-extrabold leading-tight text-white sm:text-3xl">

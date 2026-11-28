@@ -48,7 +48,14 @@ export default function PilotDirectory({
 
   return (
     <div>
-      <div className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
+      <div className="card overflow-hidden">
+        <p className="panel-head">
+          <span>Filter the roster</span>
+          <span className="text-slate-500" aria-hidden="true">
+            {filtered.length} of {pilots.length}
+          </span>
+        </p>
+      <div className="grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
         <div>
           <label htmlFor="filter-country" className="label">
             Country
@@ -101,10 +108,11 @@ export default function PilotDirectory({
           </select>
         </div>
       </div>
+      </div>
 
       <div className="mt-5 flex items-center justify-between gap-3 text-sm text-slate-400">
-        <p aria-live="polite">
-          {filtered.length} pilot{filtered.length === 1 ? "" : "s"} found
+        <p aria-live="polite" className="readout text-xs">
+          {filtered.length} pilot{filtered.length === 1 ? "" : "s"} on the roster
         </p>
         {hasFilters && (
           <button
@@ -123,7 +131,8 @@ export default function PilotDirectory({
 
       {filtered.length === 0 ? (
         <div className="card mt-5 p-8 text-center">
-          <p className="text-lg font-semibold text-white">
+          <p className="readout-label">Roster clear</p>
+          <p className="mt-2 text-lg font-semibold text-white">
             {pilots.length === 0
               ? "Founding Pilot spots are open"
               : "No pilots match these filters yet"}

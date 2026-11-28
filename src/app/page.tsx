@@ -139,7 +139,12 @@ export default function HomePage() {
         </div>
         <div className="mt-8 hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-4">
           {MARKET_LIST.map((market) => (
-            <article key={market.code} className="card flex flex-col p-5">
+            <article key={market.code} className="card flex flex-col overflow-hidden">
+              <p className="panel-head">
+                <span>{market.regulatorShort}</span>
+                <span className="text-slate-500">{market.cities.length} cities</span>
+              </p>
+              <div className="flex flex-1 flex-col p-5">
               <Link href={`/${market.code}`} className="group">
                 <span className="text-3xl" aria-hidden="true">
                   {market.flag}
@@ -164,6 +169,7 @@ export default function HomePage() {
               <Link href={`/${market.code}`} className="prose-link mt-4 text-sm">
                 Drone pilots in {market.name} →
               </Link>
+              </div>
             </article>
           ))}
         </div>
@@ -172,13 +178,14 @@ export default function HomePage() {
       <section className="container-page pb-10 pt-4 sm:pb-16 sm:pt-6">
         <div className="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
-            <h2 className="text-xl font-bold text-white">Prefer to pick a pilot yourself?</h2>
+            <p className="readout-label">Pilot roster</p>
+            <h2 className="mt-1 text-xl font-bold text-white">Prefer to pick a pilot yourself?</h2>
             <p className="mt-1 text-sm text-slate-400">
               Browse the public directory by country, service and licence tier.
             </p>
           </div>
           <Link href="/pilots" className="btn-secondary shrink-0">
-            Browse the pilot directory
+            Open the pilot roster
           </Link>
         </div>
       </section>
