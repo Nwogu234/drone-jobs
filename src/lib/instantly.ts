@@ -40,14 +40,18 @@ export interface OutreachLead {
   variables: Record<string, string>;
 }
 
-export function addLeadToCampaign(lead: OutreachLead) {
+export function isRescueCampaignConfigured(): boolean {
+  return Boolean(process.env.INSTANTLY_API_KEY && process.env.INSTANTLY_RESCUE_CAMPAIGN_ID);
+}
+
+export function addLeadToCampaign(lead: OutreachLead, campaign = process.env.INSTANTLY_CAMPAIGN_ID, skipIfInWorkspace = true) {
   return call("/leads", {
-    campaign: process.env.INSTANTLY_CAMPAIGN_ID,
+    campaign,
     email: lead.email,
     company_name: lead.companyName,
     website: lead.website ?? undefined,
     custom_variables: lead.variables,
-    skip_if_in_workspace: true,
+    skip_if_in_workspace: skipIfInWorkspace,
   });
 }
 

@@ -34,6 +34,13 @@ export async function deleteProspect(supabase: SupabaseClient, prospect: Prospec
   await suppressProspect(supabase, prospect, "removed");
   const { error } = await supabase.from("prospects").delete().eq("id", prospect.id).neq("status", "claimed");
   if (error) throw new Error(error.message);
+  await forgetJobRescueContact(supabase, prospect.id);
+}
+
+/** Removes the contact details kept on job invitations for a deleted draft. */
+async function forgetJobRescueContact(supabase: SupabaseClient, prospectId: string): Promise<void> {
+  const { error } = await supabase.from("job_rescues").update({ email: null, phone: null }).eq("prospect_id", prospectId);
+  if (error && !/job_rescues/.test(error.message)) console.error(`[outreach] could not clear job rescue contact: ${error.message}`);
 }
 
 export async function loadSuppressions(supabase: SupabaseClient): Promise<Set<string>> {
@@ -62,6 +69,7 @@ export async function purgeStaleProspects(supabase: SupabaseClient): Promise<num
   for (const prospect of stale) {
     await suppressProspect(supabase, prospect, "expired");
     await supabase.from("prospects").delete().eq("id", prospect.id).neq("status", "claimed");
+    await forgetJobRescueContact(supabase, prospect.id);
   }
   return stale.length;
 }

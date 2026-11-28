@@ -2,14 +2,16 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
-import { adminNotificationEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
-import { FOUNDING_WELCOME_CREDITS, WELCOME_CREDITS } from "@/config/credits";
+import { adminNotificationEmail, pilotAlertEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import { FOUNDING_WELCOME_CREDITS, WELCOME_CREDITS, quoteCost } from "@/config/credits";
 import { SITE } from "@/config/site";
 import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
-import { addCredits } from "@/lib/credits";
-import { geocode } from "@/lib/geo";
+import { addCredits, leadUrl } from "@/lib/credits";
+import { geocode, haversineKm } from "@/lib/geo";
 import { blockInInstantly } from "@/lib/instantly";
-import { verifyProspectToken } from "@/lib/outreach";
+import { wasInvitedToJob } from "@/lib/job-rescue";
+import { verifyJobToken, verifyProspectToken } from "@/lib/outreach";
+import type { JobBrief } from "@/lib/types";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import { cleanString, isEmail, normalizePhone, normalizeUrl } from "@/lib/validation";
@@ -198,6 +200,35 @@ export async function POST(request: Request) {
 
 
     const messages: EmailMessage[] = [pilotWelcomeEmail(pilot, settingsUrl, creditsGiven)];
+
+    // Invited to a specific job that had no pilot: send them that job now.
+    let rescuedJob: JobBrief | null = null;
+    const jobId = prospectId ? verifyJobToken(body.job_token) : null;
+    if (prospectId && jobId && (await wasInvitedToJob(supabase, prospectId, jobId).catch(() => false))) {
+      const { data: jobRow } = await supabase.from("job_briefs").select("*").eq("id", jobId).maybeSingle();
+      rescuedJob = (jobRow as JobBrief | null) ?? null;
+      if (rescuedJob) {
+        const distanceKm =
+          rescuedJob.latitude !== null && rescuedJob.longitude !== null
+            ? haversineKm({ latitude: rescuedJob.latitude, longitude: rescuedJob.longitude }, pilot)
+            : 0;
+        messages.push(
+          pilotAlertEmail(rescuedJob, pilot, {
+            distanceKm,
+            outsideRadius: distanceKm > travelRadiusKm,
+            jobUrl: leadUrl(rescuedJob.id, pilot.id),
+            credits: quoteCost(rescuedJob.service_slug),
+            missedAutoBid: false,
+          }),
+        );
+        const { error: rescueError } = await supabase
+          .from("job_rescues")
+          .update({ status: "claimed", claimed_pilot_id: pilot.id })
+          .eq("brief_id", jobId)
+          .eq("prospect_id", prospectId);
+        if (rescueError) console.error(`[pilots] could not mark job rescue claimed: ${rescueError.message}`);
+      }
+    }
     const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
       `Contact: ${contactName} <${email}>${whatsappPhone ? `, WhatsApp ${whatsappPhone}` : ""}`,
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
@@ -206,6 +237,7 @@ export async function POST(request: Request) {
       `WhatsApp job alerts: ${whatsappOptIn ? "yes" : "no"}`,
       `Free credits: ${creditsGiven}${isFounding ? " (Founding Pilot)" : ""}`,
       ...(prospectId ? ["Claimed a pre-built profile: founder offer applies (5 years no commission, founder credits)."] : []),
+      ...(rescuedJob ? [`Claimed from a job invitation: the brief ${rescuedJob.job_location_query} was emailed to them.`] : []),
     ]);
     if (adminCopy) messages.push(adminCopy);
     await sendEmails(messages);
