@@ -6,14 +6,17 @@ import ServiceArt from "@/components/ServiceArt";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import JsonLd from "@/components/JsonLd";
 import QuoteWizard from "@/components/QuoteWizard";
-import { getNearbyCities, type City, type Market } from "@/config/markets";
-import { SERVICE_LIST, formatPriceRange, type Service } from "@/config/services";
+import { TOWNS } from "@/config/towns";
+import { allPlaces, getNearbyCities, type City, type Market } from "@/config/markets";
+import { CORE_SERVICE_LIST, SERVICE_LIST, formatPriceRange, type Service } from "@/config/services";
 import { SERVICE_CONTENT } from "@/config/service-content";
 import {
   buildFaqs,
   buildJsonLd,
   landingDescription,
+  hasServicePage,
   landingCrumbs,
+  serviceHref,
   landingHeading,
   placeName,
 } from "@/lib/seo";
@@ -31,7 +34,11 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
   const faqs = buildFaqs(context);
   const jsonLd = buildJsonLd(context, faqs);
   const crumbs = landingCrumbs(context);
-  const nearby = city ? getNearbyCities(market, city, 6) : [];
+  const nearby = city
+    ? getNearbyCities(market, city, 12)
+        .filter((c) => !service || hasServicePage(c, service.slug))
+        .slice(0, 6)
+    : [];
   const priceServices = service ? [service] : SERVICE_LIST;
   // Phone headline: fewer words, same facts.
   const phoneHeading = service
@@ -179,7 +186,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
               <p className="mt-1 text-sm text-slate-400">{s.typicalTurnaround}</p>
               {!service && (
                 <Link
-                  href={city ? `/${market.code}/${city.slug}/${s.slug}` : `/${market.code}/${s.slug}`}
+                  href={serviceHref(market, city, s.slug)}
                   className="mt-1 flex min-h-[44px] items-center text-sm font-medium text-brand-300"
                 >
                   {s.shortName} in {place} →
@@ -205,7 +212,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                     <ServiceArt slug={s.slug} className="h-8 w-11 shrink-0 rounded-md" />
                     {!service ? (
                       <Link
-                        href={city ? `/${market.code}/${city.slug}/${s.slug}` : `/${market.code}/${s.slug}`}
+                        href={serviceHref(market, city, s.slug)}
                         className="prose-link"
                       >
                         {s.name}
@@ -314,7 +321,9 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                   {service.shortName} by city in {market.nameInSentence}
                 </h2>
                 <ul className="mt-3 grid gap-x-6 text-sm sm:mt-4 sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-3">
-                  {market.cities.map((c) => (
+                  {allPlaces(market)
+                    .filter((c) => hasServicePage(c, service.slug))
+                    .map((c) => (
                     <li key={c.slug}>
                       <Link href={`/${market.code}/${c.slug}/${service.slug}`} className="prose-link tap">
                         {service.shortName} in {c.name}
@@ -379,7 +388,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                           All drone pilots in {c.name} →
                         </Link>
                       </li>
-                      {SERVICE_LIST.map((s) => (
+                      {CORE_SERVICE_LIST.map((s) => (
                         <li key={s.slug}>
                           <Link
                             href={`/${market.code}/${c.slug}/${s.slug}`}
@@ -407,7 +416,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                       {Math.abs(c.longitude).toFixed(2)}° {c.longitude >= 0 ? "E" : "W"}
                     </p>
                     <ul className="mt-2 space-y-1 text-sm">
-                      {SERVICE_LIST.map((s) => (
+                      {CORE_SERVICE_LIST.map((s) => (
                         <li key={s.slug}>
                           <Link
                             href={`/${market.code}/${c.slug}/${s.slug}`}
@@ -424,6 +433,21 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
             </div>
           )}
 
+          {!city && !service && TOWNS[market.code].length > 0 && (
+            <div className="md:col-span-2">
+              <h2 className="text-xl font-bold text-white">More towns we cover in {market.nameInSentence}</h2>
+              <ul className="mt-3 grid grid-cols-2 gap-x-6 text-sm sm:mt-4 sm:grid-cols-3 sm:gap-y-2 lg:grid-cols-4">
+                {TOWNS[market.code].map((c) => (
+                  <li key={c.slug}>
+                    <Link href={`/${market.code}/${c.slug}`} className="prose-link tap">
+                      Drone pilots in {c.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {city && (
             <div>
               <h2 className="text-xl font-bold text-white">
@@ -432,8 +456,8 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
               <ul className="mt-3 text-sm sm:mt-4 sm:space-y-2">
                 {SERVICE_LIST.filter((s) => s.slug !== service?.slug).map((s) => (
                   <li key={s.slug}>
-                    <Link href={`/${market.code}/${city.slug}/${s.slug}`} className="prose-link tap">
-                      {s.name} in {city.name}
+                    <Link href={serviceHref(market, city, s.slug)} className="prose-link tap">
+                      {hasServicePage(city, s.slug) ? `${s.name} in ${city.name}` : `${s.name} in ${market.nameInSentence}`}
                     </Link>
                   </li>
                 ))}

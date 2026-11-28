@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SeoLanding from "@/components/SeoLanding";
@@ -25,7 +26,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title },
     description,
     alternates: { canonical },
-    openGraph: { title, description, url: canonical, type: "website" },
+    openGraph: { title, description, url: canonical, type: "website", images: DEFAULT_OG_IMAGES },
   };
 }
 

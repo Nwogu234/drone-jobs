@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,6 +35,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
       type: "article",
       publishedTime: guide.published,
       modifiedTime: guide.updated ?? guide.published,
+      images: DEFAULT_OG_IMAGES,
     },
   };
 }
