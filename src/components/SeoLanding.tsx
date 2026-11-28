@@ -3,17 +3,21 @@ import DispatchConsole from "@/components/DispatchConsole";
 import FoundingBanner from "@/components/FoundingBanner";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import ServiceArt from "@/components/ServiceArt";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import JsonLd from "@/components/JsonLd";
 import QuoteWizard from "@/components/QuoteWizard";
 import { getNearbyCities, type City, type Market } from "@/config/markets";
 import { SERVICE_LIST, formatPriceRange, type Service } from "@/config/services";
+import { SERVICE_CONTENT } from "@/config/service-content";
 import {
   buildFaqs,
   buildJsonLd,
   landingDescription,
+  landingCrumbs,
   landingHeading,
   placeName,
 } from "@/lib/seo";
+import { countryGuideLinks } from "@/lib/country-guides";
 
 interface SeoLandingProps {
   market: Market;
@@ -26,12 +30,13 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
   const place = placeName(context);
   const faqs = buildFaqs(context);
   const jsonLd = buildJsonLd(context, faqs);
+  const crumbs = landingCrumbs(context);
   const nearby = city ? getNearbyCities(market, city, 6) : [];
   const priceServices = service ? [service] : SERVICE_LIST;
   // Phone headline: fewer words, same facts.
-  const phoneHeading = service && city
-    ? `${service.shortName} in ${city.name}`
-    : `Drone pilots in ${city ? city.name : market.name}`;
+  const phoneHeading = service
+    ? `${service.shortName} in ${city ? city.name : market.nameInSentence}`
+    : `Drone pilots in ${city ? city.name : market.nameInSentence}`;
 
   return (
     <>
@@ -42,45 +47,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
         <div className="container-page relative grid gap-6 pb-8 pt-6 lg:grid-cols-[1.05fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-0 lg:py-16">
           {/* First screen on a phone: headline, one line, one button. */}
           <div className="lg:col-start-1 lg:row-start-1">
-            <nav aria-label="Breadcrumb" className="readout hidden text-[11px] text-slate-400 sm:block">
-              <ol className="flex flex-wrap items-center gap-1.5">
-                <li>
-                  <Link href="/" className="hover:text-brand-300">
-                    Home
-                  </Link>
-                </li>
-                <li aria-hidden="true">/</li>
-                <li>
-                  {city ? (
-                    <Link href={`/${market.code}`} className="hover:text-brand-300">
-                      {market.name}
-                    </Link>
-                  ) : (
-                    <span className="text-slate-200">{market.name}</span>
-                  )}
-                </li>
-                {city && (
-                  <>
-                    <li aria-hidden="true">/</li>
-                    <li>
-                      {service ? (
-                        <Link href={`/${market.code}/${city.slug}`} className="hover:text-brand-300">
-                          {city.name}
-                        </Link>
-                      ) : (
-                        <span className="text-slate-200">{city.name}</span>
-                      )}
-                    </li>
-                  </>
-                )}
-                {city && service && (
-                  <>
-                    <li aria-hidden="true">/</li>
-                    <li className="text-slate-200">{service.shortName}</li>
-                  </>
-                )}
-              </ol>
-            </nav>
+            <Breadcrumbs crumbs={crumbs} className="hidden sm:block" />
 
             <p className="eyebrow mt-5 hidden sm:block">
               {market.flag} {market.regulator}
@@ -108,9 +75,9 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
               initialService={service?.slug}
               initialLocation={city?.name}
               heading={
-                service && city
-                  ? `Get 3 ${service.shortName.toLowerCase()} quotes in ${city.name}`
-                  : `Get 3 drone quotes in ${city ? city.name : market.name}`
+                service
+                  ? `Get 3 ${service.shortName.toLowerCase()} quotes in ${city ? city.name : market.nameInSentence}`
+                  : `Get 3 drone quotes in ${city ? city.name : market.nameInSentence}`
               }
             />
           </div>
@@ -139,45 +106,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
               <li>✓ Pay your pilot directly</li>
             </ul>
 
-            <nav aria-label="Breadcrumb" className="mt-4 text-sm text-slate-400 sm:hidden [&_a]:inline-flex [&_a]:min-h-[44px] [&_a]:items-center [&_a]:text-brand-300">
-              <ol className="flex flex-wrap items-center gap-1.5">
-                <li>
-                  <Link href="/" className="hover:text-brand-300">
-                    Home
-                  </Link>
-                </li>
-                <li aria-hidden="true">/</li>
-                <li>
-                  {city ? (
-                    <Link href={`/${market.code}`} className="hover:text-brand-300">
-                      {market.name}
-                    </Link>
-                  ) : (
-                    <span className="text-slate-200">{market.name}</span>
-                  )}
-                </li>
-                {city && (
-                  <>
-                    <li aria-hidden="true">/</li>
-                    <li>
-                      {service ? (
-                        <Link href={`/${market.code}/${city.slug}`} className="hover:text-brand-300">
-                          {city.name}
-                        </Link>
-                      ) : (
-                        <span className="text-slate-200">{city.name}</span>
-                      )}
-                    </li>
-                  </>
-                )}
-                {city && service && (
-                  <>
-                    <li aria-hidden="true">/</li>
-                    <li className="text-slate-200">{service.shortName}</li>
-                  </>
-                )}
-              </ol>
-            </nav>
+            <Breadcrumbs crumbs={crumbs} variant="phone" className="mt-4 sm:hidden" />
           </div>
         </div>
       </section>
@@ -248,12 +177,12 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                 {formatPriceRange(s.slug, market.code)}
               </p>
               <p className="mt-1 text-sm text-slate-400">{s.typicalTurnaround}</p>
-              {city && !service && (
+              {!service && (
                 <Link
-                  href={`/${market.code}/${city.slug}/${s.slug}`}
+                  href={city ? `/${market.code}/${city.slug}/${s.slug}` : `/${market.code}/${s.slug}`}
                   className="mt-1 flex min-h-[44px] items-center text-sm font-medium text-brand-300"
                 >
-                  {s.shortName} in {city.name} →
+                  {s.shortName} in {place} →
                 </Link>
               )}
             </li>
@@ -274,8 +203,11 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                   <td className="px-5 py-3">
                     <span className="flex items-center gap-3">
                     <ServiceArt slug={s.slug} className="h-8 w-11 shrink-0 rounded-md" />
-                    {city && !service ? (
-                      <Link href={`/${market.code}/${city.slug}/${s.slug}`} className="prose-link">
+                    {!service ? (
+                      <Link
+                        href={city ? `/${market.code}/${city.slug}/${s.slug}` : `/${market.code}/${s.slug}`}
+                        className="prose-link"
+                      >
                         {s.name}
                       </Link>
                     ) : (
@@ -296,6 +228,31 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
           Guide prices for a single site in {market.nameInSentence}, excluding any local taxes.
           Large sites, complex airspace and rush jobs cost more. Your quotes will be exact.
         </p>
+        {service && (
+          <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+            <div>
+              <h2 className="text-xl font-bold text-white">
+                How {service.keyword} works{city ? ` in ${city.name}` : ""}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                {SERVICE_CONTENT[service.slug].explainer}
+              </p>
+            </div>
+            <div className="card overflow-hidden">
+              <p className="panel-head">
+                <span>What moves the price</span>
+              </p>
+              <ul className="space-y-2.5 p-5 text-sm text-slate-300">
+                {SERVICE_CONTENT[service.slug].priceFactors.map((item) => (
+                  <li key={item} className="flex gap-2.5">
+                    <span className="text-brand-300">→</span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="container-page section-pad">
@@ -350,9 +307,60 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
       <section className="container-page section-pad">
         <p className="eyebrow">Explore</p>
         <div className="mt-4 grid gap-8 md:grid-cols-2">
-          {!city && (
+          {!city && service && (
+            <>
+              <div className="md:col-span-2">
+                <h2 className="text-xl font-bold text-white">
+                  {service.shortName} by city in {market.nameInSentence}
+                </h2>
+                <ul className="mt-3 grid gap-x-6 text-sm sm:mt-4 sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-3">
+                  {market.cities.map((c) => (
+                    <li key={c.slug}>
+                      <Link href={`/${market.code}/${c.slug}/${service.slug}`} className="prose-link tap">
+                        {service.shortName} in {c.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-white">Other drone services in {market.nameInSentence}</h2>
+                <ul className="mt-3 text-sm sm:mt-4 sm:space-y-2">
+                  {SERVICE_LIST.filter((s) => s.slug !== service.slug).map((s) => (
+                    <li key={s.slug}>
+                      <Link href={`/${market.code}/${s.slug}`} className="prose-link tap">
+                        {s.name} in {market.nameInSentence}
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <Link href={`/services/${service.slug}`} className="prose-link tap">
+                      {service.shortName} in other countries
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </>
+          )}
+
+          {!city && !service && (
             <div className="md:col-span-2">
-              <h2 className="text-xl font-bold text-white">Drone pilots by city in {market.name}</h2>
+              <h2 className="text-xl font-bold text-white">Drone services across {market.nameInSentence}</h2>
+              <ul className="mt-3 grid gap-x-6 text-sm sm:mt-4 sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-3">
+                {SERVICE_LIST.map((s) => (
+                  <li key={s.slug}>
+                    <Link href={`/${market.code}/${s.slug}`} className="prose-link tap">
+                      {s.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {!city && !service && (
+            <div className="md:col-span-2">
+              <h2 className="text-xl font-bold text-white">Drone pilots by city in {market.nameInSentence}</h2>
               <div className="mt-4 overflow-hidden rounded-2xl border border-slate-800 sm:hidden">
                 {market.cities.map((c) => (
                   <details key={c.slug} className="group border-b border-slate-800 bg-slate-900/70 last:border-b-0">
@@ -436,6 +444,13 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                     </Link>
                   </li>
                 )}
+                {service && (
+                  <li>
+                    <Link href={`/${market.code}/${service.slug}`} className="prose-link tap">
+                      {service.shortName} across {market.nameInSentence}
+                    </Link>
+                  </li>
+                )}
               </ul>
             </div>
           )}
@@ -462,18 +477,30 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
                 ))}
                 <li>
                   <Link href={`/${market.code}`} className="prose-link tap">
-                    All cities in {market.name}
+                    All cities in {market.nameInSentence}
                   </Link>
                 </li>
               </ul>
             </div>
           )}
         </div>
+        <div className="mt-8 border-t border-slate-800 pt-6">
+          <h2 className="text-xl font-bold text-white">{market.name} guides</h2>
+          <ul className="mt-3 grid gap-x-6 text-sm sm:mt-4 sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-4">
+            {countryGuideLinks(market, city).map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="prose-link tap">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
         <Link
           href={`/pilots?country=${market.code}${service ? `&service=${service.slug}` : ""}`}
           className="prose-link tap mt-6 text-sm sm:mt-8 sm:inline-block"
         >
-          Browse {service ? `${service.shortName.toLowerCase()} ` : ""}pilots listed in {market.name}
+          Browse {service ? `${service.shortName.toLowerCase()} ` : ""}pilots listed in {market.nameInSentence}
         </Link>
       </section>
 
