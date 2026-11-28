@@ -172,6 +172,38 @@
 .dj-blink {
   animation: dj-blink 1.8s ease-in-out infinite;
 }
+@keyframes dj-click-light {
+  0%,
+  30%,
+  60%,
+  100% {
+    fill: #020617;
+    r: 1.6px;
+  }
+  15%,
+  45% {
+    fill: #a7f3d0;
+    r: 3.4px;
+  }
+}
+@keyframes dj-click-ring {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+.dj-click .dj-click-light {
+  animation: dj-click-light 0.55s ease-out both;
+}
+.dj-click .dj-click-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dj-click-ring 0.55s ease-out both;
+}
 .dj-sweep {
   transform-box: view-box;
   transform-origin: center;
@@ -185,7 +217,9 @@
   .dj-dash,
   .dj-rise,
   .dj-blink,
-  .dj-sweep {
+  .dj-sweep,
+  .dj-click .dj-click-light,
+  .dj-click .dj-click-ring {
     animation: none;
   }
   .dj-ping {

@@ -46,7 +46,7 @@ compliance list is the "pre-flight checklist", home is "the desk".
 ## Cursor drone
 
 `CursorDrone` (in the root layout) tethers a small drone to the mouse pointer. It lags, swings and
-settles like a balloon on a string. Desktop mouse pointers only (1024px and up), off under reduced
+settles like a balloon on a string. On every click its light blinks twice and a ring pulses out, to confirm the action. Desktop mouse pointers only (1024px and up), off under reduced
 motion, never catches clicks, and stops animating once it has settled.
 
 ## Flight details
