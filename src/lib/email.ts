@@ -1,0 +1,295 @@
+import { SITE, absoluteUrl } from "@/config/site";
+import { getMarket } from "@/config/markets";
+import { urgencyLabel } from "@/config/services";
+import { countryName, serviceName } from "@/lib/brief-text";
+import type { JobBrief, Pilot } from "@/lib/types";
+import { escapeHtml } from "@/lib/validation";
+
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const DEFAULT_FROM = `${SITE.name} <onboarding@resend.dev>`;
+
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+}
+
+export interface EmailOutcome {
+  to: string;
+  ok: boolean;
+  error?: string;
+}
+
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY);
+}
+
+export async function sendEmail(message: EmailMessage): Promise<EmailOutcome> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return { to: message.to, ok: false, error: "RESEND_API_KEY is not set" };
+  }
+  try {
+    const response = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL || DEFAULT_FROM,
+        to: [message.to],
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        ...(message.replyTo ? { reply_to: message.replyTo } : {}),
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      return { to: message.to, ok: false, error: `Resend ${response.status}: ${detail.slice(0, 200)}` };
+    }
+    return { to: message.to, ok: true };
+  } catch (error) {
+    return {
+      to: message.to,
+      ok: false,
+      error: error instanceof Error ? error.message : "Unknown email error",
+    };
+  }
+}
+
+export async function sendEmails(messages: EmailMessage[]): Promise<EmailOutcome[]> {
+  const outcomes = await Promise.all(messages.map((m) => sendEmail(m)));
+  for (const outcome of outcomes) {
+    if (!outcome.ok) console.error(`[email] failed for ${outcome.to}: ${outcome.error}`);
+  }
+  return outcomes;
+}
+
+function layout(title: string, bodyHtml: string): string {
+  return `<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#0f172a;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f172a;padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+            <tr>
+              <td style="background:#0891b2;padding:18px 24px;color:#ffffff;font-size:18px;font-weight:bold;">
+                ${escapeHtml(SITE.name)}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px;color:#0f172a;font-size:15px;line-height:1.6;">
+                <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;">${escapeHtml(title)}</h1>
+                ${bodyHtml}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 24px;background:#f1f5f9;color:#64748b;font-size:12px;line-height:1.5;">
+                ${escapeHtml(SITE.name)} connects businesses with licensed, insured drone pilots.
+                0% commission. Clients pay pilots directly.<br />
+                <a href="${escapeHtml(absoluteUrl("/"))}" style="color:#0891b2;">${escapeHtml(SITE.url.replace(/^https?:\/\//, ""))}</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+function row(label: string, value: string): string {
+  return `<tr>
+    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;width:140px;vertical-align:top;">${escapeHtml(label)}</td>
+    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;">${value}</td>
+  </tr>`;
+}
+
+function table(rows: string[]): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;border-collapse:separate;margin:16px 0;">${rows.join("")}</table>`;
+}
+
+function multiline(value: string): string {
+  return escapeHtml(value).replace(/\n/g, "<br />");
+}
+
+type BriefForEmail = Pick<
+  JobBrief,
+  | "country_code"
+  | "client_name"
+  | "client_email"
+  | "client_phone"
+  | "job_location_query"
+  | "service_slug"
+  | "urgency"
+  | "project_details"
+>;
+
+export function pilotAlertEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  distanceKm: number,
+  usedFallback: boolean,
+): EmailMessage {
+  const service = serviceName(brief.service_slug);
+  const country = countryName(brief.country_code);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const distance = `${Math.round(distanceKm)} km from your base`;
+  const subject = `New ${service} lead in ${brief.job_location_query}`;
+
+  const rows = [
+    row("Service", escapeHtml(service)),
+    row("Location", `${escapeHtml(brief.job_location_query)}, ${escapeHtml(country)}<br /><span style="color:#64748b;">About ${escapeHtml(distance)}</span>`),
+    row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
+    row("Project details", brief.project_details ? multiline(brief.project_details) : "Not provided"),
+    row("Client", escapeHtml(brief.client_name)),
+    row("Email", `<a href="mailto:${escapeHtml(brief.client_email)}" style="color:#0891b2;">${escapeHtml(brief.client_email)}</a>`),
+    row("Phone", brief.client_phone ? `<a href="tel:${escapeHtml(brief.client_phone)}" style="color:#0891b2;">${escapeHtml(brief.client_phone)}</a>` : "Not provided"),
+  ];
+
+  const fallbackNote = usedFallback
+    ? `<p style="margin:0 0 12px;color:#b45309;">This job is outside your usual travel radius. You are one of the nearest pilots, so it has been sent to you in case you can cover it.</p>`
+    : "";
+
+  const html = layout(
+    `New job brief: ${service}`,
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">A client has just asked for quotes and you match the job. The first pilots to reply usually win the work, so reply as soon as you can.</p>
+     ${fallbackNote}
+     ${table(rows)}
+     <p style="margin:0 0 16px;">
+       <a href="mailto:${escapeHtml(brief.client_email)}?subject=${encodeURIComponent(`Your drone quote: ${service}`)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">Reply to the client</a>
+     </p>
+     <p style="margin:0;color:#64748b;">You can also just reply to this email. Your reply goes straight to the client. Quote and invoice them directly, there is no commission.</p>`,
+  );
+
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    "A client has just asked for quotes and you match the job.",
+    usedFallback ? "Note: this job is outside your usual travel radius, but you are one of the nearest pilots." : "",
+    "",
+    `Service: ${service}`,
+    `Location: ${brief.job_location_query}, ${country} (about ${distance})`,
+    `Timing: ${urgencyLabel(brief.urgency)}`,
+    `Project details: ${brief.project_details || "Not provided"}`,
+    "",
+    `Client: ${brief.client_name}`,
+    `Email: ${brief.client_email}`,
+    `Phone: ${brief.client_phone || "Not provided"}`,
+    "",
+    "Reply to this email to contact the client directly. 0% commission, the client pays you.",
+  ]
+    .filter((line, index, all) => !(line === "" && all[index - 1] === ""))
+    .join("\n");
+
+  return { to: pilot.email, subject, html, text, replyTo: brief.client_email };
+}
+
+export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: number): EmailMessage {
+  const service = serviceName(brief.service_slug);
+  const market = getMarket(brief.country_code);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const subject = `We have your drone brief: ${service} in ${brief.job_location_query}`;
+
+  const status =
+    matchedCount > 0
+      ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${escapeHtml(brief.job_location_query)}. They will contact you directly with quotes, usually within 30 minutes during working hours.`
+      : `We are hand-picking pilots who can cover ${escapeHtml(brief.job_location_query)} and will introduce them to you by email shortly.`;
+
+  const rows = [
+    row("Service", escapeHtml(service)),
+    row("Location", `${escapeHtml(brief.job_location_query)}, ${escapeHtml(countryName(brief.country_code))}`),
+    row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
+    row("Project details", brief.project_details ? multiline(brief.project_details) : "Not provided"),
+  ];
+
+  const compliance = market
+    ? `<p style="margin:16px 0 8px;font-weight:bold;">Before you book, ask your pilot for:</p>
+       <ul style="margin:0 0 12px;padding-left:20px;">
+         <li>Their ${escapeHtml(market.regulator)} credentials</li>
+         <li>Proof of insurance: ${escapeHtml(market.insurance)}</li>
+         <li>A written quote that lists the deliverables and turnaround</li>
+       </ul>`
+    : "";
+
+  const html = layout(
+    "Your brief is with local drone pilots",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${status}</p>
+     ${table(rows)}
+     ${compliance}
+     <p style="margin:0;color:#64748b;">This service is free for clients. You agree the price with your chosen pilot and pay them directly.</p>`,
+  );
+
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    matchedCount > 0
+      ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${brief.job_location_query}. They will contact you directly with quotes.`
+      : `We are hand-picking pilots who can cover ${brief.job_location_query} and will introduce them to you by email shortly.`,
+    "",
+    `Service: ${service}`,
+    `Location: ${brief.job_location_query}, ${countryName(brief.country_code)}`,
+    `Timing: ${urgencyLabel(brief.urgency)}`,
+    `Project details: ${brief.project_details || "Not provided"}`,
+    "",
+    "This service is free for clients. You pay your chosen pilot directly.",
+  ].join("\n");
+
+  return { to: brief.client_email, subject, html, text };
+}
+
+export function pilotWelcomeEmail(
+  pilot: Pick<Pilot, "email" | "contact_name" | "business_name" | "city" | "country_code" | "travel_radius_km">,
+): EmailMessage {
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const country = countryName(pilot.country_code);
+  const subject = `Welcome to ${SITE.name}: your Founding Pilot listing is live`;
+
+  const html = layout(
+    "Your Founding Pilot listing is live",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(pilot.business_name)} is now listed in the ${escapeHtml(country)} directory, covering ${escapeHtml(String(pilot.travel_radius_km ?? 50))} km around ${escapeHtml(pilot.city)}.</p>
+     <p style="margin:0 0 8px;font-weight:bold;">How it works</p>
+     <ul style="margin:0 0 12px;padding-left:20px;">
+       <li>When a client posts a job inside your travel radius, we email you the full brief and their contact details.</li>
+       <li>You quote the client directly. The first few replies usually win the work.</li>
+       <li>0% commission. The client pays you, not us.</li>
+     </ul>
+     <p style="margin:0 0 16px;">
+       <a href="${escapeHtml(absoluteUrl("/pilots"))}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">View the pilot directory</a>
+     </p>
+     <p style="margin:0;color:#64748b;">Want leads first? Reply to this email and ask about Pro Verified / Priority Dispatch.</p>`,
+  );
+
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `${pilot.business_name} is now listed in the ${country} directory, covering ${pilot.travel_radius_km ?? 50} km around ${pilot.city}.`,
+    "",
+    "When a client posts a job inside your travel radius, we email you the brief and their contact details.",
+    "You quote the client directly. 0% commission, the client pays you.",
+    "",
+    `Directory: ${absoluteUrl("/pilots")}`,
+  ].join("\n");
+
+  return { to: pilot.email, subject, html, text };
+}
+
+export function adminNotificationEmail(subject: string, lines: string[]): EmailMessage | null {
+  const to = process.env.ADMIN_NOTIFY_EMAIL;
+  if (!to) return null;
+  const html = layout(
+    subject,
+    `${lines.map((line) => `<p style="margin:0 0 8px;">${multiline(line)}</p>`).join("")}
+     <p style="margin:16px 0 0;"><a href="${escapeHtml(absoluteUrl("/admin"))}" style="color:#0891b2;">Open the dispatch dashboard</a></p>`,
+  );
+  return { to, subject, html, text: [...lines, "", absoluteUrl("/admin")].join("\n") };
+}

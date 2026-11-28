@@ -1,0 +1,146 @@
+import { randomUUID } from "crypto";
+import { NextResponse } from "next/server";
+import { getMarket } from "@/config/markets";
+import { getService, isUrgency } from "@/config/services";
+import {
+  adminNotificationEmail,
+  clientConfirmationEmail,
+  pilotAlertEmail,
+  sendEmails,
+  type EmailMessage,
+} from "@/lib/email";
+import { geocode, matchPilots } from "@/lib/geo";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { ConfigError, getServiceClient } from "@/lib/supabase";
+import type { Pilot } from "@/lib/types";
+import { cleanMultiline, cleanString, isEmail, normalizePhone } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function fail(message: string, status: number, field?: string) {
+  return NextResponse.json({ ok: false, error: message, field }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!rateLimit(`briefs:${clientIp(request)}`, 8, 10 * 60 * 1000)) {
+    return fail("Too many requests. Please try again in a few minutes.", 429);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return fail("Invalid request body.", 400);
+  }
+
+  // Honeypot: real visitors never fill this hidden field.
+  if (cleanString(body.website, 200)) {
+    return NextResponse.json({ ok: true, matched: 0, usedFallback: false });
+  }
+
+  const market = getMarket(cleanString(body.country_code, 4).toLowerCase());
+  if (!market) return fail("Please choose a supported country.", 400, "country_code");
+
+  const service = getService(cleanString(body.service_slug, 60));
+  if (!service) return fail("Please choose a service.", 400, "service_slug");
+
+  const location = cleanString(body.job_location_query ?? body.location, 160);
+  if (location.length < 2) return fail("Please enter a city or postcode.", 400, "location");
+
+  const urgency = cleanString(body.urgency, 40);
+  if (!isUrgency(urgency)) return fail("Please choose how soon you need the work.", 400, "urgency");
+
+  const clientName = cleanString(body.client_name, 120);
+  if (clientName.length < 2) return fail("Please enter your name.", 400, "client_name");
+
+  const clientEmail = cleanString(body.client_email, 254).toLowerCase();
+  if (!isEmail(clientEmail)) return fail("Please enter a valid email address.", 400, "client_email");
+
+  const rawPhone = cleanString(body.client_phone, 40);
+  const clientPhone = normalizePhone(rawPhone);
+  if (rawPhone && !clientPhone) {
+    return fail("Please enter a valid phone number, or leave it blank.", 400, "client_phone");
+  }
+
+  const projectDetails = cleanMultiline(body.project_details, 2000);
+
+  // 1. Geocode the client's city / postcode.
+  const point = await geocode(market.code, location);
+  if (!point) {
+    return fail(
+      `We could not find "${location}" in ${market.name}. Try a nearby city or a full postcode.`,
+      422,
+      "location",
+    );
+  }
+
+  try {
+    const supabase = getServiceClient();
+
+    // 2. Radius match against verified pilots in the same country.
+    const { data: pilotRows, error: pilotError } = await supabase
+      .from("pilots")
+      .select("*")
+      .eq("country_code", market.code)
+      .eq("is_verified", true);
+    if (pilotError) throw new Error(pilotError.message);
+
+    const pilots = (pilotRows ?? []) as Pilot[];
+    const { matches, usedFallback } = matchPilots(point, pilots, service.slug);
+
+    // 3. Save the brief with the matched pilot ids.
+    const brief = {
+      id: randomUUID(),
+      country_code: market.code,
+      client_name: clientName,
+      client_email: clientEmail,
+      client_phone: clientPhone || null,
+      job_location_query: location,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      service_slug: service.slug,
+      urgency,
+      project_details: projectDetails || null,
+      matched_pilot_ids: matches.map((m) => m.item.id),
+    };
+
+    const { error: insertError } = await supabase.from("job_briefs").insert(brief);
+    if (insertError) throw new Error(insertError.message);
+
+    // 4. Alert matched pilots and confirm to the client.
+    const messages: EmailMessage[] = matches.map((m) =>
+      pilotAlertEmail(brief, m.item, m.distanceKm, usedFallback),
+    );
+    messages.push(clientConfirmationEmail(brief, matches.length));
+    const adminCopy = adminNotificationEmail(
+      `New brief: ${service.shortName} in ${location} (${matches.length} matched)`,
+      [
+        `Client: ${clientName} <${clientEmail}>${clientPhone ? `, ${clientPhone}` : ""}`,
+        `Service: ${service.name}`,
+        `Location: ${location}, ${market.name}`,
+        `Urgency: ${urgency}`,
+        `Matched pilots: ${matches.map((m) => m.item.business_name).join(", ") || "none yet"}`,
+        usedFallback ? "No pilot covered this location, so the nearest pilots were used." : "",
+      ].filter(Boolean),
+    );
+    if (adminCopy) messages.push(adminCopy);
+
+    const outcomes = await sendEmails(messages);
+
+    return NextResponse.json({
+      ok: true,
+      briefId: brief.id,
+      matched: matches.length,
+      usedFallback,
+      emailsSent: outcomes.filter((o) => o.ok).length,
+    });
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      console.error(`[briefs] ${error.message}`);
+      return fail("Quote requests are not switched on yet. Please try again shortly.", 503);
+    }
+    console.error("[briefs] failed to save brief", error);
+    return fail("Something went wrong saving your brief. Please try again.", 500);
+  }
+}

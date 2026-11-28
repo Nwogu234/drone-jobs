@@ -1,0 +1,157 @@
+import { randomUUID } from "crypto";
+import { NextResponse } from "next/server";
+import { getMarket } from "@/config/markets";
+import { isServiceSlug } from "@/config/services";
+import { adminNotificationEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import { geocode } from "@/lib/geo";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { ConfigError, getServiceClient } from "@/lib/supabase";
+import { cleanString, isEmail, normalizePhone, normalizeUrl } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function fail(message: string, status: number, field?: string) {
+  return NextResponse.json({ ok: false, error: message, field }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!rateLimit(`pilots:${clientIp(request)}`, 5, 10 * 60 * 1000)) {
+    return fail("Too many requests. Please try again in a few minutes.", 429);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return fail("Invalid request body.", 400);
+  }
+
+  // Honeypot: real visitors never fill this hidden field.
+  if (cleanString(body.website, 200)) {
+    return NextResponse.json({ ok: true });
+  }
+
+  const market = getMarket(cleanString(body.country_code, 4).toLowerCase());
+  if (!market) return fail("Please choose a supported country.", 400, "country_code");
+
+  const businessName = cleanString(body.business_name, 120);
+  if (businessName.length < 2) return fail("Please enter your business name.", 400, "business_name");
+
+  const contactName = cleanString(body.contact_name, 120);
+  if (contactName.length < 2) return fail("Please enter your name.", 400, "contact_name");
+
+  const email = cleanString(body.email, 254).toLowerCase();
+  if (!isEmail(email)) return fail("Please enter a valid email address.", 400, "email");
+
+  const rawPhone = cleanString(body.whatsapp_phone, 40);
+  const whatsappPhone = normalizePhone(rawPhone);
+  if (rawPhone && !whatsappPhone) {
+    return fail("Please enter your WhatsApp number with the country code.", 400, "whatsapp_phone");
+  }
+
+  const city = cleanString(body.city, 100);
+  if (city.length < 2) return fail("Please enter your base city.", 400, "city");
+
+  const postalCode = cleanString(body.postal_code, 40);
+  if (postalCode.length < 2) {
+    return fail(`Please enter your ${market.postalCodeLabel.toLowerCase()}.`, 400, "postal_code");
+  }
+
+  const radius = Math.round(Number(body.travel_radius_km));
+  const travelRadiusKm = Number.isFinite(radius) && radius > 0 ? Math.min(Math.max(radius, 5), 1000) : 50;
+
+  const licenseId = cleanString(body.regulator_license_id, 80);
+  if (licenseId.length < 3) {
+    return fail(`Please enter your ${market.licenseLabel}.`, 400, "regulator_license_id");
+  }
+
+  const certification = cleanString(body.certification_level, 120);
+  if (!market.certificationLevels.includes(certification)) {
+    return fail("Please choose your certification level.", 400, "certification_level");
+  }
+
+  if (body.has_commercial_insurance !== true) {
+    return fail(
+      `Listed pilots must hold ${market.insurance}. Please confirm your cover.`,
+      400,
+      "has_commercial_insurance",
+    );
+  }
+
+  const specialties = Array.isArray(body.specialties)
+    ? Array.from(new Set(body.specialties.filter(isServiceSlug)))
+    : [];
+  if (specialties.length === 0) {
+    return fail("Please choose at least one service you offer.", 400, "specialties");
+  }
+
+  const droneModels = cleanString(body.drone_models, 300);
+  const rawPortfolio = cleanString(body.portfolio_url, 300);
+  const portfolioUrl = normalizeUrl(rawPortfolio);
+  if (rawPortfolio && !portfolioUrl) {
+    return fail("Please enter a valid portfolio link, or leave it blank.", 400, "portfolio_url");
+  }
+
+  // Geocode the pilot's base so radius matching works from the first lead.
+  const point = await geocode(market.code, postalCode, [`${postalCode}, ${city}`, city]);
+  if (!point) {
+    return fail(
+      `We could not locate "${postalCode}, ${city}" in ${market.name}. Check the ${market.postalCodeLabel.toLowerCase()} and city.`,
+      422,
+      "postal_code",
+    );
+  }
+
+  try {
+    const supabase = getServiceClient();
+    const pilot = {
+      id: randomUUID(),
+      country_code: market.code,
+      business_name: businessName,
+      contact_name: contactName,
+      email,
+      whatsapp_phone: whatsappPhone || null,
+      city,
+      postal_code: postalCode,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      travel_radius_km: travelRadiusKm,
+      regulator_license_id: licenseId,
+      certification_level: certification,
+      has_commercial_insurance: true,
+      specialties,
+      drone_models: droneModels || null,
+      portfolio_url: portfolioUrl || null,
+      is_verified: true,
+      is_pro: false,
+    };
+
+    const { error } = await supabase.from("pilots").insert(pilot);
+    if (error) {
+      if (error.code === "23505") {
+        return fail("A pilot with this email is already registered.", 409, "email");
+      }
+      throw new Error(error.message);
+    }
+
+    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot)];
+    const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
+      `Contact: ${contactName} <${email}>${whatsappPhone ? `, WhatsApp ${whatsappPhone}` : ""}`,
+      `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
+      `Licence: ${licenseId} (${certification})`,
+      `Services: ${specialties.join(", ")}`,
+    ]);
+    if (adminCopy) messages.push(adminCopy);
+    await sendEmails(messages);
+
+    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label });
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      console.error(`[pilots] ${error.message}`);
+      return fail("Pilot signups are not switched on yet. Please try again shortly.", 503);
+    }
+    console.error("[pilots] failed to save pilot", error);
+    return fail("Something went wrong saving your listing. Please try again.", 500);
+  }
+}

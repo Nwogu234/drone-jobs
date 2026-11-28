@@ -1,0 +1,407 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
+import { SERVICE_LIST, type ServiceSlug } from "@/config/services";
+
+const RADIUS_OPTIONS = [15, 25, 50, 75, 100, 150, 250, 500];
+
+export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: MarketCode }) {
+  const [country, setCountry] = useState<MarketCode>(initialCountry);
+  const market = MARKETS[country];
+
+  const [businessName, setBusinessName] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [email, setEmail] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [city, setCity] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [radius, setRadius] = useState(50);
+  const [licenseId, setLicenseId] = useState("");
+  const [certification, setCertification] = useState("");
+  const [insured, setInsured] = useState(false);
+  const [specialties, setSpecialties] = useState<ServiceSlug[]>([]);
+  const [droneModels, setDroneModels] = useState("");
+  const [portfolioUrl, setPortfolioUrl] = useState("");
+  const [website, setWebsite] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<{ located?: string } | null>(null);
+
+  function changeCountry(code: MarketCode) {
+    setCountry(code);
+    // Certification options are market specific, so clear the old choice.
+    setCertification("");
+    setError(null);
+  }
+
+  function toggleSpecialty(slug: ServiceSlug) {
+    setSpecialties((current) =>
+      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+    );
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    if (!certification) {
+      setError("Choose your certification level.");
+      return;
+    }
+    if (specialties.length === 0) {
+      setError("Choose at least one service you offer.");
+      return;
+    }
+    if (!insured) {
+      setError(`Confirm that you hold ${market.insurance}.`);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/pilots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          country_code: country,
+          business_name: businessName,
+          contact_name: contactName,
+          email,
+          whatsapp_phone: whatsapp,
+          city,
+          postal_code: postalCode,
+          travel_radius_km: radius,
+          regulator_license_id: licenseId,
+          certification_level: certification,
+          has_commercial_insurance: insured,
+          specialties,
+          drone_models: droneModels,
+          portfolio_url: portfolioUrl,
+          website,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; located?: string }
+        | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      setDone({ located: data.located });
+    } catch {
+      setError("We could not reach the server. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="card p-6 sm:p-8">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-2xl text-emerald-300">
+          ✓
+        </div>
+        <h2 className="mt-4 text-2xl font-bold text-white">You are in. Welcome aboard.</h2>
+        <p className="mt-3 text-sm leading-relaxed text-slate-300">
+          <strong className="text-white">{businessName}</strong> is now a Founding Pilot in{" "}
+          {market.nameInSentence}, covering {radius} km around {city}
+          {done.located ? ` (located at ${done.located})` : ""}. Matching job briefs will be emailed
+          to <span className="text-white">{email}</span>.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/pilots" className="btn-primary">
+            See the pilot directory
+          </Link>
+          <Link href="#pro" className="btn-secondary">
+            About Pro Verified
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="card space-y-6 p-5 sm:p-7">
+      <div>
+        <label htmlFor="join-country" className="label">
+          Country you operate in
+        </label>
+        <select
+          id="join-country"
+          className="input"
+          value={country}
+          onChange={(e) => changeCountry(e.target.value as MarketCode)}
+        >
+          {MARKET_LIST.map((m) => (
+            <option key={m.code} value={m.code}>
+              {m.flag} {m.name}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1.5 text-xs text-slate-500">
+          Regulator: {market.regulator}. Insurance: {market.insurance}.
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="join-business" className="label">
+            Business name
+          </label>
+          <input
+            id="join-business"
+            className="input"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
+            required
+            minLength={2}
+            maxLength={120}
+            autoComplete="organization"
+          />
+        </div>
+        <div>
+          <label htmlFor="join-contact" className="label">
+            Your name
+          </label>
+          <input
+            id="join-contact"
+            className="input"
+            value={contactName}
+            onChange={(e) => setContactName(e.target.value)}
+            required
+            minLength={2}
+            maxLength={120}
+            autoComplete="name"
+          />
+        </div>
+        <div>
+          <label htmlFor="join-email" className="label">
+            Email for job alerts
+          </label>
+          <input
+            id="join-email"
+            type="email"
+            className="input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            maxLength={254}
+            autoComplete="email"
+          />
+        </div>
+        <div>
+          <label htmlFor="join-whatsapp" className="label">
+            WhatsApp number <span className="text-slate-500">(for urgent leads)</span>
+          </label>
+          <input
+            id="join-whatsapp"
+            type="tel"
+            className="input"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder={market.phonePlaceholder}
+            maxLength={40}
+            autoComplete="tel"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label htmlFor="join-city" className="label">
+            Base city
+          </label>
+          <input
+            id="join-city"
+            className="input"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder={`e.g. ${market.cities[0].name}`}
+            list="join-city-options"
+            required
+            minLength={2}
+            maxLength={100}
+            autoComplete="address-level2"
+          />
+          <datalist id="join-city-options">
+            {market.cities.map((c) => (
+              <option key={c.slug} value={c.name} />
+            ))}
+          </datalist>
+        </div>
+        <div>
+          <label htmlFor="join-postal" className="label">
+            {market.postalCodeLabel}
+          </label>
+          <input
+            id="join-postal"
+            className="input"
+            value={postalCode}
+            onChange={(e) => setPostalCode(e.target.value)}
+            placeholder={market.postalCodePlaceholder}
+            required
+            minLength={2}
+            maxLength={40}
+            autoComplete="postal-code"
+          />
+        </div>
+        <div>
+          <label htmlFor="join-radius" className="label">
+            Travel radius
+          </label>
+          <select
+            id="join-radius"
+            className="input"
+            value={radius}
+            onChange={(e) => setRadius(Number(e.target.value))}
+          >
+            {RADIUS_OPTIONS.map((km) => (
+              <option key={km} value={km}>
+                Up to {km} km
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="join-license" className="label">
+            {market.licenseLabel}
+          </label>
+          <input
+            id="join-license"
+            className="input"
+            value={licenseId}
+            onChange={(e) => setLicenseId(e.target.value)}
+            placeholder={market.licensePlaceholder}
+            required
+            minLength={3}
+            maxLength={80}
+          />
+        </div>
+        <div>
+          <label htmlFor="join-cert" className="label">
+            {market.regulatorShort} certification level
+          </label>
+          <select
+            id="join-cert"
+            className="input"
+            value={certification}
+            onChange={(e) => setCertification(e.target.value)}
+            required
+          >
+            <option value="">Select your certification</option>
+            {market.certificationLevels.map((level) => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend className="label">Services you offer</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {SERVICE_LIST.map((service) => {
+            const checked = specialties.includes(service.slug);
+            return (
+              <label
+                key={service.slug}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition ${
+                  checked
+                    ? "border-brand-400 bg-brand-500/10 text-white"
+                    : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-cyan-400"
+                  checked={checked}
+                  onChange={() => toggleSpecialty(service.slug)}
+                />
+                <span>{service.name}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="join-drones" className="label">
+            Drones and sensors <span className="text-slate-500">(optional)</span>
+          </label>
+          <input
+            id="join-drones"
+            className="input"
+            value={droneModels}
+            onChange={(e) => setDroneModels(e.target.value)}
+            placeholder="e.g. DJI Mavic 3 Enterprise, Matrice 350 RTK + L2"
+            maxLength={300}
+          />
+        </div>
+        <div>
+          <label htmlFor="join-portfolio" className="label">
+            Portfolio or website <span className="text-slate-500">(optional)</span>
+          </label>
+          <input
+            id="join-portfolio"
+            className="input"
+            value={portfolioUrl}
+            onChange={(e) => setPortfolioUrl(e.target.value)}
+            placeholder="https://"
+            maxLength={300}
+            inputMode="url"
+            autoComplete="url"
+          />
+        </div>
+      </div>
+
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-700 bg-slate-950/40 p-4 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 accent-cyan-400"
+          checked={insured}
+          onChange={(e) => setInsured(e.target.checked)}
+        />
+        <span>
+          I hold current <strong className="text-white">{market.insurance}</strong> insurance and
+          valid <strong className="text-white">{market.regulator}</strong> credentials, and can
+          show proof to clients on request.
+        </span>
+      </label>
+
+      {/* Honeypot field, hidden from real visitors. */}
+      <div className="hidden" aria-hidden="true">
+        <label htmlFor="join-website">Website</label>
+        <input
+          id="join-website"
+          tabIndex={-1}
+          autoComplete="off"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+        />
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-slate-500">
+          Free listing. 0% commission. Clients pay you directly.
+        </p>
+        <button type="submit" className="btn-amber !px-6" disabled={submitting}>
+          {submitting ? "Locating your base..." : "Claim my Founding Pilot spot"}
+        </button>
+      </div>
+    </form>
+  );
+}

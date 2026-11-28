@@ -1,0 +1,59 @@
+export interface Pilot {
+  id: string;
+  created_at: string;
+  country_code: string;
+  business_name: string;
+  contact_name: string;
+  email: string;
+  whatsapp_phone: string | null;
+  city: string;
+  postal_code: string;
+  latitude: number;
+  longitude: number;
+  travel_radius_km: number | null;
+  regulator_license_id: string;
+  certification_level: string;
+  has_commercial_insurance: boolean | null;
+  specialties: string[];
+  drone_models: string | null;
+  portfolio_url: string | null;
+  is_verified: boolean | null;
+  is_pro: boolean | null;
+}
+
+/** Columns that anonymous visitors are allowed to read (see supabase/schema.sql). */
+export type PublicPilot = Pick<
+  Pilot,
+  | "id"
+  | "created_at"
+  | "country_code"
+  | "business_name"
+  | "city"
+  | "travel_radius_km"
+  | "certification_level"
+  | "has_commercial_insurance"
+  | "specialties"
+  | "drone_models"
+  | "portfolio_url"
+  | "is_verified"
+  | "is_pro"
+>;
+
+export const PUBLIC_PILOT_COLUMNS =
+  "id, created_at, country_code, business_name, city, travel_radius_km, certification_level, has_commercial_insurance, specialties, drone_models, portfolio_url, is_verified, is_pro";
+
+export interface JobBrief {
+  id: string;
+  created_at: string;
+  country_code: string;
+  client_name: string;
+  client_email: string;
+  client_phone: string | null;
+  job_location_query: string;
+  latitude: number;
+  longitude: number;
+  service_slug: string;
+  urgency: string;
+  project_details: string | null;
+  matched_pilot_ids: string[] | null;
+}
