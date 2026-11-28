@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { getOtherCountry } from "@/config/countries";
 import { getMarket } from "@/config/markets";
 import { getService, isUrgency } from "@/config/services";
 import {
@@ -9,7 +10,7 @@ import {
   sendEmails,
   type EmailMessage,
 } from "@/lib/email";
-import { geocode, matchPilots } from "@/lib/geo";
+import { geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Pilot } from "@/lib/types";
@@ -39,8 +40,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, matched: 0, usedFallback: false });
   }
 
-  const market = getMarket(cleanString(body.country_code, 4).toLowerCase());
-  if (!market) return fail("Please choose a supported country.", 400, "country_code");
+  const countryCode = cleanString(body.country_code, 4).toLowerCase();
+  const market = getMarket(countryCode);
+  // Countries outside the launch markets are saved for hand-matching.
+  const otherCountry = market ? undefined : getOtherCountry(countryCode);
+  if (!market && !otherCountry) return fail("Please choose your country.", 400, "country_code");
+  const countryLabel = market?.name ?? otherCountry?.name ?? countryCode.toUpperCase();
 
   const service = getService(cleanString(body.service_slug, 60));
   if (!service) return fail("Please choose a service.", 400, "service_slug");
@@ -66,10 +71,13 @@ export async function POST(request: Request) {
   const projectDetails = cleanMultiline(body.project_details, 2000);
 
   // 1. Geocode the client's city / postcode.
-  const point = await geocode(market.code, location);
-  if (!point) {
+  //    Outside the launch markets a failed lookup does not block the brief.
+  const point = market
+    ? await geocode(market.code, location)
+    : await geocodeAnywhere(location, countryCode);
+  if (market && !point) {
     return fail(
-      `We could not find "${location}" in ${market.name}. Try a nearby city or a full postcode.`,
+      `We could not find "${location}" in ${countryLabel}. Try a nearby city or a full postcode.`,
       422,
       "location",
     );
@@ -79,26 +87,32 @@ export async function POST(request: Request) {
     const supabase = getServiceClient();
 
     // 2. Radius match against verified pilots in the same country.
-    const { data: pilotRows, error: pilotError } = await supabase
-      .from("pilots")
-      .select("*")
-      .eq("country_code", market.code)
-      .eq("is_verified", true);
-    if (pilotError) throw new Error(pilotError.message);
-
-    const pilots = (pilotRows ?? []) as Pilot[];
-    const { matches, usedFallback } = matchPilots(point, pilots, service.slug);
+    //    Other countries have no pilots yet, so nothing is matched automatically.
+    let pilots: Pilot[] = [];
+    if (market) {
+      const { data: pilotRows, error: pilotError } = await supabase
+        .from("pilots")
+        .select("*")
+        .eq("country_code", market.code)
+        .eq("is_verified", true);
+      if (pilotError) throw new Error(pilotError.message);
+      pilots = (pilotRows ?? []) as Pilot[];
+    }
+    const { matches, usedFallback } =
+      market && point
+        ? matchPilots(point, pilots, service.slug)
+        : { matches: [], usedFallback: false };
 
     // 3. Save the brief with the matched pilot ids.
     const brief = {
       id: randomUUID(),
-      country_code: market.code,
+      country_code: countryCode,
       client_name: clientName,
       client_email: clientEmail,
       client_phone: clientPhone || null,
       job_location_query: location,
-      latitude: point.latitude,
-      longitude: point.longitude,
+      latitude: point?.latitude ?? null,
+      longitude: point?.longitude ?? null,
       service_slug: service.slug,
       urgency,
       project_details: projectDetails || null,
@@ -114,14 +128,17 @@ export async function POST(request: Request) {
     );
     messages.push(clientConfirmationEmail(brief, matches.length));
     const adminCopy = adminNotificationEmail(
-      `New brief: ${service.shortName} in ${location} (${matches.length} matched)`,
+      market
+        ? `New brief: ${service.shortName} in ${location} (${matches.length} matched)`
+        : `Hand-match needed: ${service.shortName} in ${location}, ${countryLabel}`,
       [
         `Client: ${clientName} <${clientEmail}>${clientPhone ? `, ${clientPhone}` : ""}`,
         `Service: ${service.name}`,
-        `Location: ${location}, ${market.name}`,
+        `Location: ${location}, ${countryLabel}`,
         `Urgency: ${urgency}`,
         `Matched pilots: ${matches.map((m) => m.item.business_name).join(", ") || "none yet"}`,
         usedFallback ? "No pilot covered this location, so the nearest pilots were used." : "",
+        market ? "" : "This country is outside the launch markets. Check the network by hand.",
       ].filter(Boolean),
     );
     if (adminCopy) messages.push(adminCopy);
@@ -133,6 +150,7 @@ export async function POST(request: Request) {
       briefId: brief.id,
       matched: matches.length,
       usedFallback,
+      handMatch: !market,
       emailsSent: outcomes.filter((o) => o.ok).length,
     });
   } catch (error) {

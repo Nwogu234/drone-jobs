@@ -54,14 +54,17 @@ create table if not exists public.job_briefs (
   client_email        text not null,
   client_phone        text,
   job_location_query  text not null,
-  latitude            float8 not null,
-  longitude           float8 not null,
+  -- Null only when a brief from outside the launch markets could not be geocoded.
+  latitude            float8,
+  longitude           float8,
   service_slug        text not null,
   urgency             text not null,
   project_details     text,
   matched_pilot_ids   uuid[],
+  -- Launch markets use the codes above; any other country is stored as its
+  -- lowercase ISO 3166-1 alpha-2 code and handled by hand.
   constraint job_briefs_country_code_check
-    check (country_code in ('uk','ca','au','ie','ae','za','de','ng'))
+    check (country_code ~ '^[a-z]{2}$')
 );
 
 create index if not exists job_briefs_created_at_idx on public.job_briefs (created_at desc);

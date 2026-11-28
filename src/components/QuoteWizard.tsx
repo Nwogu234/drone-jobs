@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { OTHER_COUNTRIES, getOtherCountry } from "@/config/countries";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import {
   SERVICE_LIST,
@@ -27,6 +28,7 @@ interface QuoteWizardProps {
 interface SubmitResult {
   matched: number;
   usedFallback: boolean;
+  handMatch: boolean;
 }
 
 const STEPS = ["Country", "Service", "Location", "Contact"] as const;
@@ -45,6 +47,9 @@ export default function QuoteWizard({
 
   const [step, setStep] = useState<number>(defaultStep);
   const [internalCountry, setInternalCountry] = useState<MarketCode>(country ?? "uk");
+  // A country outside the launch markets: the brief is saved for hand-matching.
+  const [isOther, setIsOther] = useState(false);
+  const [otherCode, setOtherCode] = useState("");
   const [service, setService] = useState<ServiceSlug | "">(initialService ?? "");
   const [location, setLocation] = useState(initialLocation ?? "");
   const [urgency, setUrgency] = useState<UrgencyValue>("this-week");
@@ -59,18 +64,25 @@ export default function QuoteWizard({
 
   // Follow the parent country switcher when it changes.
   useEffect(() => {
-    if (country) setInternalCountry(country);
+    if (country) {
+      setInternalCountry(country);
+      setIsOther(false);
+    }
   }, [country]);
 
   const marketCode = internalCountry;
   const market = MARKETS[marketCode];
+  const otherCountry = isOther ? getOtherCountry(otherCode) : undefined;
+  const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
+  const countryInSentence = isOther ? countryLabel : market.nameInSentence;
   const selectedService = service ? SERVICES[service] : undefined;
   const estimate = useMemo(
-    () => (service ? formatPriceRange(service, marketCode) : null),
-    [service, marketCode],
+    () => (service && !isOther ? formatPriceRange(service, marketCode) : null),
+    [service, marketCode, isOther],
   );
 
   function chooseCountry(code: MarketCode) {
+    setIsOther(false);
     setInternalCountry(code);
     onCountryChange?.(code);
     setError(null);
@@ -78,6 +90,10 @@ export default function QuoteWizard({
 
   function goNext() {
     setError(null);
+    if (step === 1 && isOther && !otherCountry) {
+      setError("Choose your country from the list.");
+      return;
+    }
     if (step === 2 && !service) {
       setError("Choose the service you need to see a price estimate.");
       return;
@@ -100,6 +116,11 @@ export default function QuoteWizard({
       goNext();
       return;
     }
+    if (isOther && !otherCountry) {
+      setStep(1);
+      setError("Choose your country from the list.");
+      return;
+    }
     if (!service) {
       setStep(2);
       setError("Choose the service you need.");
@@ -120,7 +141,7 @@ export default function QuoteWizard({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          country_code: marketCode,
+          country_code: otherCountry ? otherCountry.code : marketCode,
           service_slug: service,
           job_location_query: location,
           urgency,
@@ -132,14 +153,18 @@ export default function QuoteWizard({
         }),
       });
       const data = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean }
+        | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean; handMatch?: boolean }
         | null;
       if (!response.ok || !data?.ok) {
         if (data?.field === "location") setStep(3);
         setError(data?.error ?? "Something went wrong. Please try again.");
         return;
       }
-      setResult({ matched: data.matched ?? 0, usedFallback: Boolean(data.usedFallback) });
+      setResult({
+        matched: data.matched ?? 0,
+        usedFallback: Boolean(data.usedFallback),
+        handMatch: Boolean(data.handMatch),
+      });
     } catch {
       setError("We could not reach the server. Check your connection and try again.");
     } finally {
@@ -155,7 +180,13 @@ export default function QuoteWizard({
         </div>
         <h2 className="mt-4 text-2xl font-bold text-white">Your brief is on its way</h2>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
-          {result.matched > 0 ? (
+          {result.handMatch ? (
+            <>
+              {countryLabel} is outside the countries where we match automatically, so we are
+              checking our network for a licensed, insured pilot who is based near {location} or
+              can travel there. We will email you with what we find.
+            </>
+          ) : result.matched > 0 ? (
             <>
               We sent your {selectedService?.shortName.toLowerCase()} brief to{" "}
               <strong className="text-white">
@@ -194,9 +225,12 @@ export default function QuoteWizard({
     <form id={id} onSubmit={handleSubmit} className="card scroll-mt-24 p-5 sm:p-7" noValidate>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-white sm:text-2xl">{heading}</h2>
+          <h2 className="text-xl font-bold text-white sm:text-2xl">
+            {isOther ? `Request a quote in ${countryLabel}` : heading}
+          </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Free for clients. No obligation. {market.regulatorShort} licensed, insured pilots.
+            Free for clients. No obligation.{" "}
+            {isOther ? "Licensed" : `${market.regulatorShort} licensed`}, insured pilots.
           </p>
         </div>
         <span className="badge shrink-0 border-slate-700 bg-slate-800 text-slate-300">
@@ -234,7 +268,7 @@ export default function QuoteWizard({
             <legend className="label">Where is the job?</legend>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {MARKET_LIST.map((m) => {
-                const selected = m.code === marketCode;
+                const selected = !isOther && m.code === marketCode;
                 return (
                   <button
                     key={m.code}
@@ -256,17 +290,68 @@ export default function QuoteWizard({
                 );
               })}
             </div>
-            <p className="mt-4 text-xs text-slate-500">
-              Pilots in {market.nameInSentence} are checked for {market.regulator} credentials and{" "}
-              {market.insurance}.
-            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setIsOther(true);
+                setError(null);
+              }}
+              aria-pressed={isOther}
+              className={`mt-2.5 flex min-h-[52px] w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
+                isOther
+                  ? "border-brand-400 bg-brand-500/10 text-white"
+                  : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
+              }`}
+            >
+              <span className="text-xl" aria-hidden="true">
+                🌍
+              </span>
+              <span className="text-sm font-semibold leading-tight">
+                Another country
+                <span className="block text-xs font-normal text-slate-400">
+                  We will check our network for you
+                </span>
+              </span>
+            </button>
+            {isOther ? (
+              <div className="mt-3">
+                <label htmlFor={`${id}-other-country`} className="label">
+                  Your country
+                </label>
+                <select
+                  id={`${id}-other-country`}
+                  className="input"
+                  value={otherCode}
+                  onChange={(e) => {
+                    setOtherCode(e.target.value);
+                    setError(null);
+                  }}
+                >
+                  <option value="">Choose your country</option>
+                  {OTHER_COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-3 text-xs text-slate-500">
+                  We do not match automatically here yet. Send your brief and we will look for a
+                  licensed, insured pilot who is nearby or can travel to you.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-4 text-xs text-slate-500">
+                Pilots in {market.nameInSentence} are checked for {market.regulator} credentials
+                and {market.insurance}.
+              </p>
+            )}
           </fieldset>
         )}
 
         {step === 2 && (
           <fieldset>
             <legend className="label">
-              What do you need in {market.nameInSentence}?
+              What do you need in {countryInSentence}?
             </legend>
             <div className="space-y-2">
               {SERVICE_LIST.map((s) => {
@@ -293,7 +378,9 @@ export default function QuoteWizard({
                       <span className="text-sm font-medium text-slate-100">{s.name}</span>
                     </span>
                     <span className="shrink-0 text-xs text-slate-400">
-                      from {formatPriceRange(s.slug, marketCode).split(" to ")[0]}
+                      {isOther
+                        ? "Quote on request"
+                        : `from ${formatPriceRange(s.slug, marketCode).split(" to ")[0]}`}
                     </span>
                   </button>
                 );
@@ -318,14 +405,19 @@ export default function QuoteWizard({
           <div className="space-y-4">
             <div>
               <label htmlFor={`${id}-location`} className="label">
-                City or {market.postalCodeLabel.toLowerCase()} of the job site
+                City or {isOther ? "postal code" : market.postalCodeLabel.toLowerCase()} of the job
+                site
               </label>
               <input
                 id={`${id}-location`}
                 className="input"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder={`e.g. ${market.cities[0].name} or ${market.postalCodePlaceholder.replace(/^e\.g\.\s*/, "")}`}
+                placeholder={
+                  isOther
+                    ? "e.g. your city or postal code"
+                    : `e.g. ${market.cities[0].name} or ${market.postalCodePlaceholder.replace(/^e\.g\.\s*/, "")}`
+                }
                 autoComplete="postal-code"
                 maxLength={160}
               />
@@ -375,7 +467,7 @@ export default function QuoteWizard({
           <div className="space-y-4">
             <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 text-sm text-slate-300">
               <span className="font-semibold text-white">{selectedService?.shortName}</span> in{" "}
-              <span className="font-semibold text-white">{location}</span>, {market.name}
+              <span className="font-semibold text-white">{location}</span>, {countryLabel}
               {estimate && <span className="text-slate-400"> · est. {estimate}</span>}
             </div>
             <div>
@@ -420,7 +512,7 @@ export default function QuoteWizard({
                   className="input"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder={market.phonePlaceholder}
+                  placeholder={isOther ? "Include your country code" : market.phonePlaceholder}
                   autoComplete="tel"
                   maxLength={40}
                 />

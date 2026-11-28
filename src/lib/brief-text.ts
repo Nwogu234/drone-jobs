@@ -1,4 +1,4 @@
-import { getMarket } from "@/config/markets";
+import { anyCountryName } from "@/config/countries";
 import { getService, urgencyLabel } from "@/config/services";
 import type { JobBrief } from "@/lib/types";
 import { whatsappDigits } from "@/lib/validation";
@@ -20,7 +20,7 @@ export function serviceName(slug: string): string {
 }
 
 export function countryName(code: string): string {
-  return getMarket(code)?.name ?? code.toUpperCase();
+  return anyCountryName(code);
 }
 
 /** WhatsApp message a dispatcher sends to a matched pilot. */

@@ -113,6 +113,13 @@ async function geocodeNominatim(query: string, isoCode: string): Promise<Geocode
   };
 }
 
+/** Best-effort lookup for a country outside the launch markets (ISO alpha-2 code). */
+export async function geocodeAnywhere(query: string, isoCode: string): Promise<GeocodeResult | null> {
+  const q = query.trim();
+  if (!q) return null;
+  return geocodeNominatim(q, isoCode);
+}
+
 /** Last resort: coordinates of a configured city whose name appears in the query. */
 function geocodeFromKnownCity(query: string, countryCode: MarketCode): GeocodeResult | null {
   const haystack = query.toLowerCase();

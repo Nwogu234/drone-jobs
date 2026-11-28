@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getMarket } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin-auth";
-import { buildPilotWhatsAppMessage, buildWhatsAppLink } from "@/lib/brief-text";
+import { buildPilotWhatsAppMessage, buildWhatsAppLink, countryName } from "@/lib/brief-text";
 import { haversineKm } from "@/lib/geo";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { JobBrief, Pilot } from "@/lib/types";
@@ -115,7 +115,7 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
             {service?.shortName ?? brief.service_slug} in {brief.job_location_query}
           </h3>
           <p className="mt-0.5 text-sm text-slate-400">
-            {market?.flag} {market?.name ?? brief.country_code.toUpperCase()} ·{" "}
+            {market?.flag ?? "🌍"} {countryName(brief.country_code)} ·{" "}
             {urgencyLabel(brief.urgency)} · {formatDate(brief.created_at)} UTC
           </p>
         </div>
@@ -126,7 +126,7 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
               : "border-amber-400/50 bg-amber-400/10 text-amber-200"
           }`}
         >
-          {matched.length} matched
+          {market ? `${matched.length} matched` : "Outside our countries: hand-match"}
         </span>
       </div>
 
@@ -163,13 +163,17 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
         <p className="text-sm font-semibold text-white">Matched pilots</p>
         {matched.length === 0 ? (
           <p className="mt-2 text-sm text-slate-400">
-            No pilots were registered in this country when the brief came in. Recruit a pilot,
-            then forward the brief by hand.
+            {market
+              ? "No pilots were registered in this country when the brief came in. Recruit a pilot, then forward the brief by hand."
+              : "This country is outside the launch markets, so nothing was matched automatically. Check whether a pilot in your network is nearby or willing to travel, then reply to the client."}
           </p>
         ) : (
           <ul className="mt-3 space-y-2.5">
             {matched.map((pilot) => {
-              const distanceKm = haversineKm(brief, pilot);
+              const distanceKm =
+                brief.latitude !== null && brief.longitude !== null
+                  ? haversineKm({ latitude: brief.latitude, longitude: brief.longitude }, pilot)
+                  : undefined;
               const message = buildPilotWhatsAppMessage(brief, pilot.contact_name, distanceKm);
               const whatsapp = buildWhatsAppLink(pilot.whatsapp_phone, message);
               const mailto = `mailto:${pilot.email}?subject=${encodeURIComponent(
@@ -186,8 +190,8 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
                       {pilot.is_pro && <span className="ml-2 text-xs text-amber-300">★ Pro</span>}
                     </p>
                     <p className="text-slate-400">
-                      {pilot.contact_name} · {pilot.city} · {Math.round(distanceKm)} km away
-                      (radius {pilot.travel_radius_km ?? 50} km)
+                      {pilot.contact_name} · {pilot.city}
+                      {distanceKm !== undefined ? ` · ${Math.round(distanceKm)} km away` : ""} (radius {pilot.travel_radius_km ?? 50} km)
                     </p>
                     <p className="text-xs text-slate-500">
                       {pilot.certification_level} · {pilot.regulator_license_id}

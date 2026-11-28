@@ -80,3 +80,7 @@ Flags recorded with reasons:
   shared input and button sizes.
 - **Real-phone check**: not done yet. Check on an iPhone and an Android phone, in daylight and at
   night, before launch.
+
+## Another country (added 2026-11-28)
+
+Step 1 of the quote wizard has a full-width "Another country" row (52px, under the 8 market buttons). Choosing it reveals one native select (16px text, 48px tall) and a single line saying the brief is hand-matched. Prices are replaced with "Quote on request" because there is no local price guide.

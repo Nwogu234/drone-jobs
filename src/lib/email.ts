@@ -201,7 +201,9 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
   const status =
     matchedCount > 0
       ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${escapeHtml(brief.job_location_query)}. They will contact you directly with quotes, usually within 30 minutes during working hours.`
-      : `We are hand-picking pilots who can cover ${escapeHtml(brief.job_location_query)} and will introduce them to you by email shortly.`;
+      : market
+        ? `We are hand-picking pilots who can cover ${escapeHtml(brief.job_location_query)} and will introduce them to you by email shortly.`
+        : `${escapeHtml(countryName(brief.country_code))} is outside the countries where we match automatically, so we are checking our network for a licensed, insured pilot who is based near ${escapeHtml(brief.job_location_query)} or can travel there. We will email you with what we find.`;
 
   const rows = [
     row("Service", escapeHtml(service)),
@@ -220,7 +222,7 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
     : "";
 
   const html = layout(
-    "Your brief is with local drone pilots",
+    market ? "Your brief is with local drone pilots" : "We are checking our pilot network for you",
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
      <p style="margin:0 0 12px;">${status}</p>
      ${table(rows)}
@@ -233,7 +235,9 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
     "",
     matchedCount > 0
       ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${brief.job_location_query}. They will contact you directly with quotes.`
-      : `We are hand-picking pilots who can cover ${brief.job_location_query} and will introduce them to you by email shortly.`,
+      : market
+        ? `We are hand-picking pilots who can cover ${brief.job_location_query} and will introduce them to you by email shortly.`
+        : `${countryName(brief.country_code)} is outside the countries where we match automatically, so we are checking our network for a licensed, insured pilot who is based near ${brief.job_location_query} or can travel there. We will email you with what we find.`,
     "",
     `Service: ${service}`,
     `Location: ${brief.job_location_query}, ${countryName(brief.country_code)}`,

@@ -50,8 +50,9 @@ export interface JobBrief {
   client_email: string;
   client_phone: string | null;
   job_location_query: string;
-  latitude: number;
-  longitude: number;
+  /** Null when a brief from outside the launch markets could not be geocoded. */
+  latitude: number | null;
+  longitude: number | null;
   service_slug: string;
   urgency: string;
   project_details: string | null;
