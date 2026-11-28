@@ -894,6 +894,12 @@ export default function QuoteWizard({
           </button>
         )}
       </div>
+      {step === 4 && (
+        <p className="mt-3 text-xs text-slate-500">
+          By sending, you agree to our <a href="/terms" className="underline">Terms</a> and we share your brief with matching pilots as
+          explained in our <a href="/privacy" className="underline">Privacy Policy</a>.
+        </p>
+      )}
     </form>
   );
 }

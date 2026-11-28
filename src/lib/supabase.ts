@@ -11,6 +11,9 @@ const clientOptions = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 };
 
+/** Private data must never land in Next's fetch cache, so every request skips it. */
+const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
+
 /**
  * Server-only client for private data (pilot contact details, job briefs).
  * Never import this from a client component.
@@ -23,7 +26,7 @@ export function getServiceClient(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (url && serviceKey) {
-    return createClient(url, serviceKey, clientOptions);
+    return createClient(url, serviceKey, { ...clientOptions, global: { fetch: noStoreFetch } });
   }
 
   const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -31,7 +34,7 @@ export function getServiceClient(): SupabaseClient {
   if (url && publicKey && appSecret) {
     return createClient(url, publicKey, {
       ...clientOptions,
-      global: { headers: { "x-app-secret": appSecret } },
+      global: { headers: { "x-app-secret": appSecret }, fetch: noStoreFetch },
     });
   }
 

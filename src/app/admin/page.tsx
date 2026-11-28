@@ -268,7 +268,7 @@ export default async function AdminPage({
             Dispatch dashboard
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <a href="#briefs" className="btn-secondary !px-4 !py-2">
             Briefs
           </a>
@@ -277,6 +277,9 @@ export default async function AdminPage({
           </a>
           <a href="/admin/outreach" className="btn-secondary !px-4 !py-2">
             Pre-built profiles
+          </a>
+          <a href="/admin/disputes" className="btn-secondary !px-4 !py-2">
+            Disputes
           </a>
           <form method="post" action="/api/admin/indexnow">
             <button
