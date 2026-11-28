@@ -109,7 +109,7 @@ export default function PilotDirectory({
         {hasFilters && (
           <button
             type="button"
-            className="prose-link"
+            className="prose-link min-h-[44px] sm:min-h-0"
             onClick={() => {
               setCountry("");
               setService("");

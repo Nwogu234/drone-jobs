@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MobileMenu from "@/components/MobileMenu";
 import { SITE } from "@/config/site";
 
 function Logo() {
@@ -21,25 +22,24 @@ function Logo() {
 
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur">
+    <header className="relative z-40 border-b border-slate-800/80 bg-slate-950 sm:sticky sm:top-0 sm:bg-slate-950/85 sm:backdrop-blur">
       <div className="container-page flex h-16 items-center justify-between gap-4">
-        <Link href="/" aria-label={`${SITE.name} home`}>
+        <Link href="/" aria-label={`${SITE.name} home`} className="flex min-h-[44px] items-center">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-1 text-sm sm:gap-2" aria-label="Main">
+        <MobileMenu />
+        <nav className="hidden items-center gap-2 text-sm sm:flex" aria-label="Main">
           <Link
             href="/pilots"
             className="rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white"
           >
-            <span className="sm:hidden">Pilots</span>
-            <span className="hidden sm:inline">Find Pilots</span>
+            Find Pilots
           </Link>
           <Link
             href="/join"
             className="rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white"
           >
-            <span className="sm:hidden">Join</span>
-            <span className="hidden sm:inline">For Pilots</span>
+            For Pilots
           </Link>
           <Link href="/#quote" className="btn-primary !px-4 !py-2">
             Get Quotes

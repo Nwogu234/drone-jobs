@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const LINKS = [
+  { href: "/#quote", label: "Get 3 quotes", match: "/" },
+  { href: "/pilots", label: "Find pilots", match: "/pilots" },
+  { href: "/join", label: "For pilots: claim a free spot", match: "/join" },
+];
+
+/** Phone navigation: one menu button, a full-width panel with 48px rows. */
+export default function MobileMenu() {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className="sm:hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls="mobile-menu"
+        aria-label={open ? "Close menu" : "Open menu"}
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-700 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+      </button>
+      {open && (
+        <nav
+          id="mobile-menu"
+          aria-label="Main"
+          className="absolute inset-x-0 top-16 z-50 border-b border-slate-800 bg-slate-950 px-4 pb-3 shadow-2xl shadow-black/60"
+        >
+          <ul>
+            {LINKS.map((link) => {
+              const current = pathname === link.match;
+              return (
+                <li key={link.href} className="border-t border-slate-800/80">
+                  <Link
+                    href={link.href}
+                    onClick={() => setOpen(false)}
+                    aria-current={current ? "page" : undefined}
+                    className={`flex min-h-[52px] items-center justify-between text-base font-medium ${
+                      current ? "text-brand-300" : "text-slate-100"
+                    }`}
+                  >
+                    {link.label}
+                    <span aria-hidden="true" className="text-slate-500">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+    </div>
+  );
+}

@@ -40,19 +40,41 @@ export default function JoinPage({
   const proIsExternal = /^https?:\/\//.test(SITE.proUpgradeUrl);
 
   return (
-    <div className="container-page py-10 lg:py-14">
-      <div className="grid gap-10 lg:grid-cols-[1fr_1.25fr]">
-        <div>
-          <p className="eyebrow">2-minute pilot onboarding</p>
-          <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">
-            Claim 1 of {SITE.foundingSpotsPerCountry} Founding Pilot Spots per Country
+    <div className="container-page pb-10 pt-6 lg:py-14">
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
+        {/* First screen on a phone: headline, one line, one button. */}
+        <div className="lg:col-start-1 lg:row-start-1">
+          <p className="eyebrow hidden sm:block">2-minute pilot onboarding</p>
+          <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-3 sm:text-4xl">
+            <span className="sm:hidden">
+              Claim 1 of {SITE.foundingSpotsPerCountry}
+              <br />
+              Founding Pilot
+              <br />
+              spots
+            </span>
+            <span className="hidden sm:inline">
+              Claim 1 of {SITE.foundingSpotsPerCountry} Founding Pilot Spots per Country
+            </span>
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-slate-300">
+          <p className="mt-4 text-base leading-relaxed text-slate-300 sm:hidden">
+            {SITE.foundingSpotsPerCountry} free spots per country. 0% commission. You keep 100%.
+          </p>
+          <p className="mt-4 hidden text-base leading-relaxed text-slate-300 sm:block">
             {SITE.name} sends commercial inspection, survey and aerial media briefs to licensed,
             insured pilots. Listing is free. You keep 100% of every job.
           </p>
+          <a href="#join-form" data-primary-cta className="btn-amber mt-5 w-full !min-h-[56px] lg:hidden">
+            Claim my free spot
+          </a>
+        </div>
 
-          <ul className="mt-8 space-y-4">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <JoinForm initialCountry={initialCountry} />
+        </div>
+
+        <div className="lg:col-start-1 lg:row-start-2">
+          <ul className="space-y-4 lg:mt-8">
             {BENEFITS.map((benefit) => (
               <li key={benefit.title} className="flex gap-3">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-sm text-emerald-300">
@@ -114,9 +136,6 @@ export default function JoinPage({
           </section>
         </div>
 
-        <div>
-          <JoinForm initialCountry={initialCountry} />
-        </div>
       </div>
     </div>
   );

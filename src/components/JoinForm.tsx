@@ -124,7 +124,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card space-y-6 p-5 sm:p-7">
+    <form id="join-form" onSubmit={handleSubmit} className="card scroll-mt-6 space-y-6 p-5 sm:scroll-mt-24 sm:p-7">
       <div>
         <label htmlFor="join-country" className="label">
           Country you operate in
@@ -184,6 +184,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           <input
             id="join-email"
             type="email"
+            inputMode="email"
             className="input"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -199,6 +200,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           <input
             id="join-whatsapp"
             type="tel"
+            inputMode="tel"
             className="input"
             value={whatsapp}
             onChange={(e) => setWhatsapp(e.target.value)}
@@ -312,7 +314,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
             return (
               <label
                 key={service.slug}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition ${
+                className={`flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition sm:items-start ${
                   checked
                     ? "border-brand-400 bg-brand-500/10 text-white"
                     : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"

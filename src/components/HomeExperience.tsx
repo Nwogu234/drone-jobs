@@ -51,20 +51,53 @@ export default function HomeExperience() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(6,182,212,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,116,144,0.14),transparent_55%)]"
         aria-hidden="true"
       />
-      <div className="container-page relative grid gap-10 py-12 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:py-20">
-        <div>
-          <p className="eyebrow">Commercial drone inspection &amp; aerial capture</p>
-          <h1 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
-            Get 3 Quotes from Licensed, Insured Local Drone Pilots{" "}
-            <span className="text-brand-400">in 30 Minutes</span>
+      <div className="container-page relative grid gap-6 pb-8 pt-6 lg:grid-cols-[1.05fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-0 lg:py-20">
+        {/* First screen on a phone: headline, one line, one button. */}
+        <div className="lg:col-start-1 lg:row-start-1">
+          <p className="eyebrow hidden sm:block">Commercial drone inspection &amp; aerial capture</p>
+          <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-4 sm:text-5xl">
+            <span className="sm:hidden">
+              3 quotes from
+              <br />
+              licensed, insured
+              <br />
+              drone pilots
+              <br />
+              <span className="text-brand-400">in 30 minutes</span>
+            </span>
+            <span className="hidden sm:inline">
+              Get 3 Quotes from Licensed, Insured Local Drone Pilots{" "}
+              <span className="text-brand-400">in 30 Minutes</span>
+            </span>
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+          <p className="mt-4 text-base leading-relaxed text-slate-300 sm:hidden">
+            Local pilots quote you directly. You pay the pilot, not us.
+          </p>
+          <p className="mt-5 hidden max-w-xl text-lg leading-relaxed text-slate-300 sm:block">
             Post one brief. We match it to {market.regulatorShort} licensed pilots who cover your
             site in {market.nameInSentence}. They quote you directly, and you pay the pilot, not
             us.
           </p>
+          <a href="#quote" data-primary-cta className="btn-primary mt-5 w-full !min-h-[56px] lg:hidden">
+            Get my 3 quotes
+          </a>
+        </div>
 
-          <div className="mt-7">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-2">
+          <QuoteWizard
+            country={country}
+            onCountryChange={changeCountry}
+            heading={`Get 3 quotes in ${market.name}`}
+          />
+          <p className="mt-3 text-center text-xs text-slate-500">
+            {SITE.name} is a directory. Pilots are independent operators who quote and invoice you
+            directly.
+          </p>
+        </div>
+
+        <div className="lg:col-start-1 lg:row-start-2">
+          {/* On phones the wizard's first step is the country switcher. */}
+          <div className="mt-7 hidden lg:block">
             <p className="label" id="country-switcher-label">
               Your market
             </p>
@@ -96,20 +129,20 @@ export default function HomeExperience() {
             </div>
           </div>
 
-          <dl className="mt-6 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+          <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:border-0 sm:bg-transparent lg:mt-6">
+            <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Regulator
               </dt>
               <dd className="mt-1 text-sm font-semibold text-white">{market.regulator}</dd>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+            <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Insurance
               </dt>
               <dd className="mt-1 text-sm font-semibold text-white">{market.insurance}</dd>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+            <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Roof inspection from
               </dt>
@@ -123,42 +156,30 @@ export default function HomeExperience() {
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Popular in {market.name}
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {market.cities.slice(0, 6).map((city) => (
                 <Link
                   key={city.slug}
                   href={`/${market.code}/${city.slug}`}
-                  className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-1 text-xs text-slate-300 hover:border-brand-500/60 hover:text-white"
+                  className="flex min-h-[44px] items-center rounded-lg border border-slate-800 bg-slate-900/60 px-3 text-sm text-slate-300 hover:border-brand-500/60 hover:text-white sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-xs"
                 >
                   {city.name}
                 </Link>
               ))}
               <Link
                 href={`/${market.code}`}
-                className="rounded-lg px-2.5 py-1 text-xs font-medium text-brand-300 hover:text-brand-200"
+                className="col-span-2 flex min-h-[44px] items-center text-sm font-medium text-brand-300 hover:text-brand-200 sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-xs"
               >
                 All {market.name} cities →
               </Link>
             </div>
           </div>
 
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-400">
+          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-400">
             <li>✓ Free for clients</li>
             <li>✓ 0% commission</li>
             <li>✓ {SERVICE_LIST.length} specialist services</li>
           </ul>
-        </div>
-
-        <div className="lg:pt-2">
-          <QuoteWizard
-            country={country}
-            onCountryChange={changeCountry}
-            heading={`Get 3 quotes in ${market.name}`}
-          />
-          <p className="mt-3 text-center text-xs text-slate-500">
-            {SITE.name} is a directory. Pilots are independent operators who quote and invoice you
-            directly.
-          </p>
         </div>
       </div>
     </section>

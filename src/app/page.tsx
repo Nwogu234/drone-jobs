@@ -46,11 +46,11 @@ export default function HomePage() {
 
       <HomeExperience />
 
-      <section className="container-page py-10">
+      <section className="container-page section-pad">
         <FoundingBanner />
       </section>
 
-      <section className="container-page py-10">
+      <section className="container-page section-pad">
         <p className="eyebrow">How it works</p>
         <h2 className="section-title mt-2">From brief to booked pilot in three steps</h2>
         <ol className="mt-8 grid gap-5 md:grid-cols-3">
@@ -66,19 +66,31 @@ export default function HomePage() {
         </ol>
       </section>
 
-      <section className="container-page py-10">
+      <section className="container-page section-pad">
         <p className="eyebrow">Services</p>
         <h2 className="section-title mt-2">Commercial drone services you can book</h2>
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {SERVICE_LIST.map((service) => (
-            <article key={service.slug} className="card flex flex-col p-6">
-              <span className="text-3xl" aria-hidden="true">
-                {service.icon}
-              </span>
-              <h3 className="mt-3 text-lg font-semibold text-white">{service.name}</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">{service.summary}</p>
-              <p className="mt-4 text-xs text-slate-500">{service.typicalTurnaround}</p>
-              <Link href={`/uk/london/${service.slug}`} className="prose-link mt-3 text-sm">
+            <article key={service.slug} className="card flex flex-col p-4 sm:p-6">
+              <div className="flex items-center gap-3 sm:block">
+                <span className="text-2xl sm:text-3xl" aria-hidden="true">
+                  {service.icon}
+                </span>
+                <h3 className="text-base font-semibold text-white sm:mt-3 sm:text-lg">
+                  <span className="sm:hidden">{service.shortName}</span>
+                  <span className="hidden sm:inline">{service.name}</span>
+                </h3>
+              </div>
+              <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-slate-400 sm:block">
+                {service.summary}
+              </p>
+              <p className="mt-2 text-sm text-slate-400 sm:mt-4 sm:text-xs sm:text-slate-500">
+                {service.typicalTurnaround}
+              </p>
+              <Link
+                href={`/uk/london/${service.slug}`}
+                className="prose-link tap text-sm sm:mt-3"
+              >
                 {service.shortName} pricing guide
               </Link>
             </article>
@@ -86,12 +98,43 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="container-page py-10" id="countries">
+      <section className="container-page section-pad" id="countries">
         <p className="eyebrow">Country directory</p>
         <h2 className="section-title mt-2">
           Licensed drone pilots in {MARKET_LIST.length} countries and {cityCount} cities
         </h2>
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-800 sm:hidden">
+          {MARKET_LIST.map((market) => (
+            <details key={market.code} className="group border-b border-slate-800 bg-slate-900/70 last:border-b-0">
+              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-4 text-base font-semibold text-white">
+                <span>
+                  <span aria-hidden="true">{market.flag}</span> {market.name}
+                </span>
+                <span className="text-brand-300 transition group-open:rotate-45" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <ul className="grid grid-cols-2 gap-x-3 px-4 pb-3">
+                <li className="col-span-2">
+                  <Link href={`/${market.code}`} className="flex min-h-[44px] items-center text-sm font-medium text-brand-300">
+                    All drone pilots in {market.name} →
+                  </Link>
+                </li>
+                {market.cities.map((city) => (
+                  <li key={city.slug}>
+                    <Link
+                      href={`/${market.code}/${city.slug}`}
+                      className="flex min-h-[44px] items-center text-sm text-slate-300"
+                    >
+                      {city.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+        <div className="mt-8 hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-4">
           {MARKET_LIST.map((market) => (
             <article key={market.code} className="card flex flex-col p-5">
               <Link href={`/${market.code}`} className="group">
@@ -123,7 +166,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="container-page pb-16 pt-6">
+      <section className="container-page pb-10 pt-4 sm:pb-16 sm:pt-6">
         <div className="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
             <h2 className="text-xl font-bold text-white">Prefer to pick a pilot yourself?</h2>

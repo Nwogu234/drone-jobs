@@ -46,24 +46,44 @@ export default async function PilotsPage({
       : "all";
 
   return (
-    <div className="container-page py-10 lg:py-14">
+    <div className="container-page pb-10 pt-6 lg:py-14">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">Public pilot directory</p>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Licensed, insured commercial drone pilots
+          <p className="eyebrow hidden sm:block">Public pilot directory</p>
+          <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-3 sm:text-4xl">
+            <span className="sm:hidden">
+              Licensed, insured
+              <br />
+              drone pilots
+            </span>
+            <span className="hidden sm:inline">Licensed, insured commercial drone pilots</span>
           </h1>
-          <p className="mt-3 max-w-2xl text-base text-slate-300">
+          <p className="mt-3 text-base text-slate-300 sm:hidden">
+            Pick a pilot below, or tap for 3 free quotes.
+          </p>
+          <p className="mt-3 hidden max-w-2xl text-base text-slate-300 sm:block">
             Filter by country, service and status. Every pilot lists their licence tier, drone
             gear and travel radius. Requesting a quote is free.
           </p>
         </div>
-        <Link href="/join" className="btn-amber shrink-0">
-          List your business free
-        </Link>
+        <div className="flex shrink-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <Link
+            href={initialCountry ? `/${initialCountry}#quote` : "/#quote"}
+            data-primary-cta
+            className="btn-primary !min-h-[56px] sm:hidden"
+          >
+            Get my 3 quotes
+          </Link>
+          <Link href="/join" className="tap justify-center text-sm font-medium text-amber-300 sm:hidden">
+            Pilot? List your business free →
+          </Link>
+          <Link href="/join" className="btn-amber hidden sm:inline-flex">
+            List your business free
+          </Link>
+        </div>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-6 sm:mt-8">
         <PilotDirectory
           pilots={pilots}
           initialCountry={initialCountry}

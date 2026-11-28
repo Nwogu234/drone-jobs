@@ -23,7 +23,7 @@
     @apply rounded-2xl border border-slate-800 bg-slate-900/70 shadow-xl shadow-black/20;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold sm:min-h-0 sm:text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
     @apply btn bg-brand-500 text-slate-950 hover:bg-brand-400;
@@ -38,7 +38,7 @@
     @apply mb-1.5 block text-sm font-medium text-slate-300;
   }
   .input {
-    @apply block w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400;
+    @apply block min-h-[48px] w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2.5 text-base text-slate-100 sm:min-h-0 sm:text-sm placeholder:text-slate-500 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-400;
   }
   .badge {
     @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium;
@@ -49,7 +49,26 @@
   .section-title {
     @apply text-2xl font-bold tracking-tight text-white sm:text-3xl;
   }
+  /* Phone-sized tap row: 44px tall on phones, natural height from 640px up. */
+  .tap {
+    @apply flex min-h-[44px] items-center sm:inline sm:min-h-0;
+  }
+  .section-pad {
+    @apply py-6 sm:py-10;
+  }
   .prose-link {
     @apply text-brand-300 underline decoration-brand-500/40 underline-offset-2 hover:text-brand-200;
+  }
+}
+
+/*
+ * Phone type floor (see design/mobile.md): nothing a visitor must read is set
+ * below 14px on phones. Desktop keeps the 11-12px caption sizes.
+ */
+@media (max-width: 639px) {
+  .text-xs,
+  .text-\[11px\] {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 }

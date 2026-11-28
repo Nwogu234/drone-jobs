@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import {
   SERVICE_LIST,
@@ -211,36 +210,25 @@ export default function QuoteWizard({
           const done = number < step;
           const active = number === step;
           return (
-            <li key={label}>
-              <button
-                type="button"
-                disabled={number > step}
-                onClick={() => {
-                  setError(null);
-                  setStep(number);
-                }}
-                className="w-full text-left disabled:cursor-default"
-                aria-current={active ? "step" : undefined}
+            <li key={label} aria-current={active ? "step" : undefined}>
+              <span
+                className={`block h-1.5 rounded-full ${
+                  done || active ? "bg-brand-400" : "bg-slate-800"
+                }`}
+              />
+              <span
+                className={`mt-1.5 hidden text-[11px] font-medium uppercase tracking-wide sm:block ${
+                  active ? "text-brand-300" : done ? "text-slate-300" : "text-slate-600"
+                }`}
               >
-                <span
-                  className={`block h-1.5 rounded-full ${
-                    done || active ? "bg-brand-400" : "bg-slate-800"
-                  }`}
-                />
-                <span
-                  className={`mt-1.5 block text-[11px] font-medium uppercase tracking-wide ${
-                    active ? "text-brand-300" : done ? "text-slate-300" : "text-slate-600"
-                  }`}
-                >
-                  {label}
-                </span>
-              </button>
+                {label}
+              </span>
             </li>
           );
         })}
       </ol>
 
-      <div className="mt-6 min-h-[17rem]">
+      <div className="mt-5 sm:mt-6 sm:min-h-[17rem]">
         {step === 1 && (
           <fieldset>
             <legend className="label">Where is the job?</legend>
@@ -253,15 +241,15 @@ export default function QuoteWizard({
                     type="button"
                     onClick={() => chooseCountry(m.code)}
                     aria-pressed={selected}
-                    className={`rounded-xl border px-3 py-3 text-left transition ${
+                    className={`flex min-h-[52px] items-center gap-2 rounded-xl border px-3 py-2 text-left transition sm:block sm:py-3 ${
                       selected
                         ? "border-brand-400 bg-brand-500/10 text-white"
                         : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
                     }`}
                   >
                     <span className="block text-xl">{m.flag}</span>
-                    <span className="mt-1 block text-sm font-semibold leading-tight">{m.name}</span>
-                    <span className="mt-0.5 block text-[11px] text-slate-400">
+                    <span className="block text-sm font-semibold leading-tight sm:mt-1">{m.name}</span>
+                    <span className="mt-0.5 hidden text-[11px] text-slate-400 sm:block">
                       {m.regulatorShort} licensed
                     </span>
                   </button>
@@ -292,7 +280,7 @@ export default function QuoteWizard({
                       setError(null);
                     }}
                     aria-pressed={selected}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                    className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
                       selected
                         ? "border-brand-400 bg-brand-500/10"
                         : "border-slate-700 bg-slate-950/40 hover:border-slate-500"
@@ -348,7 +336,7 @@ export default function QuoteWizard({
                 {URGENCY_OPTIONS.map((option) => (
                   <label
                     key={option.value}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition ${
+                    className={`flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition ${
                       urgency === option.value
                         ? "border-brand-400 bg-brand-500/10 text-white"
                         : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
@@ -412,6 +400,7 @@ export default function QuoteWizard({
                 <input
                   id={`${id}-email`}
                   type="email"
+                  inputMode="email"
                   className="input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -427,6 +416,7 @@ export default function QuoteWizard({
                 <input
                   id={`${id}-phone`}
                   type="tel"
+                  inputMode="tel"
                   className="input"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -449,11 +439,7 @@ export default function QuoteWizard({
             </div>
             <p className="text-xs leading-relaxed text-slate-500">
               We share these details only with the pilots matched to your brief so they can quote
-              you. Are you a pilot?{" "}
-              <Link href="/join" className="prose-link">
-                List your business free
-              </Link>
-              .
+              you.
             </p>
           </div>
         )}
@@ -465,13 +451,13 @@ export default function QuoteWizard({
         </p>
       )}
 
-      <div className="mt-6 flex items-center justify-between gap-3">
+      <div className="mt-6 flex items-center justify-between gap-3 [&>.btn-primary]:flex-1 sm:[&>.btn-primary]:flex-none">
         {step > 1 ? (
           <button type="button" onClick={goBack} className="btn-secondary" disabled={submitting}>
             Back
           </button>
         ) : (
-          <span />
+          <span className="hidden sm:block" />
         )}
         {step < 4 ? (
           <button key="next" type="button" onClick={goNext} className="btn-primary">
