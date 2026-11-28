@@ -24,6 +24,12 @@ watching it go. Everything on the site should feel like a calm, competent dispat
 | Licence cards | `PilotDirectory` | Each pilot as an ID card: regulator, licence tier, insurance, range, gear, verified stamp, gold header for Pro. |
 | Job reference | `briefReference()` | `DJ-` plus 8 characters of the brief id. Shown on the ticket, in the client email and in `/admin`. |
 
+## Cursor drone
+
+`CursorDrone` (in the root layout) tethers a small drone to the mouse pointer. It lags, swings and
+settles like a balloon on a string. Desktop mouse pointers only (1024px and up), off under reduced
+motion, never catches clicks, and stops animating once it has settled.
+
 ## Flight details
 
 - `.readout` and `.readout-label`: monospace, uppercase, wide tracking, tabular numbers. Use for
