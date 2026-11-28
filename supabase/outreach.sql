@@ -79,3 +79,53 @@ grant select, insert, update, delete on public.prospects to anon, authenticated;
 grant select, insert, update, delete on public.outreach_suppressions to anon, authenticated;
 grant all on public.prospects to service_role;
 grant all on public.outreach_suppressions to service_role;
+
+-- -----------------------------------------------------------------------------
+-- Automatic finder: businesses found on public registers, waiting to have
+-- their own website read. See src/lib/prospect-finder.ts.
+-- -----------------------------------------------------------------------------
+create table if not exists public.prospect_candidates (
+  id              uuid primary key default gen_random_uuid(),
+  created_at      timestamptz not null default now(),
+  source          text not null,            -- 'casa' | 'companies_house'
+  source_ref      text not null,            -- ReOC number or company number
+  country_code    text not null,
+  business_name   text not null,
+  legal_form      text not null default 'unknown',
+  company_number  text,
+  licence_ref     text,
+  city            text,
+  region          text,
+  source_url      text,
+  status          text not null default 'pending', -- pending | added | no_website | no_email | not_drone | blocked
+  attempts        int4 not null default 0,
+  checked_at      timestamptz,
+  website         text,
+  constraint prospect_candidates_source_key unique (source, source_ref)
+);
+create index if not exists prospect_candidates_status_idx on public.prospect_candidates (status, created_at);
+
+create table if not exists public.outreach_state (
+  key    text primary key,
+  value  text not null
+);
+
+alter table public.prospect_candidates enable row level security;
+alter table public.outreach_state enable row level security;
+
+drop policy if exists "Server manages candidates" on public.prospect_candidates;
+create policy "Server manages candidates"
+  on public.prospect_candidates for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+drop policy if exists "Server manages outreach state" on public.outreach_state;
+create policy "Server manages outreach state"
+  on public.outreach_state for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+revoke all on public.prospect_candidates from anon, authenticated;
+revoke all on public.outreach_state from anon, authenticated;
+grant select, insert, update, delete on public.prospect_candidates to anon, authenticated;
+grant select, insert, update, delete on public.outreach_state to anon, authenticated;
+grant all on public.prospect_candidates to service_role;
+grant all on public.outreach_state to service_role;

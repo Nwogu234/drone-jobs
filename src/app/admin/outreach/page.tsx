@@ -27,11 +27,17 @@ async function load() {
       loadSuppressions(supabase),
     ]);
     if (error) throw new Error(error.message);
-    return { prospects: (data ?? []) as Prospect[], suppressed, error: null as string | null };
+    const finder = await supabase.from("prospect_candidates").select("status").limit(20000);
+    const finderCounts: Record<string, number> = {};
+    for (const row of (finder.data ?? []) as { status: string }[]) {
+      finderCounts[row.status] = (finderCounts[row.status] ?? 0) + 1;
+    }
+    return { prospects: (data ?? []) as Prospect[], suppressed, finderCounts, error: null as string | null };
   } catch (error) {
     return {
       prospects: [] as Prospect[],
       suppressed: new Set<string>(),
+      finderCounts: {} as Record<string, number>,
       error: error instanceof Error ? error.message : "Could not load prospects.",
     };
   }
@@ -43,6 +49,10 @@ function Notice({ searchParams }: { searchParams: Search }) {
     lines.push(
       `Imported ${searchParams.imported}. Skipped ${searchParams.duplicates ?? 0} duplicates and ${searchParams.opted_out ?? 0} opted out.`,
     );
+  }
+  if (searchParams.found) {
+    const [found, checked, added] = searchParams.found.split(":");
+    lines.push(`Finder: ${found} new businesses from public registers, ${checked} websites read, ${added} drafts added.`);
   }
   if (searchParams.pushed !== undefined) lines.push(`Sent ${searchParams.pushed} to the Instantly campaign.`);
   if (searchParams.deleted) lines.push("Draft deleted and added to the do-not-contact list.");
@@ -60,7 +70,7 @@ function Notice({ searchParams }: { searchParams: Search }) {
 
 export default async function OutreachPage({ searchParams = {} }: { searchParams?: Search }) {
   if (!isAdminAuthenticated()) redirect("/admin");
-  const { prospects, suppressed, error } = await load();
+  const { prospects, suppressed, finderCounts, error } = await load();
   const instantly = isInstantlyConfigured();
 
   const rows = prospects.map((p) => ({ p, eligibility: emailEligibility(p, suppressed) }));
@@ -132,6 +142,21 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
           </tbody>
         </table>
       </div>
+
+      <form method="post" action="/api/admin/outreach/find" className="card mt-8 flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <p className="text-lg font-semibold text-white">Automatic finder</p>
+          <p className="mt-1 text-sm text-slate-400">
+            Runs every night. Reads Australia&apos;s CASA operator register and Companies House, then each
+            company&apos;s own website. Queue: {finderCounts.pending ?? 0} waiting · {finderCounts.added ?? 0} added ·{" "}
+            {finderCounts.no_email ?? 0} no published email · {(finderCounts.no_website ?? 0) + (finderCounts.not_drone ?? 0)}{" "}
+            no drone website found.
+          </p>
+        </div>
+        <button type="submit" className="btn-secondary">
+          Run finder now
+        </button>
+      </form>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <form method="post" action="/api/admin/outreach/import" encType="multipart/form-data" className="card p-5">

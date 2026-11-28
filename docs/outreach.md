@@ -28,6 +28,20 @@ email the business once (plus up to two short follow-ups) inviting it to claim t
 Tables: `supabase/outreach.sql` (run after `schema.sql`). Links are signed with
 `OUTREACH_LINK_SECRET` (falls back to `SUPABASE_APP_SECRET`). Changing it breaks links already sent.
 
+## Automatic finder
+
+`src/lib/prospect-finder.ts`, run nightly by the Vercel cron in `vercel.json`
+(`/api/cron/prospects`, needs `CRON_SECRET`) and by "Run finder now" in `/admin/outreach`.
+
+1. Discover: 2 pages of the CASA ReOC holders list per run (companies only, individuals skipped)
+   and one page of Companies House advanced search for active Ltd/LLP/PLC companies with drone
+   words in the name (needs the free `COMPANIES_HOUSE_API_KEY`). Queued in `prospect_candidates`.
+2. Enrich up to 30 candidates per run: try likely domains from the company name, accept a site
+   only if it names the company (or its company number) and mentions drones, honour robots.txt,
+   read the home and contact pages, pick a published role address (info@, hello@...) on the site's
+   own domain, match services by keywords, use the meta description as the summary. Skips anyone
+   whose site says no marketing email. Adds the result as a draft; the legal check still applies.
+
 ## Why drafts stay private until claimed
 
 Publishing listings for businesses that never signed up would show clients pilots who cannot
