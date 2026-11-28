@@ -67,6 +67,11 @@ create table if not exists public.job_briefs (
     check (country_code ~ '^[a-z]{2}$')
 );
 
+-- Set when the client described the job in their own words instead of picking
+-- a listed service. service_slug then holds the listed service the job
+-- plainly is, or 'custom' when it is not one of ours.
+alter table public.job_briefs add column if not exists custom_title text;
+
 create index if not exists job_briefs_created_at_idx on public.job_briefs (created_at desc);
 create index if not exists job_briefs_country_code_idx on public.job_briefs (country_code);
 

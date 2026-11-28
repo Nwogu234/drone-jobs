@@ -10,8 +10,9 @@ import {
   sendEmails,
   type EmailMessage,
 } from "@/lib/email";
-import { geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
+import { CUSTOM_JOB_MATCHES, geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { CUSTOM_SERVICE_SLUG } from "@/lib/brief-assist";
 import { briefReference } from "@/lib/brief-text";
 import { isClientSuspended } from "@/lib/disputes";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -49,8 +50,14 @@ export async function POST(request: Request) {
   if (!market && !otherCountry) return fail("Please choose your country.", 400, "country_code");
   const countryLabel = market?.name ?? otherCountry?.name ?? countryCode.toUpperCase();
 
+  // A custom job is one the client described in their own words because it
+  // was not on the list. It carries a listed service only when it plainly is that service.
+  const isCustom = body.custom === true;
   const service = getService(cleanString(body.service_slug, 60));
-  if (!service) return fail("Please choose a service.", 400, "service_slug");
+  if (!service && !isCustom) return fail("Please choose a service.", 400, "service_slug");
+  const customTitle = isCustom ? cleanString(body.custom_title, 90) || "Custom drone job" : null;
+  const serviceSlug = service?.slug ?? CUSTOM_SERVICE_SLUG;
+  const serviceLabel = customTitle ?? service?.shortName ?? "Custom drone job";
 
   const location = cleanString(body.job_location_query ?? body.location, 160);
   if (location.length < 2) return fail("Please enter a city or postcode.", 400, "location");
@@ -79,6 +86,9 @@ export async function POST(request: Request) {
   }
 
   const projectDetails = cleanMultiline(body.project_details, 2000);
+  if (isCustom && projectDetails.length < 12) {
+    return fail("Please describe the job so pilots know what to quote for.", 400, "project_details");
+  }
 
   // 1. Geocode the client's city / postcode.
   //    Outside the launch markets a failed lookup does not block the brief.
@@ -118,7 +128,9 @@ export async function POST(request: Request) {
     }
     const { matches, usedFallback } =
       market && point
-        ? matchPilots(point, pilots, service.slug)
+        ? // A custom job that is not one of our services goes to every pilot in
+          // range: a thermal specialist can still film a wedding.
+          matchPilots(point, pilots, service?.slug, service ? undefined : CUSTOM_JOB_MATCHES)
         : { matches: [], usedFallback: false };
 
     // 3. Save the brief with the matched pilot ids.
@@ -131,10 +143,12 @@ export async function POST(request: Request) {
       job_location_query: location,
       latitude: point?.latitude ?? null,
       longitude: point?.longitude ?? null,
-      service_slug: service.slug,
+      service_slug: serviceSlug,
       urgency,
       project_details: projectDetails || null,
       matched_pilot_ids: matches.map((m) => m.item.id),
+      // Only sent for custom jobs, so ordinary briefs do not depend on the column.
+      ...(customTitle ? { custom_title: customTitle } : {}),
     };
 
     const { error: insertError } = await supabase.from("job_briefs").insert(brief);
@@ -147,11 +161,14 @@ export async function POST(request: Request) {
     messages.push(clientConfirmationEmail(brief, matches.length));
     const adminCopy = adminNotificationEmail(
       market
-        ? `New brief: ${service.shortName} in ${location} (${matches.length} matched)`
-        : `Hand-match needed: ${service.shortName} in ${location}, ${countryLabel}`,
+        ? `New ${isCustom ? "custom " : ""}brief: ${serviceLabel} in ${location} (${matches.length} matched)`
+        : `Hand-match needed: ${serviceLabel} in ${location}, ${countryLabel}`,
       [
         `Client: ${clientName} <${clientEmail}>${clientPhone ? `, ${clientPhone}` : ""}`,
-        `Service: ${service.name}`,
+        isCustom
+          ? `Custom job (described by the client): ${serviceLabel}. ${service ? `Matched to our service: ${service.name}` : "Not one of our listed services, so it was shared with every pilot in range"}`
+          : `Service: ${service?.name ?? serviceLabel}`,
+        isCustom && projectDetails ? `Brief: ${projectDetails}` : "",
         `Location: ${location}, ${countryLabel}`,
         `Urgency: ${urgency}`,
         `Matched pilots: ${matches.map((m) => m.item.business_name).join(", ") || "none yet"}`,
@@ -171,6 +188,7 @@ export async function POST(request: Request) {
       matched: matches.length,
       usedFallback,
       handMatch: !market,
+      custom: isCustom,
       emailsSent: outcomes.filter((o) => o.ok).length,
     });
   } catch (error) {

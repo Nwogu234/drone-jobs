@@ -1,7 +1,7 @@
 import { SITE, absoluteUrl } from "@/config/site";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
-import { briefReference, countryName, serviceName } from "@/lib/brief-text";
+import { briefReference, briefServiceLabel, countryName, serviceName } from "@/lib/brief-text";
 import type { JobBrief, Pilot } from "@/lib/types";
 import { escapeHtml } from "@/lib/validation";
 
@@ -130,7 +130,7 @@ type BriefForEmail = Pick<
   | "urgency"
   | "project_details"
 > &
-  Partial<Pick<JobBrief, "id">>;
+  Partial<Pick<JobBrief, "id" | "custom_title">>;
 
 export function pilotAlertEmail(
   brief: BriefForEmail,
@@ -138,7 +138,7 @@ export function pilotAlertEmail(
   distanceKm: number,
   usedFallback: boolean,
 ): EmailMessage {
-  const service = serviceName(brief.service_slug);
+  const service = briefServiceLabel(brief);
   const country = countryName(brief.country_code);
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
   const distance = `${Math.round(distanceKm)} km from your base`;
@@ -195,7 +195,7 @@ export function pilotAlertEmail(
 }
 
 export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: number): EmailMessage {
-  const service = serviceName(brief.service_slug);
+  const service = briefServiceLabel(brief);
   const market = getMarket(brief.country_code);
   const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
   const subject = `Brief received: ${service} in ${brief.job_location_query}`;

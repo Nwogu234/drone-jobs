@@ -57,4 +57,10 @@ export interface JobBrief {
   urgency: string;
   project_details: string | null;
   matched_pilot_ids: string[] | null;
+  /**
+   * Set when the client described the job in their own words instead of
+   * picking a listed service. service_slug then holds the listed service the
+   * job plainly is, or "custom" when it is not one of ours.
+   */
+  custom_title?: string | null;
 }

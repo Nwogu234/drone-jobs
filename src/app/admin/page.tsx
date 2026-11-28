@@ -7,6 +7,7 @@ import {
   buildPilotWhatsAppMessage,
   buildWhatsAppLink,
   countryName,
+  serviceName,
 } from "@/lib/brief-text";
 import { haversineKm } from "@/lib/geo";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -117,8 +118,19 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-white">
-            {service?.shortName ?? brief.service_slug} in {brief.job_location_query}
+            {brief.custom_title ?? service?.shortName ?? serviceName(brief.service_slug)} in {brief.job_location_query}
+            {brief.custom_title && (
+              <span className="badge ml-2 border-amber-400/50 bg-amber-400/10 align-middle text-amber-200">Custom</span>
+            )}
           </h3>
+          {brief.custom_title && (
+            <p className="mt-0.5 text-sm text-amber-200/80">
+              Described by the client in their own words.{" "}
+              {service
+                ? `Matched to our service: ${service.shortName}.`
+                : "Not a listed service, so it was shared with every pilot in range."}
+            </p>
+          )}
           <p className="mt-0.5 text-sm text-slate-400">
             {market?.flag ?? "🌍"} {countryName(brief.country_code)} ·{" "}
             {urgencyLabel(brief.urgency)} · {formatDate(brief.created_at)} UTC ·{" "}
@@ -183,7 +195,7 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
               const message = buildPilotWhatsAppMessage(brief, pilot.contact_name, distanceKm);
               const whatsapp = buildWhatsAppLink(pilot.whatsapp_phone, message);
               const mailto = `mailto:${pilot.email}?subject=${encodeURIComponent(
-                `New drone job lead: ${service?.shortName ?? brief.service_slug} in ${brief.job_location_query}`,
+                `New drone job lead: ${brief.custom_title ?? service?.shortName ?? brief.service_slug} in ${brief.job_location_query}`,
               )}&body=${encodeURIComponent(message)}`;
               return (
                 <li
