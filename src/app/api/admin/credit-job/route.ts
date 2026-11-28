@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isLordAdmin } from "@/lib/admin-auth";
 import { addCredits } from "@/lib/credits";
 import { jobCreditExpiry } from "@/config/credits";
 import { offerFreeJob, startCreditJob } from "@/lib/credit-jobs";
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const get = (key: string) => String(form?.get(key) ?? "");
   const back = NextResponse.redirect(new URL("/admin#briefs", request.url), 303);
-  if (!isAdminAuthenticated()) return back;
+  // Job for credits moves money and credits: owner only.
+  if (!isLordAdmin()) return back;
   const briefId = get("brief_id");
   if (!UUID.test(briefId)) return back;
 
