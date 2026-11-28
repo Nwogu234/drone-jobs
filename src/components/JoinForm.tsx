@@ -426,7 +426,9 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-slate-500">
-          Free listing. 0% commission. Clients pay you directly.
+          Free listing. 0% commission. Clients pay you directly. By joining you agree to our{" "}
+          <Link href="/terms#pilots" className="underline">Terms</Link>, including the licence and insurance promises, and our{" "}
+          <Link href="/privacy" className="underline">Privacy Policy</Link>.
         </p>
         <button type="submit" className="btn-amber !px-6" disabled={submitting}>
           {submitting ? "Locating your base..." : "Claim my Founding Pilot spot"}

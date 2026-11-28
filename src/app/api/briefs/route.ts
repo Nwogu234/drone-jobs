@@ -13,6 +13,7 @@ import {
 import { geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { briefReference } from "@/lib/brief-text";
+import { isClientSuspended } from "@/lib/disputes";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Pilot } from "@/lib/types";
 import { cleanMultiline, cleanString, isEmail, normalizePhone } from "@/lib/validation";
@@ -62,6 +63,14 @@ export async function POST(request: Request) {
 
   const clientEmail = cleanString(body.client_email, 254).toLowerCase();
   if (!isEmail(clientEmail)) return fail("Please enter a valid email address.", 400, "client_email");
+
+  if (await isClientSuspended(clientEmail)) {
+    return fail(
+      "This email address is suspended after Dispute Lab decisions, so it cannot post new jobs. Reply to any of our emails if you think this is a mistake.",
+      403,
+      "client_email",
+    );
+  }
 
   const rawPhone = cleanString(body.client_phone, 40);
   const clientPhone = normalizePhone(rawPhone);
