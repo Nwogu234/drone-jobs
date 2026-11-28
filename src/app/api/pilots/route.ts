@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
 import { adminNotificationEmail, pilotAlertEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import { FOUNDING_WELCOME_CREDITS, WELCOME_CREDITS, quoteCost } from "@/config/credits";
+import { SITE } from "@/config/site";
+import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
+import { addCredits, leadUrl } from "@/lib/credits";
 import { geocode, haversineKm } from "@/lib/geo";
 import { blockInInstantly } from "@/lib/instantly";
 import { wasInvitedToJob } from "@/lib/job-rescue";
@@ -90,6 +94,9 @@ export async function POST(request: Request) {
     return fail("Please choose at least one service you offer.", 400, "specialties");
   }
 
+  // Job alerts on WhatsApp need a number and a clear yes.
+  const whatsappOptIn = Boolean(whatsappPhone) && body.whatsapp_opt_in === true;
+
   const droneModels = cleanString(body.drone_models, 300);
   const rawPortfolio = cleanString(body.portfolio_url, 300);
   const portfolioUrl = normalizeUrl(rawPortfolio);
@@ -109,6 +116,14 @@ export async function POST(request: Request) {
 
   try {
     const supabase = getServiceClient();
+    // Founding Pilots are the first spots in each country.
+    const { count: existing } = await supabase
+      .from("pilots")
+      .select("id", { count: "exact", head: true })
+      .eq("country_code", market.code);
+    // A pilot who claims a pre-built profile always gets the founder offer.
+    const prospectId = verifyProspectToken(body.claim_token);
+    const isFounding = Boolean(prospectId) || (existing ?? 0) < SITE.foundingSpotsPerCountry;
     const pilot = {
       id: randomUUID(),
       country_code: market.code,
@@ -129,6 +144,8 @@ export async function POST(request: Request) {
       portfolio_url: portfolioUrl || null,
       is_verified: true,
       is_pro: false,
+      whatsapp_opt_in: whatsappOptIn,
+      whatsapp_opt_in_at: whatsappOptIn ? new Date().toISOString() : null,
     };
 
     const { error } = await supabase.from("pilots").insert(pilot);
@@ -140,7 +157,6 @@ export async function POST(request: Request) {
     }
 
     // Arrived from a pre-built profile: mark it claimed so it is never emailed again.
-    const prospectId = verifyProspectToken(body.claim_token);
     if (prospectId) {
       const { error: claimError } = await supabase
         .from("prospects")
@@ -157,7 +173,33 @@ export async function POST(request: Request) {
       if (claimedProspect?.business_email !== email) await blockInInstantly(email);
     }
 
-    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot)];
+    // Private link to the pilot's automatic bid settings. Signup still
+    // succeeds if it cannot be made; the pilot can ask for one later.
+    let settingsUrl: string | undefined;
+    try {
+      settingsUrl = pilotSettingsUrl(await issuePilotLink(supabase, pilot.id));
+    } catch (linkError) {
+      console.error("[pilots] could not create settings link", linkError);
+    }
+
+    // Free starter credits, so a new pilot can quote on their first jobs.
+    const freeCredits = isFounding ? FOUNDING_WELCOME_CREDITS : WELCOME_CREDITS;
+    let creditsGiven = 0;
+    try {
+      const added = await addCredits(supabase, {
+        pilotId: pilot.id,
+        delta: freeCredits,
+        reason: "welcome",
+        externalRef: `welcome:${pilot.id}`,
+        note: isFounding ? "Founding Pilot welcome credits" : "Welcome credits",
+      });
+      if (added) creditsGiven = freeCredits;
+    } catch (creditError) {
+      console.error("[pilots] could not add welcome credits", creditError);
+    }
+
+
+    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot, settingsUrl, creditsGiven)];
 
     // Invited to a specific job that had no pilot: send them that job now.
     let rescuedJob: JobBrief | null = null;
@@ -170,7 +212,15 @@ export async function POST(request: Request) {
           rescuedJob.latitude !== null && rescuedJob.longitude !== null
             ? haversineKm({ latitude: rescuedJob.latitude, longitude: rescuedJob.longitude }, pilot)
             : 0;
-        messages.push(pilotAlertEmail(rescuedJob, pilot, distanceKm, distanceKm > travelRadiusKm));
+        messages.push(
+          pilotAlertEmail(rescuedJob, pilot, {
+            distanceKm,
+            outsideRadius: distanceKm > travelRadiusKm,
+            jobUrl: leadUrl(rescuedJob.id, pilot.id),
+            credits: quoteCost(rescuedJob.service_slug),
+            missedAutoBid: false,
+          }),
+        );
         const { error: rescueError } = await supabase
           .from("job_rescues")
           .update({ status: "claimed", claimed_pilot_id: pilot.id })
@@ -184,13 +234,15 @@ export async function POST(request: Request) {
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
       `Licence: ${licenseId} (${certification})`,
       `Services: ${specialties.join(", ")}`,
+      `WhatsApp job alerts: ${whatsappOptIn ? "yes" : "no"}`,
+      `Free credits: ${creditsGiven}${isFounding ? " (Founding Pilot)" : ""}`,
       ...(prospectId ? ["Claimed a pre-built profile: founder offer applies (5 years no commission, founder credits)."] : []),
       ...(rescuedJob ? [`Claimed from a job invitation: the brief ${rescuedJob.job_location_query} was emailed to them.`] : []),
     ]);
     if (adminCopy) messages.push(adminCopy);
     await sendEmails(messages);
 
-    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label });
+    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, settingsUrl, credits: creditsGiven, whatsappOptIn });
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`[pilots] ${error.message}`);

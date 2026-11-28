@@ -1,8 +1,9 @@
 import { SITE, absoluteUrl } from "@/config/site";
+import { JOB_CREDIT_EXPIRY_MONTHS, LAUNCH_OFFER_DAYS } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
 import { briefReference, briefServiceLabel, countryName, serviceName } from "@/lib/brief-text";
-import type { JobBrief, Pilot } from "@/lib/types";
+import type { JobBrief, Pilot, PublicBid } from "@/lib/types";
 import { escapeHtml } from "@/lib/validation";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -132,77 +133,109 @@ type BriefForEmail = Pick<
 > &
   Partial<Pick<JobBrief, "id" | "custom_title">>;
 
+/**
+ * New job alert. Shows the job but not the client: the pilot opens the job
+ * link and spends credits to quote, which also shows the client's details.
+ */
 export function pilotAlertEmail(
   brief: BriefForEmail,
   pilot: Pick<Pilot, "email" | "contact_name">,
-  distanceKm: number,
-  usedFallback: boolean,
+  info: {
+    distanceKm: number;
+    outsideRadius: boolean;
+    jobUrl: string;
+    credits: number;
+    missedAutoBid: boolean;
+    /** First alert: the Founders' launch deal just opened, e.g. "4 months of Pro for £29". */
+    launchDeal?: string | null;
+  },
 ): EmailMessage {
   const service = briefServiceLabel(brief);
+  const launchLine = info.launchDeal
+    ? `Your first job alert unlocks the Founders' launch deal: ${info.launchDeal}, paid once. It is open for the next ${LAUNCH_OFFER_DAYS} days only. Open the job to see it.`
+    : "";
   const country = countryName(brief.country_code);
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
-  const distance = `${Math.round(distanceKm)} km from your base`;
-  const subject = `New brief: ${service} in ${brief.job_location_query}`;
+  const distance = `${Math.round(info.distanceKm)} km from your base`;
+  const subject = `New job: ${service} in ${brief.job_location_query}`;
 
   const rows = [
     ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
     row("Service", escapeHtml(service)),
     row("Location", `${escapeHtml(brief.job_location_query)}, ${escapeHtml(country)}<br /><span style="color:#64748b;">About ${escapeHtml(distance)}</span>`),
     row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
-    row("Project details", brief.project_details ? multiline(brief.project_details) : "Not provided"),
-    row("Client", escapeHtml(brief.client_name)),
-    row("Email", `<a href="mailto:${escapeHtml(brief.client_email)}" style="color:#0891b2;">${escapeHtml(brief.client_email)}</a>`),
-    row("Phone", brief.client_phone ? `<a href="tel:${escapeHtml(brief.client_phone)}" style="color:#0891b2;">${escapeHtml(brief.client_phone)}</a>` : "Not provided"),
+    row("To quote", `${info.credits} credits`),
   ];
 
-  const fallbackNote = usedFallback
-    ? `<p style="margin:0 0 12px;color:#b45309;">This job is outside your usual travel radius. You are one of the nearest pilots, so it has been sent to you in case you can cover it.</p>`
-    : "";
+  const notes = [
+    info.missedAutoBid
+      ? `<p style="margin:0 0 12px;color:#b45309;">Your automatic bid matched this job but was not sent because you are out of credits. Top up and quote now.</p>`
+      : "",
+    info.outsideRadius
+      ? `<p style="margin:0 0 12px;color:#b45309;">This job is outside your usual travel radius. You are one of the nearest pilots, so it has been sent to you in case you can cover it.</p>`
+      : "",
+  ].join("");
 
   const html = layout(
-    `New brief: ${service}`,
+    `New job: ${service}`,
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
-     <p style="margin:0 0 12px;">A client has asked for quotes and you match the job. First replies usually win the work. Reply as soon as you can.</p>
-     ${fallbackNote}
+     <p style="margin:0 0 12px;">A client near you wants quotes now. Up to 5 pilots can quote on each job, and the first quotes usually win the work.</p>
+     ${notes}
      ${table(rows)}
      <p style="margin:0 0 16px;">
-       <a href="mailto:${escapeHtml(brief.client_email)}?subject=${encodeURIComponent(`Your drone quote: ${service}`)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">Reply to the client</a>
+       <a href="${escapeHtml(info.jobUrl)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">See the job and quote</a>
      </p>
-     <p style="margin:0;color:#64748b;">You can also just reply to this email. Your reply goes straight to the client. Quote and invoice them directly, there is no commission.</p>`,
+     ${launchLine ? `<p style="margin:0 0 12px;padding:10px 12px;background:#fef3c7;border-radius:8px;color:#78350f;">${escapeHtml(launchLine)}</p>` : ""}
+     <p style="margin:0;color:#64748b;">When you quote, the client gets your price straight away and you get their contact details. 0% commission: the client pays you directly.</p>`,
   );
 
   const text = [
     `Hi ${firstName},`,
     "",
-    "A client has just asked for quotes and you match the job.",
-    usedFallback ? "Note: this job is outside your usual travel radius, but you are one of the nearest pilots." : "",
+    "A client near you wants quotes now. Up to 5 pilots can quote on each job.",
+    info.missedAutoBid ? "Your automatic bid matched but was not sent: you are out of credits." : "",
     "",
     `Service: ${service}`,
     `Location: ${brief.job_location_query}, ${country} (about ${distance})`,
     `Timing: ${urgencyLabel(brief.urgency)}`,
-    `Project details: ${brief.project_details || "Not provided"}`,
+    `To quote: ${info.credits} credits`,
     "",
-    `Client: ${brief.client_name}`,
-    `Email: ${brief.client_email}`,
-    `Phone: ${brief.client_phone || "Not provided"}`,
+    `See the job and quote: ${info.jobUrl}`,
     "",
-    "Reply to this email to contact the client directly. 0% commission, the client pays you.",
+    launchLine,
   ]
     .filter((line, index, all) => !(line === "" && all[index - 1] === ""))
     .join("\n");
 
-  return { to: pilot.email, subject, html, text, replyTo: brief.client_email };
+  return { to: pilot.email, subject, html, text };
 }
 
-export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: number): EmailMessage {
+/** The pilot's own quote, with the client's details now unlocked. */
+export function quoteSentPilotEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  bid: PublicBid,
+): EmailMessage {
+  return autoBidPilotEmail(brief, pilot, bid, false);
+}
+
+export function clientConfirmationEmail(
+  brief: BriefForEmail,
+  matchedCount: number,
+  bidCount = 0,
+): EmailMessage {
   const service = briefServiceLabel(brief);
   const market = getMarket(brief.country_code);
   const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
   const subject = `Brief received: ${service} in ${brief.job_location_query}`;
 
+  const bidNote =
+    bidCount > 0
+      ? ` ${bidCount} of them quoted straight away. Each quote arrives as its own email, and replying goes straight to that pilot.`
+      : "";
   const status =
     matchedCount > 0
-      ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${escapeHtml(brief.job_location_query)}. They will contact you directly with quotes, usually within 30 minutes during working hours.`
+      ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${escapeHtml(brief.job_location_query)}. They will contact you directly with quotes, usually within 30 minutes during working hours.${bidNote}`
       : market
         ? `We are hand-picking pilots who can cover ${escapeHtml(brief.job_location_query)} and will introduce them to you by email shortly.`
         : `${escapeHtml(countryName(brief.country_code))} is outside the countries where we match automatically, so we are checking our network for a licensed, insured pilot who is based near ${escapeHtml(brief.job_location_query)} or can travel there. We will email you with what we find.`;
@@ -237,7 +270,7 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
     `Hi ${firstName},`,
     "",
     matchedCount > 0
-      ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${brief.job_location_query}. They will contact you directly with quotes.`
+      ? `We have sent your brief to ${matchedCount} licensed, insured drone pilot${matchedCount === 1 ? "" : "s"} who can cover ${brief.job_location_query}. They will contact you directly with quotes.${bidNote}`
       : market
         ? `We are hand-picking pilots who can cover ${brief.job_location_query} and will introduce them to you by email shortly.`
         : `${countryName(brief.country_code)} is outside the countries where we match automatically, so we are checking our network for a licensed, insured pilot who is based near ${brief.job_location_query} or can travel there. We will email you with what we find.`,
@@ -255,6 +288,8 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
 
 export function pilotWelcomeEmail(
   pilot: Pick<Pilot, "email" | "contact_name" | "business_name" | "city" | "country_code" | "travel_radius_km">,
+  settingsUrl?: string,
+  freeCredits = 0,
 ): EmailMessage {
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
   const country = countryName(pilot.country_code);
@@ -264,15 +299,21 @@ export function pilotWelcomeEmail(
     "Your Founding Pilot listing is live",
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
      <p style="margin:0 0 12px;">${escapeHtml(pilot.business_name)} is now listed in the ${escapeHtml(country)} directory, covering ${escapeHtml(String(pilot.travel_radius_km ?? 50))} km around ${escapeHtml(pilot.city)}.</p>
+     ${freeCredits > 0 ? `<p style="margin:0 0 12px;"><strong>${freeCredits} free credits</strong> are in your account, enough to quote on your first jobs.</p>` : ""}
      <p style="margin:0 0 8px;font-weight:bold;">How it works</p>
      <ul style="margin:0 0 12px;padding-left:20px;">
-       <li>When a client posts a job inside your travel radius, we email you the full brief and their contact details.</li>
-       <li>You quote the client directly. The first few replies usually win the work.</li>
+       <li>When a client posts a job inside your travel radius, we alert you straight away.</li>
+       <li>Quote with credits: the client gets your price instantly and you get their contact details. Up to 5 pilots quote per job.</li>
        <li>0% commission. The client pays you, not us.</li>
      </ul>
+     ${settingsUrl ? `<p style="margin:0 0 8px;font-weight:bold;">Quote instantly with automatic bids</p>
+     <p style="margin:0 0 12px;">Set your usual price for each service once. When a matching job comes in, your quote reaches the client the moment they send the brief, ahead of everyone replying by hand.</p>
      <p style="margin:0 0 16px;">
-       <a href="${escapeHtml(absoluteUrl("/pilots"))}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">View the pilot directory</a>
+       <a href="${escapeHtml(settingsUrl)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">Set up automatic bids</a>
      </p>
+     <p style="margin:0 0 16px;color:#64748b;font-size:13px;">This link is private to you. Keep it safe and do not share it.</p>` : `<p style="margin:0 0 16px;">
+       <a href="${escapeHtml(absoluteUrl("/pilots"))}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">View the pilot directory</a>
+     </p>`}
      <p style="margin:0;color:#64748b;">Want leads first? Reply to this email and ask about Pro Verified / Priority Dispatch.</p>`,
   );
 
@@ -281,10 +322,10 @@ export function pilotWelcomeEmail(
     "",
     `${pilot.business_name} is now listed in the ${country} directory, covering ${pilot.travel_radius_km ?? 50} km around ${pilot.city}.`,
     "",
-    "When a client posts a job inside your travel radius, we email you the brief and their contact details.",
-    "You quote the client directly. 0% commission, the client pays you.",
+    "When a client posts a job inside your travel radius, we alert you straight away.",
+    "Quote with credits and you get the client's contact details. 0% commission, the client pays you.",
     "",
-    `Directory: ${absoluteUrl("/pilots")}`,
+    settingsUrl ? `Set up automatic bids (private link, keep it safe): ${settingsUrl}` : `Directory: ${absoluteUrl("/pilots")}`,
   ].join("\n");
 
   return { to: pilot.email, subject, html, text };
@@ -299,6 +340,240 @@ export function adminNotificationEmail(subject: string, lines: string[]): EmailM
      <p style="margin:16px 0 0;"><a href="${escapeHtml(absoluteUrl("/admin"))}" style="color:#0891b2;">Open the dispatch dashboard</a></p>`,
   );
   return { to, subject, html, text: [...lines, "", absoluteUrl("/admin")].join("\n") };
+}
+
+/** Tells a pilot their standing quote was sent to a client, with the client's details. */
+export function autoBidPilotEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  bid: PublicBid,
+  automatic = true,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const country = countryName(brief.country_code);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `Quote sent: ${service} in ${brief.job_location_query}`;
+  const rows = [
+    row("Your quote", escapeHtml(bid.price)),
+    row("Service", escapeHtml(service)),
+    row("Location", `${escapeHtml(brief.job_location_query)}, ${escapeHtml(country)}${bid.distanceKm !== null ? `<br /><span style="color:#64748b;">About ${bid.distanceKm} km from your base</span>` : ""}`),
+    row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
+    row("Project details", brief.project_details ? multiline(brief.project_details) : "Not provided"),
+    row("Client", escapeHtml(brief.client_name)),
+    row("Email", `<a href="mailto:${escapeHtml(brief.client_email)}" style="color:#0891b2;">${escapeHtml(brief.client_email)}</a>`),
+    row("Phone", brief.client_phone ? `<a href="tel:${escapeHtml(brief.client_phone)}" style="color:#0891b2;">${escapeHtml(brief.client_phone)}</a>` : "Not provided"),
+  ];
+  const html = layout(
+    automatic ? `Your automatic quote went out` : `Your quote went out`,
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${automatic ? "A client just sent a brief that fits your automatic bid, so they saw your quote the moment they pressed send." : "The client has your quote."} Follow up now to win the job.</p>
+     ${table(rows)}
+     <p style="margin:0;color:#64748b;">Reply to this email to reach the client directly. 0% commission, the client pays you.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    automatic
+      ? "A client just sent a brief that fits your automatic bid. They saw your quote straight away."
+      : "The client has your quote. Follow up now to win the job.",
+    "",
+    `Your quote: ${bid.price}`,
+    `Service: ${service}`,
+    `Location: ${brief.job_location_query}, ${country}`,
+    `Timing: ${urgencyLabel(brief.urgency)}`,
+    `Project details: ${brief.project_details || "Not provided"}`,
+    "",
+    `Client: ${brief.client_name}`,
+    `Email: ${brief.client_email}`,
+    `Phone: ${brief.client_phone || "Not provided"}`,
+    "",
+    "Reply to this email to reach the client directly.",
+  ].join("\n");
+  return { to: pilot.email, subject, html, text, replyTo: brief.client_email };
+}
+
+/** One pilot's instant quote, sent to the client. Replying reaches the pilot. */
+export function bidToClientEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email">,
+  bid: PublicBid,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const subject = `Quote from ${bid.pilotName}: ${bid.price}`;
+  const rows = [
+    row("Pilot", `${escapeHtml(bid.pilotName)}${bid.isPro ? " ★ Pro" : ""}`),
+    row("Quote", escapeHtml(bid.price)),
+    row("Based in", `${escapeHtml(bid.city)}${bid.distanceKm !== null ? `, about ${bid.distanceKm} km away` : ""}`),
+    row("Licence", escapeHtml(bid.certification)),
+    row("Insurance", bid.insured ? "Commercial insurance confirmed" : "Ask for proof of insurance"),
+    ...(bid.message ? [row("Message", multiline(bid.message))] : []),
+  ];
+  const html = layout(
+    `Quote for your ${service.toLowerCase()}`,
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(bid.pilotName)} quoted for your job in ${escapeHtml(brief.job_location_query)} as soon as you sent it.</p>
+     ${table(rows)}
+     <p style="margin:0 0 12px;">Reply to this email to talk to ${escapeHtml(bid.pilotName)} directly. The final price depends on the site, so confirm the details with them before you book.</p>
+     <p style="margin:0;color:#64748b;">Free for clients. You pay your chosen pilot directly.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `${bid.pilotName} quoted for your job in ${brief.job_location_query} as soon as you sent it.`,
+    "",
+    `Quote: ${bid.price}`,
+    `Based in: ${bid.city}`,
+    `Licence: ${bid.certification}`,
+    bid.message ? `Message: ${bid.message}` : "",
+    "",
+    `Reply to this email to talk to ${bid.pilotName} directly.`,
+  ].join("\n");
+  return { to: brief.client_email, subject, html, text, replyTo: pilot.email };
+}
+
+/** Sends a pilot a fresh private link to their automatic bid settings. */
+export function pilotSettingsLinkEmail(
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  settingsUrl: string,
+): EmailMessage {
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `Your private link for automatic bids`;
+  const html = layout(
+    "Your automatic bid settings",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 16px;">Here is your private link. Any older link you had has stopped working.</p>
+     <p style="margin:0 0 16px;">
+       <a href="${escapeHtml(settingsUrl)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">Open my automatic bids</a>
+     </p>
+     <p style="margin:0;color:#64748b;">Keep this link to yourself. If you did not ask for it, you can ignore this email.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    "Your private link for automatic bids (older links have stopped working):",
+    settingsUrl,
+    "",
+    "Keep this link to yourself.",
+  ].join("\n");
+  return { to: pilot.email, subject, html, text };
+}
+
+/**
+ * Job for credits, to the client: the pilot does the work and carries the
+ * liability, and the company collects the fee as the pilot's payment agent.
+ * For a free redo, tells them there is nothing to pay.
+ */
+export function creditJobClientEmail(
+  brief: BriefForEmail,
+  pilotName: string,
+  kind: "collect" | "redo" | "free",
+  payment?: { url: string; amount: string } | null,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const ref = brief.id ? ` (${briefReference(brief.id)})` : "";
+  const subject =
+    kind !== "collect"
+      ? `Your free ${service.toLowerCase()} with ${pilotName}`
+      : `Pay for your ${service.toLowerCase()}${ref}`;
+  const agent = `${pilotName} is your service provider: they do the work and are responsible for it, including their licence and insurance. ${SITE.name} collects the fee on ${pilotName}'s behalf, as their payment agent.`;
+  const body =
+    kind === "free"
+      ? `<p style="margin:0 0 12px;">Good news: ${escapeHtml(pilotName)} will carry out your ${escapeHtml(service.toLowerCase())} in ${escapeHtml(brief.job_location_query)} free of charge. There is nothing to pay.</p>
+         <p style="margin:0 0 12px;">${escapeHtml(pilotName)} is your service provider and is responsible for the work, including their licence and insurance. They will contact you to arrange a time.</p>`
+      : kind === "redo"
+      ? `<p style="margin:0 0 12px;">We are sorry your last job did not go as it should. As a goodwill gesture, ${escapeHtml(pilotName)} will carry out your ${escapeHtml(service.toLowerCase())} in ${escapeHtml(brief.job_location_query)} free of charge. There is nothing to pay.</p>
+         <p style="margin:0 0 12px;">${escapeHtml(pilotName)} will contact you to arrange a time.</p>`
+      : `<p style="margin:0 0 12px;">For this job, please pay ${escapeHtml(SITE.name)} rather than paying ${escapeHtml(pilotName)} directly.</p>
+         <p style="margin:0 0 12px;">${escapeHtml(agent)}</p>
+         ${
+           payment
+             ? `<p style="margin:0 0 16px;"><a href="${escapeHtml(payment.url)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">Pay ${escapeHtml(payment.amount)} securely</a></p>`
+             : ""
+         }`;
+  const html = layout(subject, `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>${body}`);
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    kind === "free"
+      ? `Good news: ${pilotName} will carry out your ${service.toLowerCase()} in ${brief.job_location_query} free of charge. There is nothing to pay. They will contact you to arrange a time.`
+      : kind === "redo"
+      ? `As a goodwill gesture, ${pilotName} will carry out your ${service.toLowerCase()} in ${brief.job_location_query} free of charge. There is nothing to pay.`
+      : `For this job, please pay ${SITE.name} rather than ${pilotName} directly. ${agent}`,
+    payment && kind === "collect" ? `Pay ${payment.amount}: ${payment.url}` : "",
+  ].join("\n");
+  return { to: brief.client_email, subject, html, text };
+}
+
+/** Job for credits, to the pilot: what they get and what to do. */
+export function creditJobPilotEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  kind: "collect" | "redo" | "free",
+  credits: number,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject =
+    kind === "free"
+      ? `It's yours: ${service} in ${brief.job_location_query} for ${credits} credits`
+      : kind === "redo" ? `Free redo for ${credits} credits: ${service} in ${brief.job_location_query}` : `Job for credits: ${service} in ${brief.job_location_query}`;
+  const line =
+    kind === "free"
+      ? `You took this job free for credits. Contact the client, do the job to your usual standard at no charge to them, and tell us when it's done. We then add ${credits} credits to your account.`
+      : kind === "redo"
+      ? `We are asking you to do a free redo for a client we are making things right with. Please do it to your usual standard at no charge to the client. Once it's done, we add ${credits} credits to your account.`
+      : `The client now has a payment link for this job. You get ${credits} credits as soon as they pay. You still do the job as the service provider and carry the liability, so please don't invoice them.`;
+  const expiryLine = `Credits earned from jobs last ${JOB_CREDIT_EXPIRY_MONTHS} months from the day they're added, so use them on quotes before then.`;
+  const html = layout(
+    kind === "free" ? "Free job, paid in credits" : kind === "redo" ? "A free redo, paid in credits" : "Job for credits",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     <p style="margin:0 0 12px;">${escapeHtml(expiryLine)}</p>
+     ${table([
+       row("Service", escapeHtml(service)),
+       row("Location", escapeHtml(brief.job_location_query)),
+       row("Client", escapeHtml(brief.client_name)),
+       row("Email", escapeHtml(brief.client_email)),
+       row("Phone", escapeHtml(brief.client_phone ?? "Not provided")),
+       row("Credits", String(credits)),
+     ])}`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    line,
+    "",
+    expiryLine,
+    "",
+    `Service: ${service}`,
+    `Location: ${brief.job_location_query}`,
+    `Client: ${brief.client_name}, ${brief.client_email}${brief.client_phone ? `, ${brief.client_phone}` : ""}`,
+  ].join("\n");
+  return { to: pilot.email, subject, html, text };
+}
+
+/** Reminds a pilot that job credits are about to expire. */
+export function creditExpiryReminderEmail(
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  credits: number,
+  expiresAt: string,
+  daysLeft: number,
+  settingsUrl: string | null,
+): EmailMessage {
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const date = new Date(expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const subject = `${credits} of your credits expire in ${daysLeft} days`;
+  const line = `${credits} credits you earned from a job expire on ${date}. Quote on a few jobs before then so they don't go to waste, and finish them to earn your next job for credits.`;
+  const html = layout(
+    "Use your credits before they expire",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${settingsUrl ? `<p style="margin:0 0 12px;"><a href="${escapeHtml(settingsUrl)}">Get the link to your credits and jobs</a></p>` : ""}`,
+  );
+  const text = [`Hi ${firstName},`, "", line, ...(settingsUrl ? ["", settingsUrl] : [])].join("\n");
+  return { to: pilot.email, subject, html, text };
 }
 
 /** Emails from the Dispute Lab to one side of a case. */
@@ -320,4 +595,34 @@ export function disputeEmail(
   );
   const text = [caseTitle, "", ...paragraphs, "", `${button.label}: ${button.url}`, "", "This link is private to you. Do not forward it."].join("\n");
   return { to, subject, html, text };
+}
+
+/** Offers a job to a pilot free for credits: first to take it gets it. */
+export function freeJobOfferEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  credits: number,
+  jobUrl: string,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `Earn ${credits} credits: free ${service.toLowerCase()} in ${brief.job_location_query}`;
+  const line = `Do this job at no charge to the client and we pay you ${credits} credits once it's done. The first pilot to take it gets it.`;
+  const html = layout(
+    "Free job, paid in credits",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${table([
+       row("Job", escapeHtml(service)),
+       row("Location", escapeHtml(brief.job_location_query)),
+       row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
+       row("Credits", String(credits)),
+     ])}
+     <p style="margin:16px 0;">
+       <a href="${escapeHtml(jobUrl)}" style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">See the job and take it</a>
+     </p>
+     <p style="margin:0;color:#64748b;">Credits earned from jobs last ${JOB_CREDIT_EXPIRY_MONTHS} months.</p>`,
+  );
+  const text = [`Hi ${firstName},`, "", line, "", `Job: ${service}`, `Location: ${brief.job_location_query}`, "", jobUrl].join("\n");
+  return { to: pilot.email, subject, html, text };
 }

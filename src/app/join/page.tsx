@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import JoinForm from "@/components/JoinForm";
+import { FOUNDING_WELCOME_CREDITS, MARKET_PRICING, PRO_MONTHLY_CREDITS, formatAmount } from "@/config/credits";
 import { MARKET_LIST, getMarket } from "@/config/markets";
 import { SITE } from "@/config/site";
 import { isServiceSlug } from "@/config/services";
@@ -23,12 +24,17 @@ const BENEFITS = [
     body: "We geocode your base and only send you briefs your travel radius covers.",
   },
   {
-    title: "Direct client contact",
-    body: "Every alert includes the client's name, email and phone. No bidding credits, no middleman.",
+    title: "Free credits to start",
+    body: `Founding Pilots get ${FOUNDING_WELCOME_CREDITS} free credits, enough for about 5 quotes. Seeing jobs is always free; you spend credits only when you quote.`,
+  },
+  {
+    title: "Alerts the second a job lands",
+    body: "Jobs reach you by email, WhatsApp and phone notification. Only 5 pilots quote per job, so speed wins.",
   },
 ];
 
 const PRO_FEATURES = [
+  `${PRO_MONTHLY_CREDITS} credits included every month`,
   "Pro Verified badge on your directory profile",
   "Priority Dispatch: your alerts go out first on every matching brief",
   "Top placement in country and city listings",
@@ -144,8 +150,9 @@ export default async function JoinPage({
             <p className="eyebrow">Optional upgrade</p>
             <h2 className="mt-2 text-xl font-bold text-white">Pro Verified / Priority Dispatch</h2>
             <p className="mt-2 text-sm text-slate-300">
-              Your Founding listing stays free. Pro is an optional upgrade for pilots who want to
-              be first in line.
+              Your Founding listing stays free. Pro is an optional upgrade at{" "}
+              {formatAmount(MARKET_PRICING[initialCountry].proMonthly, initialCountry)}/month for
+              pilots who want to be first in line.
             </p>
             <ul className="mt-4 space-y-2 text-sm text-slate-300">
               {PRO_FEATURES.map((feature) => (
@@ -166,8 +173,8 @@ export default async function JoinPage({
               </a>
             ) : (
               <p className="mt-5 text-sm text-slate-400">
-                Claim your free spot first. Founding Pilots are invited to upgrade by email, and
-                you can ask for Pro at any time by replying to your welcome email.
+                Claim your free spot first, then upgrade to Pro from your pilot desk (the private
+                link in your welcome email) whenever you like.
               </p>
             )}
           </section>
