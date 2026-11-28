@@ -43,6 +43,10 @@ const PERMISSIONS = {
   manageWorkers: ["lord", "management"],
   /** Add, edit and remove worker handbook entries and screenshots. Everyone can read it. */
   editHandbook: ["lord", "management"],
+  /** See cold-email sending domains, run blacklist checks and retire a listed domain. */
+  domains: ["lord", "management", "worker"],
+  /** Add or remove sending domains. */
+  manageDomains: ["lord", "management"],
   /** Add, remove and change admins. */
   team: ["lord"],
   /** Money: Stripe, payouts, credit pricing and packs. */

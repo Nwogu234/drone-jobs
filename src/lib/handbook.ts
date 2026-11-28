@@ -193,6 +193,22 @@ Some sites send a postcard or phone call to check the business. If that happens,
   },
   {
     kind: "task",
+    sort_order: 65,
+    title: "Check the sending domains and retire blacklisted ones",
+    how_often: "Every working day, first thing",
+    summary: "Keep our cold-email domains healthy. Test any domain marked Check this, and retire one that is really blacklisted.",
+    body: `Open **Sending domains** in the admin menu. Every domain we send cold email from is checked against public blacklists twice a day.
+
+1. Look for domains marked **Check this** or **Blacklisted**. If all say **Healthy**, you are done.
+2. For a **Check this** domain, press the **MXToolbox blacklist check** and **Spamhaus lookup** buttons and read the results.
+3. If neither test lists the domain, press **Tested: it is fine**.
+4. If a test lists it, copy the result page link, paste it in the box and press **Mark as blacklisted**.
+5. Retire a blacklisted domain the same day. See the guide **How to retire a blacklisted domain**.
+
+Write any domain you marked or retired in your daily report.`,
+  },
+  {
+    kind: "task",
     sort_order: 70,
     title: "Clean the radar list",
     how_often: "While you work through the list",
@@ -274,6 +290,18 @@ Your replies and follow-ups are also counted on the Job Radar page, so the numbe
     how_often: null,
     summary: "Pilots set their own prices. You can share our price guide, not a quote.",
     body: `Say things like "pilots near you send quotes, usually within a day" and share the price guide for their country (for example https://hireadrone.co/uk/drone-service-prices). Never say "it will cost £X", "a pilot can come tomorrow" or "we guarantee". Money questions go to a manager.`,
+  },
+  {
+    kind: "rule",
+    sort_order: 55,
+    title: "A blacklisted domain is a warning, not just a cost",
+    how_often: null,
+    summary: "Retire it, then tell a manager what caused it. Never buy or set up a new domain yourself.",
+    body: `A domain gets blacklisted when people mark our emails as spam or we send too many. Swapping in a new domain without fixing the cause gets the next one blacklisted too, and can get us fined.
+
+- Never buy a domain or create mailboxes yourself. Managers decide if a new domain is needed.
+- Always write the likely cause when you retire a domain (too many emails a day, a bad list, many spam reports, a missing record).
+- If two domains are blacklisted in the same month, tell a manager straight away so sending is slowed down.`,
   },
   {
     kind: "rule",
@@ -371,6 +399,35 @@ The **Follow-ups** tab lists comments you posted that are due a check: the first
 3. If nobody answered, press **Checked, no new replies**.
 
 A comment drops off the list after four checks or two weeks.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 55,
+    title: "How to retire a blacklisted domain",
+    how_often: null,
+    summary: "Pause it in Instantly, cancel it at the email provider, then mark it retired.",
+    body: `Do these in order, the same day the domain is marked **Blacklisted**.
+
+## 1. Pause it in Instantly
+
+1. Sign in to Instantly with the login your manager gave you.
+2. Open **Email accounts**.
+3. Find every mailbox on the domain (for example everything ending in @the-domain.com).
+4. Tick them, then choose **Pause**. Check that no campaign still uses them.
+
+## 2. Cancel it at the email provider (IONOS)
+
+1. Sign in to IONOS with the login your manager gave you.
+2. Open **Menu**, then **Contracts** (or **Billing**, then **Contracts**).
+3. Open the contract for that domain and its email package.
+4. Choose **Cancel contract** and confirm. Cancel both the domain and the email package if they are separate.
+5. Take a screenshot of the cancellation confirmation and send it to your manager.
+
+If the domain is on Google Workspace instead, do not cancel anything. Tell your manager, who handles Google.
+
+## 3. Mark it retired
+
+On the **Sending domains** page, tick both steps on the domain, write what you think caused it, and press **Mark as retired**.`,
   },
   {
     kind: "guide",

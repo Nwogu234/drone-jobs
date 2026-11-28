@@ -72,6 +72,34 @@ async function refreshStarterRows(rows: HandbookEntry[]): Promise<HandbookEntry[
       .eq("updated_by", STARTER_AUTHOR);
     if (!error) result[index] = { ...row, ...starter };
   }
+  return addNewStarterEntries(result);
+}
+
+/**
+ * Starter entries added to the code after the handbook was first filled are added once.
+ * public.handbook_seeded remembers which ones were added, so an entry a manager removed stays removed.
+ */
+async function addNewStarterEntries(rows: HandbookEntry[]): Promise<HandbookEntry[]> {
+  const supabase = getServiceClient();
+  const seeded = await supabase.from("handbook_seeded").select("title");
+  if (seeded.error) return rows.sort((a, b) => a.sort_order - b.sort_order);
+  const known = new Set<string>((seeded.data ?? []).map((r: { title: string }) => r.title));
+  const present = new Set(rows.map((r) => r.title));
+  const result = [...rows];
+  const remember: string[] = [];
+  for (const { aliases = [], ...starter } of STARTER_ENTRIES) {
+    const names = [starter.title, ...aliases];
+    if (names.some((n) => known.has(n))) continue;
+    remember.push(starter.title);
+    if (names.some((n) => present.has(n))) continue;
+    const { data } = await supabase
+      .from("handbook_entries")
+      .insert({ ...starter, updated_by: STARTER_AUTHOR })
+      .select("*")
+      .single();
+    if (data) result.push(data as HandbookEntry);
+  }
+  if (remember.length) await supabase.from("handbook_seeded").insert(remember.map((title) => ({ title })));
   return result.sort((a, b) => a.sort_order - b.sort_order);
 }
 
@@ -90,6 +118,7 @@ async function loadEntries(): Promise<{ entries: HandbookEntry[]; error: string 
       .insert(STARTER_ENTRIES.map(({ aliases: _aliases, ...entry }) => ({ ...entry, updated_by: STARTER_AUTHOR })))
       .select("*");
     if (error || !data) return { entries: starterRows(), error: error?.message ?? "Could not add the starter handbook." };
+    await supabase.from("handbook_seeded").insert(STARTER_ENTRIES.map((entry) => ({ title: entry.title })));
     return { entries: (data as HandbookEntry[]).sort((a, b) => a.sort_order - b.sort_order), error: null };
   } catch (error) {
     return { entries: starterRows(), error: error instanceof Error ? error.message : "Could not load the handbook." };
