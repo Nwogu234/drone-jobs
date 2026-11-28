@@ -58,19 +58,39 @@ export default function HomeExperience() {
         <div className="lg:col-start-1 lg:row-start-1">
           <p className="eyebrow hidden sm:block">Commercial drone inspection &amp; aerial capture</p>
           <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-4 sm:text-5xl">
-            <span className="sm:hidden">
-              3 quotes from
-              <br />
-              licensed, insured
-              <br />
-              drone pilots
-              <br />
-              <span className="text-brand-400">in 30 minutes</span>
-            </span>
-            <span className="hidden sm:inline">
-              Get 3 Quotes from Licensed, Insured Local Drone Pilots{" "}
-              <span className="text-brand-400">in 30 Minutes</span>
-            </span>
+            {otherName ? (
+              <>
+                <span className="sm:hidden">
+                  Quotes from
+                  <br />
+                  licensed, insured
+                  <br />
+                  drone pilots
+                  <br />
+                  <span className="text-brand-400">in {otherName}</span>
+                </span>
+                <span className="hidden sm:inline">
+                  Get Quotes from Licensed, Insured Drone Pilots{" "}
+                  <span className="text-brand-400">in {otherName}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="sm:hidden">
+                  3 quotes from
+                  <br />
+                  licensed, insured
+                  <br />
+                  drone pilots
+                  <br />
+                  <span className="text-brand-400">in 30 minutes</span>
+                </span>
+                <span className="hidden sm:inline">
+                  Get 3 Quotes from Licensed, Insured Local Drone Pilots{" "}
+                  <span className="text-brand-400">in 30 Minutes</span>
+                </span>
+              </>
+            )}
           </h1>
           <p className="mt-4 text-base leading-relaxed text-slate-300 sm:hidden">
             Local pilots quote you directly. You pay the pilot, not us.
