@@ -36,7 +36,7 @@ export function buildPilotWhatsAppMessage(
 ): string {
   const firstName = pilotContactName.trim().split(/\s+/)[0] || "there";
   const lines = [
-    `Hi ${firstName}, new drone job lead from Drone Jobs:`,
+    `Hi ${firstName}, new drone job lead from Hire a Drone:`,
     "",
     `Service: ${serviceName(brief.service_slug)}`,
     `Location: ${brief.job_location_query}, ${countryName(brief.country_code)}` +

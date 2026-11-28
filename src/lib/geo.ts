@@ -11,7 +11,7 @@ export interface GeocodeResult extends GeoPoint {
   source: "postcodes.io" | "nominatim" | "city-fallback";
 }
 
-const USER_AGENT = `DroneJobsDirectory/1.0 (+${SITE.url})`;
+const USER_AGENT = `HireADrone/1.0 (+${SITE.url})`;
 const REQUEST_TIMEOUT_MS = 7000;
 
 export async function fetchJson(url: string): Promise<unknown | null> {

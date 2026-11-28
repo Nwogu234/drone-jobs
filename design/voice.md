@@ -1,6 +1,6 @@
 # Voice and personality
 
-Drone Jobs is a dispatch desk. A visitor is not filling in a form: they are sending out a job and
+Hire a Drone is a dispatch desk. A visitor is not filling in a form: they are sending out a job and
 watching it go. Everything on the site should feel like a calm, competent dispatcher is handling it.
 
 ## Voice
