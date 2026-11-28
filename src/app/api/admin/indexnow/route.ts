@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import sitemap from "@/app/sitemap";
 import { INDEXNOW_KEY } from "@/config/indexnow";
 import { SITE, absoluteUrl } from "@/config/site";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isLordAdmin } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * sitemap is new or changed, so they re-crawl it quickly. Admin only.
  */
 export async function POST() {
-  if (!isAdminAuthenticated()) {
+  if (!isLordAdmin()) {
     return NextResponse.redirect(absoluteUrl("/admin"), 303);
   }
   const host = new URL(SITE.url).host;
