@@ -105,6 +105,11 @@ export default function SiteFooter() {
                 Terms
               </Link>
             </li>
+            <li>
+              <Link href="/privacy" className="tap text-slate-400 hover:text-brand-300">
+                Privacy and cookies
+              </Link>
+            </li>
           </ul>
         </div>
       </div>
