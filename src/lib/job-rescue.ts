@@ -16,6 +16,7 @@ import {
 import { loadSuppressions } from "@/lib/outreach-db";
 import {
   companiesHouseNear,
+  croNear,
   fetchText,
   readSiteByUrl,
   readWebsite,
@@ -217,12 +218,16 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
   try {
     if (brief.country_code === "uk") {
       for (const candidate of await companiesHouseNear(area)) add({ name: candidate.business_name, source: "register", candidate });
+    } else if (brief.country_code === "ie") {
+      for (const candidate of await croNear(area)) add({ name: candidate.business_name, source: "register", candidate });
     } else if (brief.country_code === "au") {
+      // CASA gives a town; ABN Lookup gives only a state, so match either.
+      const safe = area.replace(/[%,()]/g, "");
       const { data } = await supabase
         .from("prospect_candidates")
         .select("*")
         .eq("country_code", "au")
-        .ilike("city", `%${area.replace(/[%,()]/g, "")}%`)
+        .or(`city.ilike.%${safe}%,region.ilike.${safe}`)
         .limit(30);
       for (const candidate of (data ?? []) as Candidate[]) add({ name: candidate.business_name, source: "register", candidate });
     }

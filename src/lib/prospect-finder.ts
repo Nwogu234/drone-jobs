@@ -8,8 +8,10 @@ import { loadSuppressions } from "@/lib/outreach-db";
  * Automatic prospect finder. Runs from the daily cron (/api/cron/prospects)
  * or the admin "Run finder now" button.
  *
- * 1. Discover: read public registers (Australia's CASA ReOC holders list,
- *    UK Companies House search) and queue each business as a candidate.
+ * 1. Discover: read public registers (Australia's CASA ReOC holders list and
+ *    ABN Lookup, UK Companies House, Ireland's CRO open data) and queue each business
+ *    as a candidate. Canada has no register API that searches by name, so
+ *    Canada (and the other markets) rely on job rescue's web search.
  * 2. Enrich: for a few candidates per run, find the business's own website,
  *    check it is a drone business, read its services and the contact email
  *    it publishes, and add it as a private draft profile.
@@ -25,11 +27,13 @@ const CASA_PAGES = 210;
 const CH_API = "https://api.company-information.service.gov.uk/advanced-search/companies";
 const CH_TERMS = ["drone", "drones", "aerial", "uav", "rpas", "unmanned"];
 const CH_PAGE_SIZE = 100;
+const ABN_API = "https://abr.business.gov.au/json/MatchingNames.aspx";
+const ABN_TERMS = ["drone", "drones", "aerial", "uav", "rpas", "unmanned aerial"];
 
 export interface Candidate {
-  source: "casa" | "companies_house";
+  source: "casa" | "companies_house" | "abn" | "cro";
   source_ref: string;
-  country_code: "au" | "uk";
+  country_code: "au" | "uk" | "ie";
   business_name: string;
   legal_form: LegalForm;
   company_number: string | null;
@@ -270,6 +274,167 @@ export async function companiesHouseNear(place: string, limit = 40): Promise<Can
     if (found.size >= limit) break;
   }
   return Array.from(found.values()).slice(0, limit);
+}
+
+// -----------------------------------------------------------------------------
+// Discover: ABN Lookup (Australia). Free GUID from abr.business.gov.au.
+// -----------------------------------------------------------------------------
+
+interface AbnName {
+  Abn?: string;
+  AbnStatus?: string;
+  IsCurrent?: boolean;
+  Name?: string;
+  NameType?: string;
+  Postcode?: string;
+  State?: string;
+}
+
+/** ABN Lookup answers in JSONP ("callback({...})"); strip the wrapper. */
+export function parseAbnResponse(text: string): AbnName[] {
+  const start = text.indexOf("(");
+  const end = text.lastIndexOf(")");
+  const body = start >= 0 && end > start ? text.slice(start + 1, end) : text;
+  const json = JSON.parse(body || "{}") as { Names?: AbnName[]; Message?: string };
+  if (json.Message && !json.Names?.length) throw new Error(json.Message);
+  return json.Names ?? [];
+}
+
+export function abnCandidates(names: AbnName[]): Candidate[] {
+  const seen = new Set<string>();
+  const out: Candidate[] = [];
+  for (const item of names) {
+    const abn = (item.Abn ?? "").replace(/\s/g, "");
+    if (!abn || !item.Name || seen.has(abn)) continue;
+    if (item.IsCurrent === false) continue;
+    seen.add(abn);
+    const state = (item.State ?? "").toUpperCase();
+    out.push({
+      source: "abn",
+      source_ref: abn,
+      country_code: "au",
+      business_name: titleCase(item.Name),
+      legal_form: /\b(pty|ltd|limited)\b/i.test(item.Name) ? "company" : "unknown",
+      company_number: abn,
+      licence_ref: null,
+      city: null,
+      region: AU_STATES.has(state) ? state : null,
+      source_url: `https://abr.business.gov.au/ABN/View?abn=${abn}`,
+    });
+  }
+  return out;
+}
+
+async function discoverAbn(supabase: SupabaseClient, notes: string[]): Promise<number> {
+  const guid = process.env.ABN_LOOKUP_GUID;
+  if (!guid) {
+    notes.push("ABN Lookup skipped: ABN_LOOKUP_GUID is not set.");
+    return 0;
+  }
+  const termIndex = Number((await getState(supabase, "abn_cursor")) ?? "0") || 0;
+  const term = ABN_TERMS[termIndex % ABN_TERMS.length];
+  const url = `${ABN_API}?name=${encodeURIComponent(term)}&maxResults=200&guid=${encodeURIComponent(guid)}&callback=c`;
+  try {
+    const result = await fetchText(url, 12000, { Accept: "application/javascript,application/json" });
+    if (!result.ok) throw new Error(`HTTP ${result.status}`);
+    const candidates = abnCandidates(parseAbnResponse(result.text));
+    await setState(supabase, "abn_cursor", String((termIndex + 1) % ABN_TERMS.length));
+    return await queue(supabase, candidates);
+  } catch (error) {
+    notes.push(`ABN Lookup: ${error instanceof Error ? error.message : "failed"}`);
+    return 0;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Discover: Companies Registration Office (Ireland). CRO's open data register
+// (CC BY 4.0, updated daily, no key) behind a CKAN SQL endpoint.
+// -----------------------------------------------------------------------------
+
+export interface CroItem {
+  company_num?: number | string;
+  company_name?: string;
+  company_status?: string;
+  company_type?: string;
+  company_address_1?: string | null;
+  company_address_2?: string | null;
+  company_address_3?: string | null;
+  company_address_4?: string | null;
+}
+
+/** Town and county: CRO's last address line reads "Town,COUNTY". */
+export function croPlace(item: CroItem): { city: string | null; region: string | null } {
+  const lines = [item.company_address_1, item.company_address_2, item.company_address_3, item.company_address_4]
+    .map((line) => (line ?? "").trim())
+    .filter(Boolean);
+  const last = lines[lines.length - 1];
+  if (!last) return { city: null, region: null };
+  const parts = last.split(",").map((part) => part.replace(/^co\.?\s+/i, "").trim()).filter(Boolean);
+  const county = parts.length > 1 ? parts[parts.length - 1].replace(/\s+\d+$/, "") : null;
+  return { city: parts[0] ? titleCase(parts[0]) : null, region: county ? titleCase(county) : null };
+}
+
+export function croCandidates(items: CroItem[]): Candidate[] {
+  return items
+    .filter(
+      (item) =>
+        item.company_name &&
+        item.company_num !== undefined &&
+        /^normal/i.test((item.company_status ?? "").trim()) &&
+        /^(ltd|dac|plc)\b/i.test(item.company_type ?? ""),
+    )
+    .map((item) => {
+      const number = String(item.company_num);
+      return {
+        source: "cro" as const,
+        source_ref: number,
+        country_code: "ie" as const,
+        business_name: titleCase(item.company_name!.replace(/\s+/g, " ")),
+        legal_form: "company" as LegalForm,
+        company_number: number,
+        licence_ref: null,
+        ...croPlace(item),
+        source_url: "https://opendata.cro.ie/dataset/companies",
+      };
+    });
+}
+
+const CRO_SQL = "https://opendata.cro.ie/api/3/action/datastore_search_sql";
+const CRO_RESOURCE = "3fef41bc-b8f4-4b10-8434-ce51c29b1bba";
+const CRO_NAME_MATCH = "company_name ~* '\\m(drones?|aerial|uav|uas|rpas|unmanned)\\M'";
+
+async function croQuery(where: string): Promise<CroItem[]> {
+  const sql =
+    `SELECT company_num, company_name, company_status, company_type, company_address_1, company_address_2, ` +
+    `company_address_3, company_address_4 FROM "${CRO_RESOURCE}" WHERE ${CRO_NAME_MATCH} ` +
+    `AND company_status LIKE 'Normal%' AND ${where} LIMIT 500`;
+  const result = await fetchText(`${CRO_SQL}?sql=${encodeURIComponent(sql)}`, 15000, { Accept: "application/json" });
+  if (!result.ok) throw new Error(`HTTP ${result.status}`);
+  const json = JSON.parse(result.text || "{}") as { success?: boolean; result?: { records?: CroItem[] } };
+  if (!json.success) throw new Error("CRO open data query failed");
+  return json.result?.records ?? [];
+}
+
+/** All active Irish companies with a drone word in their name (a few dozen), once a week. */
+async function discoverCro(supabase: SupabaseClient, notes: string[]): Promise<number> {
+  const last = Number((await getState(supabase, "cro_checked_at")) ?? "0");
+  if (Date.now() - last < 7 * 24 * 3600_000) return 0;
+  try {
+    const candidates = croCandidates(await croQuery("true"));
+    await setState(supabase, "cro_checked_at", String(Date.now()));
+    return await queue(supabase, candidates);
+  } catch (error) {
+    notes.push(`Irish register: ${error instanceof Error ? error.message : "failed"}`);
+    return 0;
+  }
+}
+
+/** Active Irish drone companies whose registered address mentions a place. */
+export async function croNear(place: string, limit = 40): Promise<Candidate[]> {
+  const safe = place.replace(/[^\p{L}\s-]/gu, " ").replace(/\s+/g, " ").trim();
+  if (safe.length < 3) return [];
+  const address = "concat_ws(' ', company_address_1, company_address_2, company_address_3, company_address_4)";
+  return croCandidates(await croQuery(`${address} ILIKE '%${safe}%'`)).slice(0, limit);
 }
 
 // -----------------------------------------------------------------------------
@@ -576,6 +741,8 @@ export async function runFinder(
   const report: FinderReport = { discovered: 0, checked: 0, added: 0, notes: [] };
   report.discovered += await discoverCasa(supabase, options.casaPages ?? 2, report.notes);
   report.discovered += await discoverCompaniesHouse(supabase, report.notes);
+  report.discovered += await discoverAbn(supabase, report.notes);
+  report.discovered += await discoverCro(supabase, report.notes);
   await enrich(supabase, options.enrichLimit ?? 30, deadline, report);
   return report;
 }

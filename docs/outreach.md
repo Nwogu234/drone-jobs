@@ -35,7 +35,12 @@ Tables: `supabase/outreach.sql` (run after `schema.sql`). Links are signed with
 
 1. Discover: 2 pages of the CASA ReOC holders list per run (companies only, individuals skipped)
    and one page of Companies House advanced search for active Ltd/LLP/PLC companies with drone
-   words in the name (needs the free `COMPANIES_HOUSE_API_KEY`). Queued in `prospect_candidates`.
+   words in the name (needs the free `COMPANIES_HOUSE_API_KEY`). Also, Australia's ABN Lookup
+   (one drone word per run, needs the free `ABN_LOOKUP_GUID` from
+   https://abr.business.gov.au/Tools/WebServices) and, once a week, every active Irish Ltd/DAC/PLC
+   with a drone word in its name from the CRO open data register (free, no key). Canada has no
+   register API that searches by name, so Canada and the other markets rely on web search.
+   Queued in `prospect_candidates`.
 2. Enrich up to 30 candidates per run: try likely domains from the company name, accept a site
    only if it names the company (or its company number) and mentions drones, honour robots.txt,
    read the home and contact pages, pick a published role address (info@, hello@...) on the site's
@@ -136,7 +141,7 @@ the verification). Code: `src/lib/job-rescue.ts`, table `supabase/job-rescue.sql
 page `/admin/rescue/<brief id>`.
 
 1. **Search near the job**, in this order: our own drafts in that city or region; public
-   registers (Companies House by location in the UK, the CASA list in Australia); then a web
+   registers (Companies House by location in the UK, CRO open data by address in Ireland, the CASA and ABN lists in Australia); then a web
    search in any country (needs `BRAVE_SEARCH_API_KEY`). Directories, social sites and
    marketplaces are skipped. Each business's own website is read for a published business
    email, exactly like the finder.
