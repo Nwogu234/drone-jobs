@@ -253,7 +253,12 @@ function AerialPhotography({ id }: { id: string }) {
   );
 }
 
-function LidarTopographic() {
+/**
+ * The point cloud, worked out once. Points are grouped by elevation colour and
+ * each group is drawn as one path, so the drawing stays small in the page HTML
+ * however many times it appears.
+ */
+const LIDAR_LAYERS: { d: string; color: string; size: number; opacity: number }[] = (() => {
   // A deterministic terrain: two hills and a valley, sampled as a point cloud.
   const height = (x: number, y: number) => {
     const hillA = Math.exp(-(((x - 105) / 62) ** 2 + ((y - 82) / 46) ** 2));
@@ -261,26 +266,35 @@ function LidarTopographic() {
     const ridge = 0.18 * Math.sin(x / 26) * Math.cos(y / 22);
     return Math.max(0, Math.min(1, hillA + hillB + ridge * 0.6));
   };
-  const points = [];
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const groups: string[] = ELEVATION.map(() => "");
   for (let row = 0; row < 17; row++) {
     for (let col = 0; col < 28; col++) {
       const x = 8 + col * 11.2 + (row % 2 ? 5.6 : 0);
       const y = 8 + row * 11.5;
-      const z = height(x, y);
-      points.push({ x, y, z });
+      const level = Math.min(ELEVATION.length - 1, Math.floor(height(x, y) * ELEVATION.length));
+      // A zero-length line with round caps draws a dot.
+      groups[level] += `M${round(x)} ${round(y)}h0`;
     }
   }
+  return ELEVATION.map((color, level) => {
+    const z = (level + 0.5) / ELEVATION.length;
+    return { d: groups[level], color, size: round(2 * (1.5 + z * 1.9)), opacity: round(0.55 + z * 0.45) };
+  }).filter((layer) => layer.d);
+})();
+
+function LidarTopographic() {
   return (
     <>
       <rect width={W} height={H} fill="#030712" />
-      {points.map((p) => (
-        <circle
-          key={`${p.x}-${p.y}`}
-          cx={p.x}
-          cy={p.y}
-          r={1.5 + p.z * 1.9}
-          fill={ELEVATION[Math.min(ELEVATION.length - 1, Math.floor(p.z * ELEVATION.length))]}
-          opacity={0.55 + p.z * 0.45}
+      {LIDAR_LAYERS.map((layer) => (
+        <path
+          key={layer.color}
+          d={layer.d}
+          stroke={layer.color}
+          strokeWidth={layer.size}
+          strokeLinecap="round"
+          opacity={layer.opacity}
         />
       ))}
       {/* Contour lines around the two summits */}
