@@ -23,6 +23,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/join", 0.7, "monthly"),
     entry("/services", 0.8),
     entry("/guides", 0.7),
+    entry("/dispute-lab", 0.5, "monthly"),
+    entry("/dispute-lab/cases", 0.5),
+    entry("/terms", 0.2, "yearly"),
+    entry("/privacy", 0.2, "yearly"),
     ...SERVICE_SLUGS.map((service) => entry(`/services/${service}`, 0.8)),
     ...GUIDES.map((guide) => entry(`/guides/${guide.slug}`, 0.6, "monthly")),
   ];

@@ -4,6 +4,9 @@ import JoinForm from "@/components/JoinForm";
 import { FOUNDING_WELCOME_CREDITS, MARKET_PRICING, PRO_MONTHLY_CREDITS, formatAmount } from "@/config/credits";
 import { MARKET_LIST, getMarket } from "@/config/markets";
 import { SITE } from "@/config/site";
+import { isServiceSlug } from "@/config/services";
+import type { ClaimPrefill } from "@/components/JoinForm";
+import { prospectFromToken } from "@/lib/outreach-db";
 
 export const metadata: Metadata = {
   title: "Join as a Founding Drone Pilot (0% Commission)",
@@ -13,8 +16,8 @@ export const metadata: Metadata = {
 
 const BENEFITS = [
   {
-    title: "0% commission, for life",
-    body: "Founding Pilots never pay commission. Clients agree the price with you and pay you directly.",
+    title: "No commission for 5 years",
+    body: "Founding Pilots pay no commission on any job for 5 years. Clients agree the price with you and pay you directly.",
   },
   {
     title: "Leads inside your radius",
@@ -38,12 +41,30 @@ const PRO_FEATURES = [
   "Manual document check of your licence and insurance certificate",
 ];
 
-export default function JoinPage({
+async function loadClaim(token: string | undefined): Promise<{ claim: ClaimPrefill; country: string } | null> {
+  if (!token) return null;
+  const prospect = await prospectFromToken(token).catch(() => null);
+  if (!prospect || prospect.status === "claimed") return null;
+  return {
+    country: prospect.country_code,
+    claim: {
+      token,
+      businessName: prospect.business_name,
+      email: prospect.business_email ?? "",
+      city: prospect.city ?? "",
+      specialties: prospect.specialties.filter(isServiceSlug),
+      portfolioUrl: prospect.website ?? "",
+    },
+  };
+}
+
+export default async function JoinPage({
   searchParams,
 }: {
-  searchParams?: { country?: string };
+  searchParams?: { country?: string; claim?: string };
 }) {
-  const initialCountry = getMarket(searchParams?.country)?.code ?? "uk";
+  const claimed = await loadClaim(searchParams?.claim);
+  const initialCountry = getMarket(claimed?.country ?? searchParams?.country)?.code ?? "uk";
   const proIsExternal = /^https?:\/\//.test(SITE.proUpgradeUrl);
 
   return (
@@ -81,7 +102,7 @@ export default function JoinPage({
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <JoinForm initialCountry={initialCountry} />
+          <JoinForm initialCountry={initialCountry} claim={claimed?.claim} />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">

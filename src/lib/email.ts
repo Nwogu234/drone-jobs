@@ -149,6 +149,7 @@ export function pilotAlertEmail(
   const subject = `New job: ${service} in ${brief.job_location_query}`;
 
   const rows = [
+    ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
     row("Service", escapeHtml(service)),
     row("Location", `${escapeHtml(brief.job_location_query)}, ${escapeHtml(country)}<br /><span style="color:#64748b;">About ${escapeHtml(distance)}</span>`),
     row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
@@ -550,4 +551,25 @@ export function creditExpiryReminderEmail(
   );
   const text = [`Hi ${firstName},`, "", line, ...(settingsUrl ? ["", settingsUrl] : [])].join("\n");
   return { to: pilot.email, subject, html, text };
+}
+
+/** Emails from the Dispute Lab to one side of a case. */
+export function disputeEmail(
+  to: string,
+  subject: string,
+  caseTitle: string,
+  paragraphs: string[],
+  button: { label: string; url: string },
+): EmailMessage {
+  const html = layout(
+    subject,
+    `<p style="margin:0 0 12px;color:#64748b;font-size:13px;">${escapeHtml(caseTitle)}</p>
+     ${paragraphs.map((p) => `<p style="margin:0 0 12px;">${multiline(p)}</p>`).join("")}
+     <p style="margin:16px 0;">
+       <a href="${escapeHtml(button.url)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">${escapeHtml(button.label)}</a>
+     </p>
+     <p style="margin:0;color:#64748b;font-size:13px;">This link is private to you. Do not forward it. ${escapeHtml(SITE.name)} does not hold money and its decisions are platform decisions, not legal rulings.</p>`,
+  );
+  const text = [caseTitle, "", ...paragraphs, "", `${button.label}: ${button.url}`, "", "This link is private to you. Do not forward it."].join("\n");
+  return { to, subject, html, text };
 }
