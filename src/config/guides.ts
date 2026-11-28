@@ -1,3 +1,5 @@
+import { BUSINESS_GUIDES } from "./guides-business";
+
 /**
  * Long-form guides that answer the questions people type into search.
  * Each section is plain paragraphs plus an optional bullet list. Links in the
@@ -342,6 +344,7 @@ export const GUIDES: Guide[] = [
     related: [
       { href: "/uk/drone-pilot-jobs", label: "Drone pilot jobs in the UK" },
       { href: "/guides/how-to-find-drone-pilot-jobs", label: "How to find drone pilot jobs" },
+      { href: "/guides/how-to-start-a-drone-business", label: "How to start a drone business" },
       { href: "/join", label: "List your drone services free" },
     ],
   },
@@ -399,6 +402,7 @@ export const GUIDES: Guide[] = [
       { href: "/join", label: "List your drone services free" },
     ],
   },
+  ...BUSINESS_GUIDES,
 ];
 
 export function getGuide(slug: string): Guide | undefined {

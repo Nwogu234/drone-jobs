@@ -5,6 +5,7 @@ import Link from "next/link";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import LicencePreview from "@/components/LicencePreview";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
+import { COUNTRY_RULES } from "@/config/regulations";
 import { SERVICE_LIST, type ServiceSlug } from "@/config/services";
 
 /** Our business WhatsApp number, digits only, if set. */
@@ -47,6 +48,7 @@ export default function JoinForm({
   const [droneModels, setDroneModels] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState(claim?.portfolioUrl ?? "");
   const [website, setWebsite] = useState("");
+  const [trainee, setTrainee] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -235,7 +237,39 @@ export default function JoinForm({
         <p className="mt-1.5 text-xs text-slate-500">
           Regulator: {market.regulator}. Insurance: {market.insurance}.
         </p>
+        {!claim && (
+          <fieldset className="mt-4">
+            <legend className="label">Are you licensed to fly drones for money in {market.name}?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={!trainee}
+                onClick={() => setTrainee(false)}
+                className={`tap rounded-lg border px-3 py-2.5 text-sm font-semibold ${
+                  !trainee ? "border-amber-400 bg-amber-400/10 text-amber-200" : "border-slate-700 text-slate-300"
+                }`}
+              >
+                Yes, I&apos;m licensed
+              </button>
+              <button
+                type="button"
+                aria-pressed={trainee}
+                onClick={() => setTrainee(true)}
+                className={`tap rounded-lg border px-3 py-2.5 text-sm font-semibold ${
+                  trainee ? "border-amber-400 bg-amber-400/10 text-amber-200" : "border-slate-700 text-slate-300"
+                }`}
+              >
+                Not yet (trainee)
+              </button>
+            </div>
+          </fieldset>
+        )}
       </div>
+
+      {trainee ? (
+        <TraineeRoute country={country} />
+      ) : (
+      <>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -523,6 +557,45 @@ export default function JoinForm({
           {submitting ? "Locating your base..." : "Claim my Founding Pilot spot"}
         </button>
       </div>
+      </>
+      )}
     </form>
+  );
+}
+
+/** Shown instead of the listing form to pilots who are not licensed yet. */
+function TraineeRoute({ country }: { country: MarketCode }) {
+  const market = MARKETS[country];
+  const cert = COUNTRY_RULES[country].certification;
+  return (
+    <div className="space-y-4 border-t border-dashed border-slate-800 pt-5">
+      <p className="readout-label !text-amber-300">Trainee route · {market.name}</p>
+      <p className="text-sm leading-relaxed text-slate-300">
+        No problem. You need a licence before you can take paid jobs, so here is how to get one in{" "}
+        {market.nameInSentence}. {cert.time}
+      </p>
+      <ol className="space-y-2 text-sm text-slate-200">
+        {cert.steps.map((step, i) => (
+          <li key={step.title} className="flex gap-3">
+            <span className="font-mono text-amber-300">{i + 1}.</span>
+            {step.title}
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Link href={`/${country}/drone-regulations#get-certified`} className="btn-amber">
+          Full licence guide for {market.name} →
+        </Link>
+        <Link
+          href={country === "ng" ? "/guides/start-a-drone-business-with-3-million-naira" : "/guides/how-to-start-a-drone-business"}
+          className="btn-secondary"
+        >
+          Drone business blueprint
+        </Link>
+      </div>
+      <p className="text-xs text-slate-500">
+        Come back and claim your free listing as soon as you have your {market.licenseLabel}.
+      </p>
+    </div>
   );
 }
