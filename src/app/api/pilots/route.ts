@@ -4,6 +4,8 @@ import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
 import { adminNotificationEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
 import { geocode } from "@/lib/geo";
+import { blockInInstantly } from "@/lib/instantly";
+import { verifyProspectToken } from "@/lib/outreach";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import { cleanString, isEmail, normalizePhone, normalizeUrl } from "@/lib/validation";
@@ -135,12 +137,31 @@ export async function POST(request: Request) {
       throw new Error(error.message);
     }
 
+    // Arrived from a pre-built profile: mark it claimed so it is never emailed again.
+    const prospectId = verifyProspectToken(body.claim_token);
+    if (prospectId) {
+      const { error: claimError } = await supabase
+        .from("prospects")
+        .update({ status: "claimed", claimed_at: new Date().toISOString(), claimed_pilot_id: pilot.id })
+        .eq("id", prospectId);
+      if (claimError) console.error(`[pilots] could not mark prospect ${prospectId} claimed: ${claimError.message}`);
+      const { data: claimedProspect } = await supabase
+        .from("prospects")
+        .select("business_email")
+        .eq("id", prospectId)
+        .maybeSingle();
+      // Stop the follow-up emails in the sending tool.
+      await blockInInstantly(claimedProspect?.business_email ?? null);
+      if (claimedProspect?.business_email !== email) await blockInInstantly(email);
+    }
+
     const messages: EmailMessage[] = [pilotWelcomeEmail(pilot)];
     const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
       `Contact: ${contactName} <${email}>${whatsappPhone ? `, WhatsApp ${whatsappPhone}` : ""}`,
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
       `Licence: ${licenseId} (${certification})`,
       `Services: ${specialties.join(", ")}`,
+      ...(prospectId ? ["Claimed a pre-built profile: founder offer applies (5 years no commission, founder credits)."] : []),
     ]);
     if (adminCopy) messages.push(adminCopy);
     await sendEmails(messages);

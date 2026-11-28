@@ -8,23 +8,39 @@ import { SERVICE_LIST, type ServiceSlug } from "@/config/services";
 
 const RADIUS_OPTIONS = [15, 25, 50, 75, 100, 150, 250, 500];
 
-export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: MarketCode }) {
+/** Details from a pre-built profile, when a pilot arrives from a claim link. */
+export interface ClaimPrefill {
+  token: string;
+  businessName: string;
+  email: string;
+  city: string;
+  specialties: ServiceSlug[];
+  portfolioUrl: string;
+}
+
+export default function JoinForm({
+  initialCountry = "uk",
+  claim,
+}: {
+  initialCountry?: MarketCode;
+  claim?: ClaimPrefill;
+}) {
   const [country, setCountry] = useState<MarketCode>(initialCountry);
   const market = MARKETS[country];
 
-  const [businessName, setBusinessName] = useState("");
+  const [businessName, setBusinessName] = useState(claim?.businessName ?? "");
   const [contactName, setContactName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(claim?.email ?? "");
   const [whatsapp, setWhatsapp] = useState("");
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState(claim?.city ?? "");
   const [postalCode, setPostalCode] = useState("");
   const [radius, setRadius] = useState(50);
   const [licenseId, setLicenseId] = useState("");
   const [certification, setCertification] = useState("");
   const [insured, setInsured] = useState(false);
-  const [specialties, setSpecialties] = useState<ServiceSlug[]>([]);
+  const [specialties, setSpecialties] = useState<ServiceSlug[]>(claim?.specialties ?? []);
   const [droneModels, setDroneModels] = useState("");
-  const [portfolioUrl, setPortfolioUrl] = useState("");
+  const [portfolioUrl, setPortfolioUrl] = useState(claim?.portfolioUrl ?? "");
   const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -82,6 +98,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           drone_models: droneModels,
           portfolio_url: portfolioUrl,
           website,
+          claim_token: claim?.token,
         }),
       });
       const data = (await response.json().catch(() => null)) as
@@ -125,6 +142,12 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           {done.located ? ` (located at ${done.located})` : ""}. Matching job briefs will be emailed
           to <span className="text-white">{email}</span>.
         </p>
+        {claim && (
+          <p className="mt-3 text-sm leading-relaxed text-amber-200">
+            Profile claimed. Your founder offer is on your account: no commission on any job for 5
+            years, plus your free founder credits.
+          </p>
+        )}
         {licenceCard("Issued", "mt-5")}
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/pilots" className="btn-primary">
@@ -426,7 +449,9 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-slate-500">
-          Free listing. 0% commission. Clients pay you directly.
+          Free listing. 0% commission. Clients pay you directly. By joining you agree to our{" "}
+          <Link href="/terms#pilots" className="underline">Terms</Link>, including the licence and insurance promises, and our{" "}
+          <Link href="/privacy" className="underline">Privacy Policy</Link>.
         </p>
         <button type="submit" className="btn-amber !px-6" disabled={submitting}>
           {submitting ? "Locating your base..." : "Claim my Founding Pilot spot"}

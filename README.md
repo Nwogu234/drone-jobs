@@ -1,4 +1,4 @@
-# Drone Jobs
+# Hire a Drone
 
 Multi-country commercial drone pilot marketplace and programmatic SEO directory.
 
@@ -81,7 +81,7 @@ Security model:
 
 1. Create an API key at https://resend.com/api-keys -> `RESEND_API_KEY`.
 2. Verify your sending domain at https://resend.com/domains, then set
-   `RESEND_FROM_EMAIL`, for example `Drone Jobs <leads@yourdomain.com>`.
+   `RESEND_FROM_EMAIL`, for example `Hire a Drone <leads@yourdomain.com>`.
 
 Until a domain is verified, Resend's default `onboarding@resend.dev` sender only delivers to your
 own Resend account email, so pilots and clients will not receive emails. Verify the domain before
@@ -105,7 +105,7 @@ Emails sent:
 | `RESEND_API_KEY` | Yes | Sends pilot alerts and client confirmations |
 | `ADMIN_PASSWORD` | Yes | Password for `/admin`. Use a long random string |
 | `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical URLs, sitemap and email links, e.g. `https://www.yourdomain.com` |
-| `RESEND_FROM_EMAIL` | Recommended | Verified sender, e.g. `Drone Jobs <leads@yourdomain.com>` |
+| `RESEND_FROM_EMAIL` | Recommended | Verified sender, e.g. `Hire a Drone <leads@yourdomain.com>` |
 | `ADMIN_NOTIFY_EMAIL` | Optional | Receives a copy of each new brief and pilot signup |
 | `NEXT_PUBLIC_PRO_UPGRADE_URL` | Optional | Payment or booking link for Pro Verified / Priority Dispatch |
 

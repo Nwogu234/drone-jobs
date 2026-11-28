@@ -7,8 +7,11 @@ import ServiceArt from "@/components/ServiceArt";
 import { OTHER_COUNTRIES, getOtherCountry } from "@/config/countries";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import {
-  SERVICE_LIST,
+  CORE_SERVICE_LIST,
+  MORE_SERVICE_LIST,
   SERVICES,
+  isCoreService,
+  type Service,
   URGENCY_OPTIONS,
   formatPriceRange,
   type ServiceSlug,
@@ -302,6 +305,38 @@ export default function QuoteWizard({
   const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
   const countryInSentence = isOther ? countryLabel : market.nameInSentence;
   const selectedService = service ? SERVICES[service] : undefined;
+
+  // One button per service on the "what do you need" step.
+  function renderServiceOption(s: Service) {
+    const selected = s.slug === service;
+    return (
+      <button
+        key={s.slug}
+        type="button"
+        onClick={() => {
+          setService(s.slug);
+          setError(null);
+        }}
+        aria-pressed={selected}
+        className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+          selected
+            ? "border-brand-400 bg-brand-500/10"
+            : "border-slate-700 bg-slate-950/40 hover:border-slate-500"
+        }`}
+      >
+        <span className="flex items-center gap-3">
+          <ServiceArt slug={s.slug} className="h-9 w-12 shrink-0 rounded-md" />
+          <span className="text-sm font-medium text-slate-100">{s.name}</span>
+        </span>
+        <span className="shrink-0 text-xs text-slate-400">
+          {isOther
+            ? "Quote on request"
+            : `from ${formatPriceRange(s.slug, marketCode).split(" to ")[0]}`}
+        </span>
+      </button>
+    );
+  }
+  const showMoreServices = Boolean(service && !isCoreService(service));
   const estimate = useMemo(
     () => (service && !isOther ? formatPriceRange(service, marketCode) : null),
     [service, marketCode, isOther],
@@ -578,35 +613,20 @@ export default function QuoteWizard({
               What do you need in {countryInSentence}?
             </legend>
             <div className="space-y-2">
-              {SERVICE_LIST.map((s) => {
-                const selected = s.slug === service;
-                return (
-                  <button
-                    key={s.slug}
-                    type="button"
-                    onClick={() => {
-                      setService(s.slug);
-                      setError(null);
-                    }}
-                    aria-pressed={selected}
-                    className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
-                      selected
-                        ? "border-brand-400 bg-brand-500/10"
-                        : "border-slate-700 bg-slate-950/40 hover:border-slate-500"
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <ServiceArt slug={s.slug} className="h-9 w-12 shrink-0 rounded-md" />
-                      <span className="text-sm font-medium text-slate-100">{s.name}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-slate-400">
-                      {isOther
-                        ? "Quote on request"
-                        : `from ${formatPriceRange(s.slug, marketCode).split(" to ")[0]}`}
-                    </span>
-                  </button>
-                );
-              })}
+              {CORE_SERVICE_LIST.map((s) => renderServiceOption(s))}
+            </div>
+            <details className="group mt-2" open={showMoreServices}>
+              <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between rounded-xl border border-dashed border-slate-700 px-3.5 text-sm font-medium text-slate-300 hover:border-slate-500">
+                More services ({MORE_SERVICE_LIST.length})
+                <span className="text-brand-300 transition group-open:rotate-45" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <div className="mt-2 space-y-2">
+                {MORE_SERVICE_LIST.map((s) => renderServiceOption(s))}
+              </div>
+            </details>
+            <div>
             </div>
             {selectedService && (
               <p className="mt-3 text-xs leading-relaxed text-slate-400">
@@ -874,6 +894,12 @@ export default function QuoteWizard({
           </button>
         )}
       </div>
+      {step === 4 && (
+        <p className="mt-3 text-xs text-slate-500">
+          By sending, you agree to our <a href="/terms" className="underline">Terms</a> and we share your brief with matching pilots as
+          explained in our <a href="/privacy" className="underline">Privacy Policy</a>.
+        </p>
+      )}
     </form>
   );
 }
