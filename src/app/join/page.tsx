@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import JoinForm from "@/components/JoinForm";
@@ -41,7 +42,10 @@ const PRO_FEATURES = [
   "Manual document check of your licence and insurance certificate",
 ];
 
-async function loadClaim(token: string | undefined): Promise<{ claim: ClaimPrefill; country: string } | null> {
+async function loadClaim(
+  token: string | undefined,
+  jobToken: string | undefined,
+): Promise<{ claim: ClaimPrefill; country: string } | null> {
   if (!token) return null;
   const prospect = await prospectFromToken(token).catch(() => null);
   if (!prospect || prospect.status === "claimed") return null;
@@ -49,6 +53,8 @@ async function loadClaim(token: string | undefined): Promise<{ claim: ClaimPrefi
     country: prospect.country_code,
     claim: {
       token,
+      // Checked again on the server when the form is sent.
+      jobToken: jobToken && jobToken.length <= 120 ? jobToken : undefined,
       businessName: prospect.business_name,
       email: prospect.business_email ?? "",
       city: prospect.city ?? "",
@@ -61,9 +67,9 @@ async function loadClaim(token: string | undefined): Promise<{ claim: ClaimPrefi
 export default async function JoinPage({
   searchParams,
 }: {
-  searchParams?: { country?: string; claim?: string };
+  searchParams?: { country?: string; claim?: string; job?: string };
 }) {
-  const claimed = await loadClaim(searchParams?.claim);
+  const claimed = await loadClaim(searchParams?.claim, searchParams?.job);
   const initialCountry = getMarket(claimed?.country ?? searchParams?.country)?.code ?? "uk";
   const proIsExternal = /^https?:\/\//.test(SITE.proUpgradeUrl);
 
@@ -99,6 +105,13 @@ export default async function JoinPage({
           <a href="#join-form" data-primary-cta className="btn-amber mt-5 w-full !min-h-[56px] lg:hidden">
             Claim my free spot
           </a>
+          <p className="mt-4 text-sm text-slate-400">
+            Not certified yet?{" "}
+            <Link href="/guides/how-to-start-a-drone-business" className="prose-link">
+              Read our drone business blueprint
+            </Link>{" "}
+            and the step-by-step certification checklist for your country.
+          </p>
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">

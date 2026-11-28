@@ -35,7 +35,12 @@ Tables: `supabase/outreach.sql` (run after `schema.sql`). Links are signed with
 
 1. Discover: 2 pages of the CASA ReOC holders list per run (companies only, individuals skipped)
    and one page of Companies House advanced search for active Ltd/LLP/PLC companies with drone
-   words in the name (needs the free `COMPANIES_HOUSE_API_KEY`). Queued in `prospect_candidates`.
+   words in the name (needs the free `COMPANIES_HOUSE_API_KEY`). Also, Australia's ABN Lookup
+   (one drone word per run, needs the free `ABN_LOOKUP_GUID` from
+   https://abr.business.gov.au/Tools/WebServices) and, once a week, every active Irish Ltd/DAC/PLC
+   with a drone word in its name from the CRO open data register (free, no key). Canada has no
+   register API that searches by name, so Canada and the other markets rely on web search.
+   Queued in `prospect_candidates`.
 2. Enrich up to 30 candidates per run: try likely domains from the company name, accept a site
    only if it names the company (or its company number) and mentions drones, honour robots.txt,
    read the home and contact pages, pick a published role address (info@, hello@...) on the site's
@@ -127,3 +132,53 @@ Send as plain text.
 >
 > Clemence
 > Unsubscribe: {{unsubscribe_url}}
+
+## Job rescue: a real job with no pilot
+
+When a client's job matches no pilot, the dispatch dashboard shows **Find pilots for this
+job** on that brief. A team member presses it after checking the job is real (that check is
+the verification). Code: `src/lib/job-rescue.ts`, table `supabase/job-rescue.sql`, results
+page `/admin/rescue/<brief id>`.
+
+1. **Search near the job**, in this order: our own drafts in that city or region; public
+   registers (Companies House by location in the UK, CRO open data by address in Ireland, the CASA and ABN lists in Australia); then a web
+   search in any country (needs `BRAVE_SEARCH_API_KEY`). Directories, social sites and
+   marketplaces are skipped. Each business's own website is read for a published business
+   email, exactly like the finder.
+2. **Build the draft** (or reuse the existing one), then apply the same legal check as the
+   profile emails (UK/IE companies only, CA/AU need the page the email was published on,
+   DE/ZA/AE/NG not emailed, the do-not-contact list).
+3. **Limits:** at most 10 businesses emailed per job, at most one job email per business per
+   week, and job emails count toward the 3-email limit per business. Countries outside our
+   email markets are listed as "Contact by hand" with website and phone.
+4. **Send** through a second Instantly campaign (`INSTANTLY_RESCUE_CAMPAIGN_ID`). Until it is
+   set, businesses are saved as "Ready to email" and sent on the next search.
+5. **Claim:** the link opens their private draft with the job (service, area, timing; never
+   the client's details). When they claim, the full brief with the client's contact is
+   emailed to them at once, and the row on the results page turns "Claimed".
+
+Rescue campaign variables: `{{company_name}}`, `{{job_service}}`, `{{job_area}}`,
+`{{job_country}}`, `{{job_timing}}`, `{{claim_url}}`, `{{unsubscribe_url}}`,
+`{{founder_credits}}`, `{{commission_free_until}}`. One email only, no follow-ups. Plain text.
+
+**Rescue email.** Subject: `Drone job in {{job_area}}: {{job_service}}`
+
+> Hi,
+>
+> A client in {{job_area}} has asked for quotes for {{job_service}} ({{job_timing}}), and none
+> of the pilots on Hire a Drone cover that area yet. {{company_name}} looks like a good fit.
+>
+> I've drafted a private profile for you from your website. Claim it (free, 2 minutes) and the
+> full brief with the client's contact details comes straight to your inbox. You quote and
+> invoice them directly.
+>
+> Founder offer when you claim: no commission on any job until {{commission_free_until}}, plus
+> {{founder_credits}} free credits.
+>
+> See the job and your draft: {{claim_url}}
+>
+> Not for you? The same page deletes the draft and we won't email again.
+>
+> Clemence, Hire a Drone
+> [business postal address]
+> Unsubscribe in one click: {{unsubscribe_url}}
