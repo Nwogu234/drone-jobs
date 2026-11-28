@@ -8,6 +8,7 @@ import { MAX_QUOTES_PER_JOB } from "@/config/credits";
 // ---------------------------------------------------------------------------
 
 export async function creditBalance(supabase: SupabaseClient, pilotId: string): Promise<number> {
+  await expireCredits(supabase, pilotId).catch((e) => console.error("[credits] expiry failed", e));
   const { data, error } = await supabase.from("credit_ledger").select("delta").eq("pilot_id", pilotId);
   if (error) throw new Error(error.message);
   return (data ?? []).reduce((sum, row) => sum + (row.delta as number), 0);
@@ -24,7 +25,99 @@ export async function creditBalances(supabase: SupabaseClient): Promise<Map<stri
   return balances;
 }
 
-export type CreditReason = "welcome" | "purchase" | "pro_monthly" | "refund" | "admin" | "job";
+export type CreditReason = "welcome" | "purchase" | "pro_monthly" | "refund" | "admin" | "job" | "expired";
+
+// ---------------------------------------------------------------------------
+// Expiring credits
+// Job credits carry expires_at. Spends use the soonest-expiring credits first,
+// and whatever is left at expiry is removed with one 'expired' row per grant
+// (external_ref "expire:<grant id>", so it is never written twice).
+// ---------------------------------------------------------------------------
+
+interface LedgerRow {
+  id: string;
+  created_at: string;
+  delta: number;
+  reason: string;
+  expires_at: string | null;
+  external_ref: string | null;
+}
+
+export interface CreditExpiryState {
+  /** Grant id to credits that should be removed because they expired unused. */
+  expired: Map<string, number>;
+  /** Credits still live that will expire, soonest first. */
+  upcoming: { grantId: string; credits: number; expiresAt: string }[];
+}
+
+/** Works out which credits have expired by replaying the ledger. Pure, for testing. */
+export function computeExpiry(rows: LedgerRow[], now: Date = new Date()): CreditExpiryState {
+  const events = rows
+    .filter((r) => r.reason !== "expired")
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const buckets: { id: string; remaining: number; expiresAt: number | null; expiresIso: string | null }[] = [];
+  const expired = new Map<string, number>();
+  const expireUntil = (time: number) => {
+    for (const b of buckets) {
+      if (b.expiresAt !== null && b.expiresAt <= time && b.remaining > 0) {
+        expired.set(b.id, b.remaining);
+        b.remaining = 0;
+      }
+    }
+  };
+  for (const row of events) {
+    expireUntil(Date.parse(row.created_at));
+    if (row.delta > 0) {
+      const at = row.expires_at ? Date.parse(row.expires_at) : null;
+      buckets.push({ id: row.id, remaining: row.delta, expiresAt: at, expiresIso: row.expires_at });
+    } else {
+      let owed = -row.delta;
+      const order = buckets
+        .filter((b) => b.remaining > 0)
+        .sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity));
+      for (const b of order) {
+        if (owed <= 0) break;
+        const take = Math.min(owed, b.remaining);
+        b.remaining -= take;
+        owed -= take;
+      }
+    }
+  }
+  expireUntil(now.getTime());
+  const upcoming = buckets
+    .filter((b) => b.remaining > 0 && b.expiresAt !== null)
+    .sort((a, b) => (a.expiresAt as number) - (b.expiresAt as number))
+    .map((b) => ({ grantId: b.id, credits: b.remaining, expiresAt: b.expiresIso as string }));
+  return { expired, upcoming };
+}
+
+async function ledgerRows(supabase: SupabaseClient, pilotId: string): Promise<LedgerRow[]> {
+  const { data, error } = await supabase
+    .from("credit_ledger")
+    .select("id, created_at, delta, reason, expires_at, external_ref")
+    .eq("pilot_id", pilotId);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LedgerRow[];
+}
+
+/** Writes 'expired' rows for any of this pilot's credits that ran out unused. Returns the state. */
+export async function expireCredits(supabase: SupabaseClient, pilotId: string): Promise<CreditExpiryState> {
+  const rows = await ledgerRows(supabase, pilotId);
+  if (!rows.some((r) => r.expires_at)) return { expired: new Map(), upcoming: [] };
+  const state = computeExpiry(rows);
+  const done = new Set(rows.filter((r) => r.reason === "expired").map((r) => r.external_ref));
+  for (const [grantId, credits] of state.expired) {
+    if (done.has(`expire:${grantId}`)) continue;
+    await addCredits(supabase, {
+      pilotId,
+      delta: -credits,
+      reason: "expired",
+      externalRef: `expire:${grantId}`,
+      note: "Job credits expired unused",
+    });
+  }
+  return state;
+}
 
 /**
  * Adds (or, for admin corrections, removes) credits. With an external
@@ -39,6 +132,7 @@ export async function addCredits(
     briefId?: string | null;
     externalRef?: string | null;
     note?: string | null;
+    expiresAt?: string | null;
   },
 ): Promise<boolean> {
   const { error } = await supabase.from("credit_ledger").insert({
@@ -48,6 +142,7 @@ export async function addCredits(
     brief_id: entry.briefId ?? null,
     external_ref: entry.externalRef ?? null,
     note: entry.note ?? null,
+    ...(entry.expiresAt ? { expires_at: entry.expiresAt } : {}),
   });
   if (error) {
     if (error.code === "23505") return false;
@@ -73,6 +168,8 @@ export async function placeQuote(
     source: "auto" | "manual";
   },
 ): Promise<PlaceQuoteResult> {
+  // Remove expired credits first, so the balance check only counts live ones.
+  await expireCredits(supabase, quote.pilotId).catch((e) => console.error("[credits] expiry failed", e));
   const { data, error } = await supabase.rpc("place_quote", {
     p_brief: quote.briefId,
     p_pilot: quote.pilotId,

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { PRO_MONTHLY_CREDITS } from "@/config/credits";
+import { PRO_MONTHLY_CREDITS, jobCreditExpiry } from "@/config/credits";
 import { addCredits } from "@/lib/credits";
 import { verifyStripeSignature } from "@/lib/stripe";
 import { getServiceClient } from "@/lib/supabase";
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
               briefId,
               externalRef: `jobpay:${briefId}`,
               note: "Job for credits: client paid",
+              expiresAt: jobCreditExpiry(),
             });
           }
         }

@@ -1,4 +1,5 @@
 import { SITE, absoluteUrl } from "@/config/site";
+import { JOB_CREDIT_EXPIRY_MONTHS } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
 import { briefReference, countryName, serviceName } from "@/lib/brief-text";
@@ -500,10 +501,12 @@ export function creditJobPilotEmail(
     kind === "redo"
       ? `We are asking you to do a free redo for a client we are making things right with. Please do it to your usual standard at no charge to the client. Once it's done, we add ${credits} credits to your account.`
       : `The client now has a payment link for this job. You get ${credits} credits as soon as they pay. You still do the job as the service provider and carry the liability, so please don't invoice them.`;
+  const expiryLine = `Credits earned from jobs last ${JOB_CREDIT_EXPIRY_MONTHS} months from the day they're added, so use them on quotes before then.`;
   const html = layout(
     kind === "redo" ? "A free redo, paid in credits" : "Job for credits",
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
      <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     <p style="margin:0 0 12px;">${escapeHtml(expiryLine)}</p>
      ${table([
        row("Service", escapeHtml(service)),
        row("Location", escapeHtml(brief.job_location_query)),
@@ -518,9 +521,33 @@ export function creditJobPilotEmail(
     "",
     line,
     "",
+    expiryLine,
+    "",
     `Service: ${service}`,
     `Location: ${brief.job_location_query}`,
     `Client: ${brief.client_name}, ${brief.client_email}${brief.client_phone ? `, ${brief.client_phone}` : ""}`,
   ].join("\n");
+  return { to: pilot.email, subject, html, text };
+}
+
+/** Reminds a pilot that job credits are about to expire. */
+export function creditExpiryReminderEmail(
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  credits: number,
+  expiresAt: string,
+  daysLeft: number,
+  settingsUrl: string | null,
+): EmailMessage {
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const date = new Date(expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const subject = `${credits} of your credits expire in ${daysLeft} days`;
+  const line = `${credits} credits you earned from a job expire on ${date}. Quote on a few jobs before then so they don't go to waste, and finish them to earn your next job for credits.`;
+  const html = layout(
+    "Use your credits before they expire",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${settingsUrl ? `<p style="margin:0 0 12px;"><a href="${escapeHtml(settingsUrl)}">Get the link to your credits and jobs</a></p>` : ""}`,
+  );
+  const text = [`Hi ${firstName},`, "", line, ...(settingsUrl ? ["", settingsUrl] : [])].join("\n");
   return { to: pilot.email, subject, html, text };
 }

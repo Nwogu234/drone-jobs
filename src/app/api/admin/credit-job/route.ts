@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { addCredits } from "@/lib/credits";
+import { jobCreditExpiry } from "@/config/credits";
 import { startCreditJob } from "@/lib/credit-jobs";
 import { isStripeConfigured } from "@/lib/stripe";
 import { getServiceClient } from "@/lib/supabase";
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
           briefId,
           externalRef: `redo:${briefId}`,
           note: "Free redo done",
+          expiresAt: jobCreditExpiry(),
         });
       }
     }

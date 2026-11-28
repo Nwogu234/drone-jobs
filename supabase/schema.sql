@@ -445,3 +445,18 @@ create policy "Server can update job briefs"
   using (private.is_app_server()) with check (private.is_app_server());
 grant update (credit_job_pilot_id, credit_job_kind, credit_job_status, credit_job_amount, credit_job_credits, credit_job_paid_at)
   on public.job_briefs to anon, authenticated;
+
+-- =============================================================================
+-- Expiring job credits
+--   Credits earned from a job (Job for credits, free redo) last 4 months from
+--   the day they are added. Spends use the soonest-expiring credits first.
+--   Whatever is left on the expiry date is taken off with an 'expired' row,
+--   so the balance is still the sum of a pilot's rows.
+-- =============================================================================
+alter table public.credit_ledger add column if not exists expires_at timestamptz;
+create index if not exists credit_ledger_expires_idx on public.credit_ledger (expires_at)
+  where expires_at is not null;
+
+alter table public.credit_ledger drop constraint if exists credit_ledger_reason_check;
+alter table public.credit_ledger add constraint credit_ledger_reason_check
+  check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin', 'job', 'expired'));

@@ -4,8 +4,15 @@ import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
-import { CREDIT_PACKS, PRO_MONTHLY_CREDITS, QUOTE_COST, formatAmount, marketPricing } from "@/config/credits";
-import { creditBalance } from "@/lib/credits";
+import {
+  CREDIT_PACKS,
+  JOB_CREDIT_EXPIRY_MONTHS,
+  PRO_MONTHLY_CREDITS,
+  QUOTE_COST,
+  formatAmount,
+  marketPricing,
+} from "@/config/credits";
+import { creditBalance, expireCredits } from "@/lib/credits";
 import { isStripeConfigured } from "@/lib/stripe";
 import { businessWhatsAppNumber } from "@/lib/whatsapp";
 import { getMarket } from "@/config/markets";
@@ -77,7 +84,10 @@ export default async function PilotBidsPage({
       .limit(20),
   ]);
   const rules = (ruleRows ?? []) as PilotBidRule[];
+  const expiry = await expireCredits(supabase, pilot.id).catch(() => null);
   const balance = await creditBalance(supabase, pilot.id).catch(() => 0);
+  const nextExpiry = expiry?.upcoming[0];
+  const expiringCredits = Math.min(balance, expiry?.upcoming.reduce((sum, u) => sum + u.credits, 0) ?? 0);
   const pricing = marketPricing(pilot.country_code);
   const bids = (bidRows ?? []) as Bid[];
   const briefIds = bids.map((b) => b.brief_id);
@@ -136,6 +146,17 @@ export default async function PilotBidsPage({
           <div className="card p-5">
             <p className="readout-label !text-amber-300">Credits</p>
             <p className="mt-1 text-4xl font-extrabold text-white">{balance}</p>
+            {nextExpiry && expiringCredits > 0 && (
+              <p className="mt-2 text-sm text-amber-200">
+                {Math.min(nextExpiry.credits, balance)} job credits expire on{" "}
+                {new Date(nextExpiry.expiresAt).toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+                . Use them on quotes before then.
+              </p>
+            )}
             {searchParams?.paid && (
               <p className="mt-2 text-sm text-emerald-300">
                 Payment received. If your balance has not changed yet, refresh in a few seconds.
@@ -146,7 +167,8 @@ export default async function PilotBidsPage({
               {Array.from(new Set(Object.values(QUOTE_COST)))
                 .sort((a, b) => a - b)
                 .join(", ")}{" "}
-              credits depending on the job. Automatic bids only spend credits when a quote is sent.
+              credits depending on the job. Automatic bids only spend credits when a quote is sent. Credits
+              earned from jobs last {JOB_CREDIT_EXPIRY_MONTHS} months and are spent first; bought credits never expire.
             </p>
             <div className="mt-4">
               <BuyCredits

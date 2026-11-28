@@ -14,6 +14,21 @@ export const QUOTE_COST: Record<ServiceSlug, number> = {
   "thermal-solar": 6,
   "construction-progress": 10,
   "lidar-topographic": 10,
+  "wedding-event-filming": 4,
+  "gutter-chimney-inspection": 4,
+  "tree-survey": 4,
+  "facade-inspection": 6,
+  "insurance-claims-survey": 6,
+  "agricultural-survey": 6,
+  "3d-modelling": 6,
+  "film-tv-production": 10,
+  "wind-turbine-inspection": 10,
+  "telecom-mast-inspection": 10,
+  "power-line-inspection": 10,
+  "bridge-inspection": 10,
+  "confined-space-inspection": 10,
+  "stockpile-volume-survey": 10,
+  "crop-spraying": 10,
 };
 
 export function quoteCost(slug: string): number {
@@ -93,4 +108,19 @@ export function creditsForJobFee(amount: number, marketCode: string): number {
   const pricing = marketPricing(marketCode);
   const perUnit = CREDIT_PACKS[0].credits / pricing.packs[0];
   return Math.max(1, Math.round(amount * perUnit * JOB_CREDIT_BONUS));
+}
+
+/**
+ * Credits earned from jobs expire this many months after they are added, so
+ * pilots use them and come back for another job. Bought credits never expire.
+ */
+export const JOB_CREDIT_EXPIRY_MONTHS = 4;
+
+/** Days before expiry that pilots get a reminder email (sent once for each). */
+export const EXPIRY_REMINDER_DAYS = [14, 3];
+
+export function jobCreditExpiry(from: Date = new Date()): string {
+  const d = new Date(from);
+  d.setUTCMonth(d.getUTCMonth() + JOB_CREDIT_EXPIRY_MONTHS);
+  return d.toISOString();
 }
