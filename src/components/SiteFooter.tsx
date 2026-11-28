@@ -53,7 +53,7 @@ export default function SiteFooter() {
             {SERVICE_LIST.map((service) => (
               <li key={service.slug}>
                 <Link
-                  href={`/uk/london/${service.slug}`}
+                  href={`/services/${service.slug}`}
                   className="tap text-slate-400 hover:text-brand-300"
                 >
                   {service.shortName}
@@ -83,6 +83,16 @@ export default function SiteFooter() {
             <li>
               <Link href="/join#pro" className="tap text-slate-400 hover:text-brand-300">
                 Pro Verified / Priority Dispatch
+              </Link>
+            </li>
+            <li>
+              <Link href="/uk/drone-pilot-jobs" className="tap text-slate-400 hover:text-brand-300">
+                Drone pilot jobs
+              </Link>
+            </li>
+            <li>
+              <Link href="/guides" className="tap text-slate-400 hover:text-brand-300">
+                Guides
               </Link>
             </li>
           </ul>

@@ -1,5 +1,6 @@
 import type { City, Market } from "@/config/markets";
 import { SERVICE_LIST, formatPriceRange, type Service } from "@/config/services";
+import { serviceFaqs } from "@/config/service-content";
 import { SITE, absoluteUrl } from "@/config/site";
 
 export interface Faq {
@@ -13,10 +14,31 @@ export interface LandingContext {
   service?: Service;
 }
 
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export interface Crumb {
+  name: string;
+  path: string;
+}
+
+/** Breadcrumb trail for a landing page, Home first. */
+export function landingCrumbs(context: LandingContext): Crumb[] {
+  const { market, city, service } = context;
+  const crumbs: Crumb[] = [
+    { name: "Home", path: "/" },
+    { name: market.name, path: `/${market.code}` },
+  ];
+  if (city) crumbs.push({ name: city.name, path: `/${market.code}/${city.slug}` });
+  if (service) crumbs.push({ name: service.shortName, path: landingPath(context) });
+  return crumbs;
+}
+
 export function landingPath({ market, city, service }: LandingContext): string {
   let path = `/${market.code}`;
   if (city) path += `/${city.slug}`;
-  if (city && service) path += `/${service.slug}`;
+  if (service) path += `/${service.slug}`;
   return path;
 }
 
@@ -30,16 +52,22 @@ export function landingTitle(context: LandingContext): string {
   if (city && service) {
     return `${service.shortName} in ${city.name} | ${market.regulatorShort} Licensed Drone Pilots`;
   }
+  if (service) {
+    return `${capitalize(service.keyword)} in ${market.nameInSentence} | Compare ${market.regulatorShort} Licensed Pilots`;
+  }
   if (city) {
     return `Drone Pilots in ${city.name} | Licensed & Insured, 3 Quotes in 30 Minutes`;
   }
-  return `Commercial Drone Pilots in ${market.name} | ${market.regulatorShort} Licensed & Insured`;
+  return `Commercial Drone Pilots in ${market.nameInSentence} | ${market.regulatorShort} Licensed & Insured`;
 }
 
 export function landingDescription(context: LandingContext): string {
   const { market, city, service } = context;
   if (city && service) {
     return `Get 3 quotes for ${service.keyword} in ${city.name} from ${market.regulatorShort} licensed, insured pilots. Typical price ${formatPriceRange(service.slug, market.code)}. Free to request, 0% commission.`;
+  }
+  if (service) {
+    return `Compare quotes for ${service.keyword} anywhere in ${market.nameInSentence} from ${market.regulatorShort} licensed, insured pilots in ${market.cities.length} cities. Typical price ${formatPriceRange(service.slug, market.code)}. Free to request.`;
   }
   if (city) {
     return `Hire a licensed, insured drone pilot in ${city.name}, ${market.name}. Roof inspections from ${formatPriceRange("roof-inspection", market.code).split(" to ")[0]}, thermal surveys, construction mapping, aerial media and LiDAR. Get 3 quotes in 30 minutes.`;
@@ -50,8 +78,9 @@ export function landingDescription(context: LandingContext): string {
 export function landingHeading(context: LandingContext): string {
   const { market, city, service } = context;
   if (city && service) return `${service.name} in ${city.name}`;
+  if (service) return `${service.name} in ${market.nameInSentence}`;
   if (city) return `Licensed Commercial Drone Pilots in ${city.name}`;
-  return `Licensed Commercial Drone Pilots in ${market.name}`;
+  return `Licensed Commercial Drone Pilots in ${market.nameInSentence}`;
 }
 
 export function buildFaqs(context: LandingContext): Faq[] {
@@ -68,6 +97,7 @@ export function buildFaqs(context: LandingContext): Faq[] {
       question: `What do I receive after a ${service.shortName.toLowerCase()}?`,
       answer: `Standard deliverables are: ${service.deliverables.join("; ")}. ${service.typicalTurnaround}.`,
     });
+    faqs.push(...serviceFaqs(service.slug, place));
   } else {
     faqs.push({
       question: `How much does it cost to hire a drone pilot in ${place}?`,
@@ -141,7 +171,7 @@ export function buildJsonLd(context: LandingContext, faqs: Faq[]): Record<string
     },
     hasOfferCatalog: {
       "@type": "OfferCatalog",
-      name: `Drone services in ${city ? city.name : market.name}`,
+      name: `Drone services in ${city ? city.name : market.nameInSentence}`,
       itemListElement: services.map((s) => {
         const [from, to] = formatPriceRange(s.slug, market.code)
           .split(" to ")
@@ -171,14 +201,7 @@ export function buildJsonLd(context: LandingContext, faqs: Faq[]): Record<string
     })),
   };
 
-  const crumbs = [
-    { name: "Home", path: "/" },
-    { name: market.name, path: `/${market.code}` },
-  ];
-  if (city) crumbs.push({ name: city.name, path: `/${market.code}/${city.slug}` });
-  if (city && service) {
-    crumbs.push({ name: service.shortName, path: `/${market.code}/${city.slug}/${service.slug}` });
-  }
+  const crumbs = landingCrumbs(context);
 
   const breadcrumbSchema: Record<string, unknown> = {
     "@context": "https://schema.org",

@@ -35,14 +35,26 @@ export default function HomePage() {
   return (
     <>
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Organization",
-          name: SITE.name,
-          url: absoluteUrl("/"),
-          description: SITE.description,
-          areaServed: MARKET_LIST.map((m) => ({ "@type": "Country", name: m.name })),
-        }}
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "@id": `${absoluteUrl("/")}#organization`,
+            name: SITE.name,
+            url: absoluteUrl("/"),
+            logo: absoluteUrl("/icon.svg"),
+            description: SITE.description,
+            areaServed: MARKET_LIST.map((m) => ({ "@type": "Country", name: m.name })),
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "@id": `${absoluteUrl("/")}#website`,
+            name: SITE.name,
+            url: absoluteUrl("/"),
+            publisher: { "@id": `${absoluteUrl("/")}#organization` },
+          },
+        ]}
       />
 
       <HomeExperience />
