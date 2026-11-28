@@ -1,5 +1,5 @@
 -- =============================================================================
--- Drone Jobs: Supabase schema
+-- Hire a Drone: Supabase schema
 -- Run this whole file once in the Supabase SQL Editor (Dashboard -> SQL Editor).
 -- It is safe to re-run: every statement is idempotent.
 -- =============================================================================

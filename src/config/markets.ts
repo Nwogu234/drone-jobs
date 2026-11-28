@@ -1,3 +1,4 @@
+import { TOWNS } from "./towns";
 export type MarketCode = "uk" | "ca" | "au" | "ie" | "ae" | "za" | "de" | "ng";
 
 export interface City {
@@ -5,6 +6,8 @@ export interface City {
   slug: string;
   latitude: number;
   longitude: number;
+  /** True for search-only towns from `towns.ts`; false or missing for dispatch hubs. */
+  town?: boolean;
 }
 
 export interface Market {
@@ -364,7 +367,7 @@ export function getMarket(code: string | undefined | null): Market | undefined {
 
 export function getCity(market: Market, slug: string | undefined | null): City | undefined {
   if (!slug) return undefined;
-  return market.cities.find((c) => c.slug === slug);
+  return allPlaces(market).find((c) => c.slug === slug);
 }
 
 export function findCityByName(market: Market, name: string | undefined | null): City | undefined {
@@ -380,8 +383,13 @@ function roughDistance(a: City, b: City): number {
 }
 
 /** Other cities in the same market, nearest first. */
+/** Dispatch hub cities plus the search-only towns, for landing pages. */
+export function allPlaces(market: Market): City[] {
+  return [...market.cities, ...TOWNS[market.code]];
+}
+
 export function getNearbyCities(market: Market, current: City, limit = 6): City[] {
-  return market.cities
+  return allPlaces(market)
     .filter((c) => c.slug !== current.slug)
     .sort((a, b) => roughDistance(current, a) - roughDistance(current, b))
     .slice(0, limit);

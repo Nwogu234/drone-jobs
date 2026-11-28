@@ -1,6 +1,6 @@
 # Voice and personality
 
-Drone Jobs is a dispatch desk. A visitor is not filling in a form: they are sending out a job and
+Hire a Drone is a dispatch desk. A visitor is not filling in a form: they are sending out a job and
 watching it go. Everything on the site should feel like a calm, competent dispatcher is handling it.
 
 ## Voice
@@ -46,7 +46,7 @@ compliance list is the "pre-flight checklist", home is "the desk".
 ## Cursor drone
 
 `CursorDrone` (in the root layout) tethers a small drone to the mouse pointer. It lags, swings and
-settles like a balloon on a string. Desktop mouse pointers only (1024px and up), off under reduced
+settles like a balloon on a string. On every click its light blinks twice and a ring pulses out, to confirm the action. Desktop mouse pointers only (1024px and up), off under reduced
 motion, never catches clicks, and stops animating once it has settled.
 
 ## Flight details

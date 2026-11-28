@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { ServiceSlug } from "@/config/services";
+import { SERVICES, type ServiceSlug } from "@/config/services";
 
 interface ServiceArtProps {
   slug: ServiceSlug;
@@ -306,6 +306,8 @@ function LidarTopographic() {
  */
 export default function ServiceArt({ slug, className }: ServiceArtProps) {
   const id = `art${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  // Newer services borrow one of the five core drawings.
+  const art = SERVICES[slug]?.artFrom ?? slug;
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -314,11 +316,11 @@ export default function ServiceArt({ slug, className }: ServiceArtProps) {
       aria-hidden="true"
       focusable="false"
     >
-      {slug === "roof-inspection" && <RoofInspection id={id} />}
-      {slug === "thermal-solar" && <ThermalSolar id={id} />}
-      {slug === "construction-progress" && <ConstructionProgress id={id} />}
-      {slug === "aerial-photography" && <AerialPhotography id={id} />}
-      {slug === "lidar-topographic" && <LidarTopographic />}
+      {art === "roof-inspection" && <RoofInspection id={id} />}
+      {art === "thermal-solar" && <ThermalSolar id={id} />}
+      {art === "construction-progress" && <ConstructionProgress id={id} />}
+      {art === "aerial-photography" && <AerialPhotography id={id} />}
+      {art === "lidar-topographic" && <LidarTopographic />}
     </svg>
   );
 }

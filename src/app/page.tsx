@@ -5,7 +5,7 @@ import HomeExperience from "@/components/HomeExperience";
 import JsonLd from "@/components/JsonLd";
 import ServiceArt from "@/components/ServiceArt";
 import { MARKET_LIST, totalCityCount } from "@/config/markets";
-import { SERVICE_LIST } from "@/config/services";
+import { CORE_SERVICE_LIST, MORE_SERVICE_LIST, SERVICE_LIST } from "@/config/services";
 import { SITE, absoluteUrl } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -35,14 +35,26 @@ export default function HomePage() {
   return (
     <>
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Organization",
-          name: SITE.name,
-          url: absoluteUrl("/"),
-          description: SITE.description,
-          areaServed: MARKET_LIST.map((m) => ({ "@type": "Country", name: m.name })),
-        }}
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "@id": `${absoluteUrl("/")}#organization`,
+            name: SITE.name,
+            url: absoluteUrl("/"),
+            logo: absoluteUrl("/icon.svg"),
+            description: SITE.description,
+            areaServed: MARKET_LIST.map((m) => ({ "@type": "Country", name: m.name })),
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "@id": `${absoluteUrl("/")}#website`,
+            name: SITE.name,
+            url: absoluteUrl("/"),
+            publisher: { "@id": `${absoluteUrl("/")}#organization` },
+          },
+        ]}
       />
 
       <HomeExperience />
@@ -71,7 +83,7 @@ export default function HomePage() {
         <p className="eyebrow">Services</p>
         <h2 className="section-title mt-2">Commercial drone services you can book</h2>
         <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-          {SERVICE_LIST.map((service) => (
+          {CORE_SERVICE_LIST.map((service) => (
             <article key={service.slug} className="card flex flex-col overflow-hidden p-4 sm:p-0">
               <ServiceArt
                 slug={service.slug}
@@ -91,13 +103,31 @@ export default function HomePage() {
                 {service.typicalTurnaround}
               </p>
               <Link
-                href={`/uk/london/${service.slug}`}
+                href={`/services/${service.slug}`}
                 className="prose-link tap text-sm sm:mt-3 sm:block sm:px-6 sm:pb-6"
               >
                 {service.shortName} pricing guide
               </Link>
             </article>
           ))}
+        </div>
+        <div className="card mt-4 p-5 sm:mt-6">
+          <h3 className="font-semibold text-white">Plus {MORE_SERVICE_LIST.length} more drone services</h3>
+          <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+            {MORE_SERVICE_LIST.map((service) => (
+              <li key={service.slug}>
+                <Link
+                  href={`/services/${service.slug}`}
+                  className="inline-flex min-h-[36px] items-center rounded-lg border border-slate-700 px-3 text-slate-300 hover:border-brand-500/60 hover:text-white"
+                >
+                  {service.shortName}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href="/services" className="prose-link tap mt-3 inline-block text-sm">
+            See all {SERVICE_LIST.length} services
+          </Link>
         </div>
       </section>
 
