@@ -130,6 +130,25 @@ If `NEXT_PUBLIC_SITE_URL` is not set, the site falls back to the Vercel producti
 3. Tap **WhatsApp brief** to open `wa.me` with the job brief pre-filled for that pilot, or
    **Email** to open a pre-filled email.
 
+## Admin team and roles
+
+Run `supabase/admin-team-and-radar.sql` in the Supabase SQL editor once (after `schema.sql`).
+
+- **Lord admin** (the owner): leave email empty and sign in with `ADMIN_PASSWORD`. Everything, including money, settings and the Team page.
+- **Management admin**: own email and password. Briefs, pilots, credit refunds, Job Radar, assigning radar posts and checking workers.
+- **Worker admin**: own email and password. Only the Job Radar queue.
+
+Add people on `/admin/team`. Each person gets a password shown once. Pausing someone, changing their role or giving them a new password signs them out straight away. Permissions live in `src/lib/admin-auth.ts` (`can(session, "money")` etc.). Money pages should check `requireAdmin("money")` or `isLordAdmin()`.
+
+## Job Radar
+
+`/admin/radar` lists public posts where someone asks for drone work, each with a drafted reply and a quote link for their city and service. A person copies the reply, posts it from their own account and marks it done. Nothing is posted or messaged automatically.
+
+- Sources: Reddit public search, Bluesky search, and any RSS feeds in `RADAR_FEED_URLS` (Google Alerts set to RSS). Search words are in `src/config/radar.ts`.
+- Replies are written by Claude when `ANTHROPIC_API_KEY` is set, otherwise a keyword check and a template are used.
+- It scans when someone opens the page (at most every 30 minutes), on "Look for new posts", and daily via Vercel Cron (`vercel.json`, needs `CRON_SECRET`).
+- Posts found by hand (Facebook groups, Nextdoor, WhatsApp) can be pasted in to get a reply drafted.
+
 ## How matching works
 
 1. The job location is geocoded. UK jobs try postcodes.io first, then OpenStreetMap Nominatim.

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { getMarket } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
-import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin-auth";
+import { redirect } from "next/navigation";
+import AdminNav from "@/components/AdminNav";
+import { can, getAdminSession, homePathFor, isAdminConfigured } from "@/lib/admin-auth";
 import {
   briefReference,
   buildPilotWhatsAppMessage,
@@ -20,7 +22,8 @@ export const metadata: Metadata = {
 };
 
 const LOGIN_ERRORS: Record<string, string> = {
-  invalid: "That password is not correct.",
+  invalid: "That email or password is not correct.",
+  unavailable: "Team sign-in is not available right now. Try again in a minute.",
   locked: "Too many attempts. Wait 15 minutes and try again.",
   config: "ADMIN_PASSWORD is not set on the server.",
 };
@@ -41,7 +44,8 @@ function LoginScreen({ error }: { error?: string }) {
         <p className="eyebrow">Admin</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Dispatch dashboard</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Enter the admin password to view job briefs and pilots.
+          Team members: sign in with your email and the password you were given. Owner: leave
+          email empty and use the main admin password.
         </p>
         {!configured && (
           <p className="mt-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
@@ -54,7 +58,19 @@ function LoginScreen({ error }: { error?: string }) {
             {LOGIN_ERRORS[error]}
           </p>
         )}
-        <label htmlFor="admin-password" className="label mt-5">
+        <label htmlFor="admin-email" className="label mt-5">
+          Email
+        </label>
+        <input
+          id="admin-email"
+          name="email"
+          type="email"
+          className="input"
+          autoComplete="username"
+          placeholder="Leave empty if you are the owner"
+          disabled={!configured}
+        />
+        <label htmlFor="admin-password" className="label mt-4">
           Password
         </label>
         <input
@@ -242,9 +258,11 @@ export default async function AdminPage({
 }: {
   searchParams?: { error?: string };
 }) {
-  if (!isAdminAuthenticated()) {
+  const session = await getAdminSession();
+  if (!session) {
     return <LoginScreen error={searchParams?.error} />;
   }
+  if (!can(session, "dispatch")) redirect(homePathFor(session.role));
 
   const { briefs, pilots, loadError } = await loadDashboard();
   const pilotsById = new Map(pilots.map((p) => [p.id, p]));
@@ -261,27 +279,15 @@ export default async function AdminPage({
 
   return (
     <div className="container-page py-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Admin</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
-            Dispatch dashboard
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <a href="#briefs" className="btn-secondary !px-4 !py-2">
-            Briefs
-          </a>
-          <a href="#pilots" className="btn-secondary !px-4 !py-2">
-            Pilots
-          </a>
-          <form method="post" action="/api/admin/logout">
-            <button type="submit" className="btn-secondary !px-4 !py-2">
-              Sign out
-            </button>
-          </form>
-        </div>
-      </div>
+      <AdminNav session={session} current="dispatch" title="Dispatch dashboard" />
+      <p className="mt-3 flex gap-4 text-sm">
+        <a href="#briefs" className="prose-link">
+          Briefs
+        </a>
+        <a href="#pilots" className="prose-link">
+          Pilots
+        </a>
+      </p>
 
       {loadError && (
         <p role="alert" className="mt-6 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
