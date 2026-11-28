@@ -50,7 +50,7 @@ export interface FinderReport {
 // Small helpers
 // -----------------------------------------------------------------------------
 
-async function fetchText(url: string, timeoutMs = 8000, headers: Record<string, string> = {}) {
+export async function fetchText(url: string, timeoutMs = 8000, headers: Record<string, string> = {}) {
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5", ...headers },
     redirect: "follow",
@@ -234,6 +234,44 @@ async function discoverCompaniesHouse(supabase: SupabaseClient, notes: string[])
   }
 }
 
+/** Active UK drone companies whose registered office is in or near a place. */
+export async function companiesHouseNear(place: string, limit = 40): Promise<Candidate[]> {
+  const key = process.env.COMPANIES_HOUSE_API_KEY;
+  if (!key || !place.trim()) return [];
+  const found = new Map<string, Candidate>();
+  for (const term of ["drone", "aerial", "uav"]) {
+    const url = `${CH_API}?company_name_includes=${term}&location=${encodeURIComponent(place)}&company_status=active&company_type=ltd,llp,plc&size=50`;
+    try {
+      const result = await fetchText(url, 10000, {
+        Authorization: `Basic ${Buffer.from(`${key}:`).toString("base64")}`,
+        Accept: "application/json",
+      });
+      if (!result.ok) continue;
+      const items = ((JSON.parse(result.text || "{}") as { items?: ChItem[] }).items ?? []).filter(
+        (item) => item.company_name && item.company_number,
+      );
+      for (const item of items) {
+        found.set(item.company_number!, {
+          source: "companies_house",
+          source_ref: item.company_number!,
+          country_code: "uk",
+          business_name: titleCase(item.company_name!),
+          legal_form: "company",
+          company_number: item.company_number!,
+          licence_ref: null,
+          city: item.registered_office_address?.locality ? titleCase(item.registered_office_address.locality) : null,
+          region: item.registered_office_address?.region ?? null,
+          source_url: `https://find-and-update.company-information.service.gov.uk/company/${item.company_number}`,
+        });
+      }
+    } catch {
+      // try the next term
+    }
+    if (found.size >= limit) break;
+  }
+  return Array.from(found.values()).slice(0, limit);
+}
+
 // -----------------------------------------------------------------------------
 // Enrich: find and read the business's own website
 // -----------------------------------------------------------------------------
@@ -338,8 +376,11 @@ function nameAppearsOn(html: string, candidate: Candidate): boolean {
   return Boolean(slug && text.includes(slug));
 }
 
-interface SiteRead {
+export interface SiteRead {
   website: string;
+  /** The site says it is a registered company (Ltd, LLP, company number...). */
+  companyHint: boolean;
+  phone: string | null;
   email: string | null;
   emailSource: string | null;
   specialties: string[];
@@ -366,6 +407,36 @@ export async function readWebsite(candidate: Candidate): Promise<SiteRead | "no_
     }
   }
   if (!home) return blocked ? "blocked" : "no_website";
+  return readFromHome(home);
+}
+
+/** Reads a site we already know the address of (e.g. from a web search). */
+export async function readSiteByUrl(url: string): Promise<(SiteRead & { name: string }) | "no_website" | "not_drone" | "blocked"> {
+  try {
+    const result = await fetchText(url, 7000);
+    if (!result.ok || !result.text) return "no_website";
+    const origin = new URL(result.url).origin;
+    if (!(await robotsAllows(origin))) return "blocked";
+    const home = { url: result.url, text: result.text };
+    const read = await readFromHome(home);
+    if (typeof read === "string") return read;
+    return { ...read, name: siteName(home.text) ?? domainOf(home.url) ?? url };
+  } catch {
+    return "no_website";
+  }
+}
+
+function siteName(html: string): string | null {
+  const og = html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']{2,80})["']/i);
+  if (og) return og[1].trim();
+  const title = html.match(/<title[^>]*>([^<]{2,160})<\/title>/i);
+  if (!title) return null;
+  const parts = title[1].replace(/&amp;/g, "&").split(/\s[|\-–—:]\s/).map((x) => x.trim()).filter(Boolean);
+  // Titles are usually "Page | Business": the shortest part is most often the name.
+  return parts.sort((x, y) => x.length - y.length)[0] ?? null;
+}
+
+async function readFromHome(home: { url: string; text: string }): Promise<SiteRead | "not_drone"> {
   if (!DRONE_WORDS.test(htmlToLines(home.text).join(" "))) return "not_drone";
 
   const origin = new URL(home.url).origin;
@@ -411,8 +482,16 @@ export async function readWebsite(candidate: Candidate): Promise<SiteRead | "no_
     .filter(([, pattern]) => pattern.test(allText))
     .map(([slug]) => slug);
 
+  const phoneMatch = pages.map((p) => p.html.match(/href=["']tel:([+0-9 ()-]{7,24})["']/i)).find(Boolean);
+  const companyHint =
+    /registered in (england|scotland|wales|northern ireland|ireland)|company (no|number|reg(istration)?( no)?)\.?\s*:?\s*[A-Z]{0,2}\d{6,8}|\b(ltd|limited|llp|plc)\b/i.test(
+      allText,
+    );
+
   return {
     website: home.url,
+    companyHint,
+    phone: phoneMatch ? phoneMatch[1].trim() : null,
     email,
     emailSource,
     specialties,

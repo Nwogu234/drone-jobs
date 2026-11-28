@@ -90,7 +90,28 @@ export function verifyProspectToken(token: unknown): string | null {
   return id.toLowerCase();
 }
 
-export function claimUrl(id: string): string {
+/** Signed reference to a job brief, used to show that job on a claim page. */
+export function jobToken(briefId: string): string {
+  const secret = linkSecret();
+  if (!secret) throw new Error("OUTREACH_LINK_SECRET is not set");
+  return `${briefId}.${createHmac("sha256", secret).update(`job-link:v1:${briefId}`).digest("base64url").slice(0, 24)}`;
+}
+
+export function verifyJobToken(token: unknown): string | null {
+  if (typeof token !== "string" || token.length > 120) return null;
+  const [id] = token.split(".");
+  if (!id || !UUID.test(id)) return null;
+  try {
+    const expected = Buffer.from(jobToken(id));
+    const actual = Buffer.from(token);
+    return expected.length === actual.length && timingSafeEqual(expected, actual) ? id.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function claimUrl(id: string, briefId?: string): string {
+  if (briefId) return absoluteUrl(`/claim/${prospectToken(id)}?job=${encodeURIComponent(jobToken(briefId))}`);
   return absoluteUrl(`/claim/${prospectToken(id)}`);
 }
 

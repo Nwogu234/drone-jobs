@@ -127,3 +127,53 @@ Send as plain text.
 >
 > Clemence
 > Unsubscribe: {{unsubscribe_url}}
+
+## Job rescue: a real job with no pilot
+
+When a client's job matches no pilot, the dispatch dashboard shows **Find pilots for this
+job** on that brief. A team member presses it after checking the job is real (that check is
+the verification). Code: `src/lib/job-rescue.ts`, table `supabase/job-rescue.sql`, results
+page `/admin/rescue/<brief id>`.
+
+1. **Search near the job**, in this order: our own drafts in that city or region; public
+   registers (Companies House by location in the UK, the CASA list in Australia); then a web
+   search in any country (needs `BRAVE_SEARCH_API_KEY`). Directories, social sites and
+   marketplaces are skipped. Each business's own website is read for a published business
+   email, exactly like the finder.
+2. **Build the draft** (or reuse the existing one), then apply the same legal check as the
+   profile emails (UK/IE companies only, CA/AU need the page the email was published on,
+   DE/ZA/AE/NG not emailed, the do-not-contact list).
+3. **Limits:** at most 10 businesses emailed per job, at most one job email per business per
+   week, and job emails count toward the 3-email limit per business. Countries outside our
+   email markets are listed as "Contact by hand" with website and phone.
+4. **Send** through a second Instantly campaign (`INSTANTLY_RESCUE_CAMPAIGN_ID`). Until it is
+   set, businesses are saved as "Ready to email" and sent on the next search.
+5. **Claim:** the link opens their private draft with the job (service, area, timing; never
+   the client's details). When they claim, the full brief with the client's contact is
+   emailed to them at once, and the row on the results page turns "Claimed".
+
+Rescue campaign variables: `{{company_name}}`, `{{job_service}}`, `{{job_area}}`,
+`{{job_country}}`, `{{job_timing}}`, `{{claim_url}}`, `{{unsubscribe_url}}`,
+`{{founder_credits}}`, `{{commission_free_until}}`. One email only, no follow-ups. Plain text.
+
+**Rescue email.** Subject: `Drone job in {{job_area}}: {{job_service}}`
+
+> Hi,
+>
+> A client in {{job_area}} has asked for quotes for {{job_service}} ({{job_timing}}), and none
+> of the pilots on Hire a Drone cover that area yet. {{company_name}} looks like a good fit.
+>
+> I've drafted a private profile for you from your website. Claim it (free, 2 minutes) and the
+> full brief with the client's contact details comes straight to your inbox. You quote and
+> invoice them directly.
+>
+> Founder offer when you claim: no commission on any job until {{commission_free_until}}, plus
+> {{founder_credits}} free credits.
+>
+> See the job and your draft: {{claim_url}}
+>
+> Not for you? The same page deletes the draft and we won't email again.
+>
+> Clemence, Hire a Drone
+> [business postal address]
+> Unsubscribe in one click: {{unsubscribe_url}}

@@ -11,6 +11,8 @@ const RADIUS_OPTIONS = [15, 25, 50, 75, 100, 150, 250, 500];
 /** Details from a pre-built profile, when a pilot arrives from a claim link. */
 export interface ClaimPrefill {
   token: string;
+  /** Signed job reference when they were invited to a specific job. */
+  jobToken?: string;
   businessName: string;
   email: string;
   city: string;
@@ -99,6 +101,7 @@ export default function JoinForm({
           portfolio_url: portfolioUrl,
           website,
           claim_token: claim?.token,
+          job_token: claim?.jobToken,
         }),
       });
       const data = (await response.json().catch(() => null)) as
@@ -146,6 +149,7 @@ export default function JoinForm({
           <p className="mt-3 text-sm leading-relaxed text-amber-200">
             Profile claimed. Your founder offer is on your account: no commission on any job for 5
             years, plus your free founder credits.
+            {claim.jobToken ? " The job you were invited to is on its way to your inbox now." : ""}
           </p>
         )}
         {licenceCard("Issued", "mt-5")}

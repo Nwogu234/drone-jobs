@@ -260,6 +260,25 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
             {missing} matched pilot{missing === 1 ? " has" : "s have"} since been removed.
           </p>
         )}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {matched.length === 0 && (
+            <form method="post" action="/api/admin/rescue">
+              <input type="hidden" name="brief" value={brief.id} />
+              <button type="submit" className="btn-amber !px-4 !py-2">
+                Find pilots for this job
+              </button>
+            </form>
+          )}
+          <a href={`/admin/rescue/${brief.id}`} className="prose-link text-sm">
+            {matched.length === 0 ? "See who was contacted" : "Find more pilots nearby"}
+          </a>
+        </div>
+        {matched.length === 0 && (
+          <p className="mt-2 text-xs text-slate-500">
+            Check the job is real first. We then email drone businesses near it, with a link to claim a free profile and
+            this job.
+          </p>
+        )}
       </div>
     </article>
   );
