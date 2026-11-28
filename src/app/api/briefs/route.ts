@@ -73,9 +73,17 @@ export async function POST(request: Request) {
 
   // 1. Geocode the client's city / postcode.
   //    Outside the launch markets a failed lookup does not block the brief.
-  const point = market
-    ? await geocode(market.code, location)
-    : await geocodeAnywhere(location, countryCode);
+  //    A site the form already placed (a picked address, the visitor's current
+  //    location or a checked postcode) arrives with its coordinates.
+  const sentLat = typeof body.job_latitude === "number" ? body.job_latitude : NaN;
+  const sentLng = typeof body.job_longitude === "number" ? body.job_longitude : NaN;
+  const sentPoint =
+    Number.isFinite(sentLat) && Number.isFinite(sentLng) && Math.abs(sentLat) <= 90 && Math.abs(sentLng) <= 180
+      ? { latitude: sentLat, longitude: sentLng }
+      : null;
+  const point =
+    sentPoint ??
+    (market ? await geocode(market.code, location) : await geocodeAnywhere(location, countryCode));
   if (market && !point) {
     return fail(
       `We could not find "${location}" in ${countryLabel}. Try a nearby city or a full postcode.`,

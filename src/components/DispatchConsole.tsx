@@ -22,6 +22,8 @@ interface DispatchConsoleProps {
   otherName?: string;
   /** Job site as typed in the quote form. */
   location?: string;
+  /** The job site once the form has found it on the map. */
+  pin?: { label: string; latitude: number; longitude: number };
   /** Readouts shown under the map. */
   readouts: { label: string; value: string }[];
 }
@@ -29,6 +31,8 @@ interface DispatchConsoleProps {
 const KM_PER_DEGREE = 111.32;
 const MATCH_RADIUS_KM = 50;
 const PAD = 22;
+/** Slug of a job site that is a checked location, not one of the configured cities. */
+const PIN_SLUG = "__site";
 
 function formatCoord(value: number, positive: string, negative: string): string {
   return `${Math.abs(value).toFixed(4)}° ${value >= 0 ? positive : negative}`;
@@ -57,6 +61,7 @@ export default function DispatchConsole({
   otherCode,
   otherName,
   location,
+  pin,
   readouts,
 }: DispatchConsoleProps) {
   const iso = (market ? market.isoCode : (otherCode ?? "")).toLowerCase();
@@ -94,15 +99,29 @@ export default function DispatchConsole({
 
   const data = outline && outline.iso === iso ? outline.data : null;
 
-  // The job site: the configured city named in the form, else the market's first city.
+  // The job site: the checked location, else the configured city named in the
+  // form, else the market's first city.
   const site = useMemo<City | undefined>(() => {
+    if (pin && data) {
+      const [minLon, minLat, maxLon, maxLat] = data.bbox;
+      const onMap =
+        pin.longitude >= minLon && pin.longitude <= maxLon && pin.latitude >= minLat && pin.latitude <= maxLat;
+      if (onMap) {
+        return {
+          slug: PIN_SLUG,
+          name: pin.label.split(",")[0].trim() || pin.label,
+          latitude: pin.latitude,
+          longitude: pin.longitude,
+        };
+      }
+    }
     if (!market) return undefined;
     const typed = (location ?? "").trim().toLowerCase();
     const named = typed
       ? market.cities.find((c) => typed === c.name.toLowerCase() || typed.includes(c.name.toLowerCase()))
       : undefined;
     return named ?? market.cities[0];
-  }, [market, location]);
+  }, [market, location, pin, data]);
 
   const linked = useMemo(
     () => (market && site ? nearestCities(site, market.cities, 3) : []),

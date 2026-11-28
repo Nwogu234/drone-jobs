@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import DispatchResult from "@/components/DispatchResult";
 import JobTicket from "@/components/JobTicket";
 import ServiceArt from "@/components/ServiceArt";
@@ -25,6 +25,8 @@ interface QuoteWizardProps {
   onOtherCodeChange?: (code: string | null) => void;
   /** Called as the job site is typed, so the hero map can follow it. */
   onLocationChange?: (location: string) => void;
+  /** Called with the checked job site once it is found on the map, else null. */
+  onSiteChange?: (site: CheckedSite | null) => void;
   initialService?: ServiceSlug;
   /** Pre-filled city or postcode. */
   initialLocation?: string;
@@ -32,6 +34,39 @@ interface QuoteWizardProps {
   initialStep?: 1 | 2 | 3 | 4;
   heading?: string;
   id?: string;
+}
+
+/** A job site the location check has found. */
+export interface CheckedSite {
+  label: string;
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Result of checking the typed job site:
+ *  - found: on the map, with its coordinates
+ *  - missing: not found in a launch market, so the visitor must correct it
+ *  - unplaced: not found in another country, which does not block the brief
+ *  - unknown: the check itself could not run; the server checks again on send
+ */
+type SiteCheck =
+  | { status: "found"; site: CheckedSite }
+  | { status: "missing" | "unplaced"; message: string }
+  | { status: "unknown" };
+
+type SiteState = { key: string; checking: boolean; check: SiteCheck | null };
+
+/** An address offered while typing. One without coordinates is a postcode still to complete. */
+interface Suggestion {
+  label: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+function siteKeyFor(countryKey: string, text: string): string {
+  const query = text.replace(/\s+/g, " ").trim();
+  return countryKey && query.length >= 2 ? `${countryKey}|${query.toLowerCase()}` : "";
 }
 
 interface SubmitResult {
@@ -60,6 +95,7 @@ export default function QuoteWizard({
   onOtherCountryChange,
   onOtherCodeChange,
   onLocationChange,
+  onSiteChange,
   initialService,
   initialLocation,
   initialStep,
@@ -86,6 +122,16 @@ export default function QuoteWizard({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const locationRef = useRef<HTMLInputElement>(null);
+  const [siteState, setSiteState] = useState<SiteState>({ key: "", checking: false, check: null });
+  const siteCache = useRef(new Map<string, Promise<SiteCheck>>());
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  // Text that was just filled in from a suggestion, so it is not looked up again.
+  const pickedText = useRef("");
+  const [locating, setLocating] = useState(false);
+  const [locateNote, setLocateNote] = useState<string | null>(null);
 
   // Bring the dispatch log into view once the brief is sent.
   useEffect(() => {
@@ -114,6 +160,145 @@ export default function QuoteWizard({
   useEffect(() => {
     onLocationChange?.(location);
   }, [location, onLocationChange]);
+  // The job site is checked on the location step, not after the brief is sent.
+  const countryKey = isOther ? (otherIso ?? "") : marketCode;
+  const siteQuery = location.replace(/\s+/g, " ").trim();
+  const siteKey = siteKeyFor(countryKey, location);
+  const siteCheck = siteState.key === siteKey && siteKey ? siteState.check : null;
+  const siteChecking = siteState.key === siteKey && siteKey ? siteState.checking : false;
+
+  const checkSite = useCallback(
+    async (key: string, code: string, query: string): Promise<SiteCheck> => {
+      let pending = siteCache.current.get(key);
+      if (!pending) {
+        pending = fetch(`/api/geocode?country=${encodeURIComponent(code)}&q=${encodeURIComponent(query)}`)
+          .then(async (response): Promise<SiteCheck> => {
+            const data = (await response.json().catch(() => null)) as
+              | { ok?: boolean; found?: boolean; blocking?: boolean; message?: string; label?: string; latitude?: number; longitude?: number }
+              | null;
+            if (!response.ok || !data?.ok) return { status: "unknown" };
+            if (data.found && typeof data.latitude === "number" && typeof data.longitude === "number") {
+              return {
+                status: "found",
+                site: { label: data.label || query, latitude: data.latitude, longitude: data.longitude },
+              };
+            }
+            return {
+              status: data.blocking ? "missing" : "unplaced",
+              message: data.message ?? "We could not find that location.",
+            };
+          })
+          .catch((): SiteCheck => ({ status: "unknown" }));
+        siteCache.current.set(key, pending);
+      }
+      setSiteState((current) =>
+        current.key === key && current.check ? current : { key, checking: true, check: null },
+      );
+      const check = await pending;
+      // A check that could not run is not remembered, so the next try asks again.
+      if (check.status === "unknown") siteCache.current.delete(key);
+      setSiteState((current) => (current.key === key ? { key, checking: false, check } : current));
+      return check;
+    },
+    [],
+  );
+
+  // Suggest addresses as the visitor types.
+  useEffect(() => {
+    if (step !== 3 || !countryKey || siteQuery.length < 3 || siteQuery === pickedText.current) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      fetch(`/api/places?country=${encodeURIComponent(countryKey)}&q=${encodeURIComponent(siteQuery)}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: { suggestions?: Suggestion[] } | null) => {
+          if (cancelled) return;
+          setSuggestions(Array.isArray(data?.suggestions) ? data.suggestions : []);
+          setActiveSuggestion(-1);
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [step, countryKey, siteQuery]);
+
+  /** Fill the field with a place that already has its coordinates. */
+  function setKnownSite(label: string, latitude: number, longitude: number) {
+    pickedText.current = label.replace(/\s+/g, " ").trim();
+    setLocation(label);
+    setSiteState({
+      key: siteKeyFor(countryKey, label),
+      checking: false,
+      check: { status: "found", site: { label, latitude, longitude } },
+    });
+    setSuggestions([]);
+    setSuggestOpen(false);
+    setError(null);
+  }
+
+  function pickSuggestion(item: Suggestion) {
+    setLocateNote(null);
+    if (typeof item.latitude === "number" && typeof item.longitude === "number") {
+      setKnownSite(item.label, item.latitude, item.longitude);
+      return;
+    }
+    // A part-typed postcode: complete it and offer its streets next.
+    setLocation(item.label);
+    setSuggestOpen(true);
+    locationRef.current?.focus();
+  }
+
+  function locateMe() {
+    setLocateNote(null);
+    setError(null);
+    if (!("geolocation" in navigator)) {
+      setLocateNote("This browser cannot share a location. Type the address instead.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        fetch(`/api/places?country=${encodeURIComponent(countryKey)}&lat=${latitude}&lon=${longitude}`)
+          .then((response) => (response.ok ? response.json() : null))
+          .then(
+            (data: { found?: boolean; message?: string; suggestion?: Suggestion } | null) => {
+              const place = data?.suggestion;
+              if (data?.found && place && typeof place.latitude === "number" && typeof place.longitude === "number") {
+                setKnownSite(place.label, place.latitude, place.longitude);
+              } else {
+                setLocateNote(data?.message ?? "We could not get your address. Type it instead.");
+              }
+            },
+          )
+          .catch(() => setLocateNote("We could not get your address. Type it instead."))
+          .finally(() => setLocating(false));
+      },
+      (failure) => {
+        setLocating(false);
+        setLocateNote(
+          failure.code === failure.PERMISSION_DENIED
+            ? "Location sharing is switched off for this site. Type the address instead."
+            : "We could not get your location. Type the address instead.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }
+
+  const foundSite = siteCheck?.status === "found" ? siteCheck.site : null;
+  useEffect(() => {
+    onSiteChange?.(foundSite);
+  }, [foundSite, onSiteChange]);
+
+  const showSuggestions = step === 3 && suggestOpen && suggestions.length > 0;
+
   const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
   const countryInSentence = isOther ? countryLabel : market.nameInSentence;
   const selectedService = service ? SERVICES[service] : undefined;
@@ -129,7 +314,7 @@ export default function QuoteWizard({
     setError(null);
   }
 
-  function goNext() {
+  async function goNext() {
     setError(null);
     if (step === 1 && isOther && !otherCountry) {
       setError("Choose your country from the list.");
@@ -139,9 +324,18 @@ export default function QuoteWizard({
       setError("Choose the service you need to see a price estimate.");
       return;
     }
-    if (step === 3 && location.trim().length < 2) {
-      setError("Enter the city or postcode of the job site.");
-      return;
+    if (step === 3) {
+      if (siteQuery.length < 2) {
+        setError("Enter the city or postcode of the job site.");
+        locationRef.current?.focus();
+        return;
+      }
+      const check = siteCheck ?? (await checkSite(siteKey, countryKey, siteQuery));
+      if (check.status === "missing") {
+        // The reason is shown under the field.
+        locationRef.current?.focus();
+        return;
+      }
     }
     setStep((s) => Math.min(4, s + 1));
   }
@@ -154,7 +348,7 @@ export default function QuoteWizard({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step < 4) {
-      goNext();
+      void goNext();
       return;
     }
     if (isOther && !otherCountry) {
@@ -185,6 +379,9 @@ export default function QuoteWizard({
           country_code: otherCountry ? otherCountry.code : marketCode,
           service_slug: service,
           job_location_query: location,
+          // A site the form has already placed is not looked up a second time.
+          job_latitude: foundSite?.latitude,
+          job_longitude: foundSite?.longitude,
           urgency,
           project_details: details,
           client_name: name,
@@ -422,24 +619,118 @@ export default function QuoteWizard({
 
         {step === 3 && (
           <div className="space-y-4">
-            <div>
+            <div className="relative">
               <label htmlFor={`${id}-location`} className="label">
-                City or {isOther ? "postal code" : market.postalCodeLabel.toLowerCase()} of the job
-                site
+                Address or {isOther ? "postal code" : market.postalCodeLabel.toLowerCase()} of the
+                job site
               </label>
               <input
                 id={`${id}-location`}
-                className="input"
+                ref={locationRef}
+                className={`input ${siteCheck?.status === "missing" ? "!border-red-500/70" : ""}`}
                 value={location}
-                onChange={(e) => setLocation(e.target.value)}
+                onChange={(e) => {
+                  setLocation(e.target.value);
+                  setSuggestOpen(true);
+                  setLocateNote(null);
+                  setError(null);
+                }}
+                onFocus={() => setSuggestOpen(true)}
+                onBlur={() => {
+                  setSuggestOpen(false);
+                  if (siteKey && !siteCheck) void checkSite(siteKey, countryKey, siteQuery);
+                }}
+                onKeyDown={(e) => {
+                  if (!showSuggestions) return;
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const move = e.key === "ArrowDown" ? 1 : -1;
+                    setActiveSuggestion((i) => (i + move + suggestions.length) % suggestions.length);
+                  } else if (e.key === "Enter" && activeSuggestion >= 0) {
+                    e.preventDefault();
+                    pickSuggestion(suggestions[activeSuggestion]);
+                  } else if (e.key === "Escape") {
+                    setSuggestOpen(false);
+                  }
+                }}
+                role="combobox"
+                aria-expanded={showSuggestions}
+                aria-controls={`${id}-location-list`}
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  showSuggestions && activeSuggestion >= 0 ? `${id}-location-option-${activeSuggestion}` : undefined
+                }
+                aria-invalid={siteCheck?.status === "missing" ? true : undefined}
+                aria-describedby={`${id}-location-status`}
                 placeholder={
                   isOther
                     ? "e.g. your city or postal code"
                     : `e.g. ${market.cities[0].name} or ${market.postalCodePlaceholder.replace(/^e\.g\.\s*/, "")}`
                 }
-                autoComplete="postal-code"
+                autoComplete="off"
                 maxLength={160}
               />
+              {showSuggestions && (
+                <ul
+                  id={`${id}-location-list`}
+                  role="listbox"
+                  aria-label="Suggested addresses"
+                  className="absolute inset-x-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl shadow-black/40"
+                >
+                  {suggestions.map((item, index) => (
+                    <li
+                      key={item.label}
+                      id={`${id}-location-option-${index}`}
+                      role="option"
+                      aria-selected={index === activeSuggestion}
+                      // Keep the field focused so the tap lands before the list closes.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pickSuggestion(item)}
+                      className={`flex min-h-[44px] cursor-pointer items-center px-3.5 py-2 text-sm text-slate-100 ${
+                        index === activeSuggestion ? "bg-brand-500/15" : "hover:bg-slate-800"
+                      }`}
+                    >
+                      {item.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={locateMe}
+                disabled={locating}
+                className="mt-1 flex min-h-[44px] items-center gap-2 text-sm font-medium text-brand-300 hover:text-brand-200 disabled:opacity-60"
+              >
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <circle cx="10" cy="10" r="5.2" />
+                  <circle cx="10" cy="10" r="1.4" fill="currentColor" stroke="none" />
+                  <path d="M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3" strokeLinecap="round" />
+                </svg>
+                {locating ? "Finding your location..." : "Use my current location"}
+              </button>
+              <div id={`${id}-location-status`} aria-live="polite" className="min-h-[1.5rem] text-sm leading-snug">
+                {locateNote ? (
+                  <p className="text-amber-200">{locateNote}</p>
+                ) : siteChecking ? (
+                  <p className="flex items-center gap-2 text-slate-400">
+                    <span className="dj-blink h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden="true" />
+                    Checking the site...
+                  </p>
+                ) : siteCheck?.status === "found" ? (
+                  <p className="flex items-start gap-2 text-emerald-300">
+                    <span aria-hidden="true">✓</span>
+                    <span>
+                      Site found: <span className="text-slate-100">{siteCheck.site.label}</span>
+                    </span>
+                  </p>
+                ) : siteCheck?.status === "missing" ? (
+                  <p role="alert" className="text-red-300">
+                    {siteCheck.message}
+                  </p>
+                ) : siteCheck?.status === "unplaced" ? (
+                  <p className="text-amber-200">{siteCheck.message}</p>
+                ) : null}
+              </div>
             </div>
             <fieldset>
               <legend className="label">How soon do you need it?</legend>
@@ -568,8 +859,14 @@ export default function QuoteWizard({
           <span className="hidden sm:block" />
         )}
         {step < 4 ? (
-          <button key="next" type="button" onClick={goNext} className="btn-primary">
-            Continue
+          <button
+            key="next"
+            type="button"
+            onClick={() => void goNext()}
+            className="btn-primary"
+            disabled={step === 3 && siteChecking}
+          >
+            {step === 3 && siteChecking ? "Checking site..." : "Continue"}
           </button>
         ) : (
           <button key="submit" type="submit" className="btn-primary" disabled={submitting}>

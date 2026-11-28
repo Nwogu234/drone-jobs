@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import DispatchConsole from "@/components/DispatchConsole";
-import QuoteWizard from "@/components/QuoteWizard";
+import QuoteWizard, { type CheckedSite } from "@/components/QuoteWizard";
 import { DEFAULT_MARKET, MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
 import { SITE } from "@/config/site";
@@ -35,6 +35,8 @@ export default function HomeExperience() {
   const [otherCode, setOtherCode] = useState<string | null>(null);
   // The job site typed into the form; the map follows it.
   const [location, setLocation] = useState("");
+  // The same site once the form has found it on the map.
+  const [pin, setPin] = useState<CheckedSite | null>(null);
 
   // Defaults to the UK, then switches to the visitor's market when we can tell.
   useEffect(() => {
@@ -127,6 +129,7 @@ export default function HomeExperience() {
             onOtherCountryChange={setOtherName}
             onOtherCodeChange={setOtherCode}
             onLocationChange={setLocation}
+            onSiteChange={setPin}
             heading={`Get 3 quotes in ${market.name}`}
           />
           <p className="mt-3 text-center text-xs text-slate-500">
@@ -142,6 +145,7 @@ export default function HomeExperience() {
               otherCode={otherCode ?? undefined}
               otherName={otherName ?? undefined}
               location={location}
+              pin={pin ?? undefined}
               readouts={
                 otherName
                   ? [
