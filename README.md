@@ -59,12 +59,20 @@ npm run dev                  # http://localhost:3000
    - `anon` public key -> `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key -> `SUPABASE_SERVICE_ROLE_KEY` (server only, never expose it)
 
+The server needs one of two ways to read private data:
+
+- `SUPABASE_SERVICE_ROLE_KEY` (copy it from **Project Settings -> API**), or
+- `SUPABASE_APP_SECRET`: any long random string. Store its hash in the database with the
+  `insert into private.app_config ...` statement at the top of `supabase/schema.sql`, and set the
+  same string as the environment variable. The live site uses this option.
+
 Security model:
 
-- `pilots`: anyone can insert (signup form) and read verified pilots. Column grants hide
-  `email`, `whatsapp_phone`, `contact_name`, `postal_code` and `regulator_license_id` from the
-  public key, so the directory never leaks contact details.
-- `job_briefs`: anyone can insert, only the service role (admin dashboard, API routes) can read.
+- `pilots`: anyone can insert (signup form). Full rows, including contact details, are readable
+  only by the server.
+- `pilot_directory`: a public view of verified pilots without `email`, `whatsapp_phone`,
+  `contact_name`, `postal_code` or `regulator_license_id`. The `/pilots` page reads this.
+- `job_briefs`: anyone can insert, only the server (admin dashboard, API routes) can read.
 - New pilots are auto-verified (`is_verified` defaults to `true`) for the MVP launch. To review
   pilots by hand, change the default to `false` in the schema and in `src/app/api/pilots/route.ts`.
 - To make a pilot Pro, set `is_pro = true` on their row in the Supabase Table Editor.
@@ -92,7 +100,8 @@ Emails sent:
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Public key used by the `/pilots` directory |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server key used by API routes and `/admin` |
+| `SUPABASE_SERVICE_ROLE_KEY` | One of these two | Server key used by API routes and `/admin` |
+| `SUPABASE_APP_SECRET` | One of these two | Server secret checked by the database, used instead of the service role key |
 | `RESEND_API_KEY` | Yes | Sends pilot alerts and client confirmations |
 | `ADMIN_PASSWORD` | Yes | Password for `/admin`. Use a long random string |
 | `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical URLs, sitemap and email links, e.g. `https://www.yourdomain.com` |

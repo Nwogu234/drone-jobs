@@ -21,7 +21,7 @@ export interface Pilot {
   is_pro: boolean | null;
 }
 
-/** Columns that anonymous visitors are allowed to read (see supabase/schema.sql). */
+/** Columns of the public pilot_directory view (see supabase/schema.sql). */
 export type PublicPilot = Pick<
   Pilot,
   | "id"

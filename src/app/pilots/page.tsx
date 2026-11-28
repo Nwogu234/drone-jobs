@@ -19,9 +19,8 @@ async function loadPilots(): Promise<PublicPilot[]> {
   const supabase = getPublicClient();
   if (!supabase) return [];
   const { data, error } = await supabase
-    .from("pilots")
+    .from("pilot_directory")
     .select(PUBLIC_PILOT_COLUMNS)
-    .eq("is_verified", true)
     .order("is_pro", { ascending: false })
     .order("created_at", { ascending: true })
     .limit(1000);

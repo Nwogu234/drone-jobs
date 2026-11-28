@@ -68,11 +68,61 @@ create index if not exists job_briefs_created_at_idx on public.job_briefs (creat
 create index if not exists job_briefs_country_code_idx on public.job_briefs (country_code);
 
 -- -----------------------------------------------------------------------------
+-- Server identity
+-- The website's server reads private data (pilot contact details, job briefs)
+-- in one of two ways:
+--   1. With SUPABASE_SERVICE_ROLE_KEY, which bypasses RLS entirely, or
+--   2. With the public key plus an `x-app-secret` request header. The SHA-256
+--      hash of that secret is stored in private.app_config, so the secret
+--      itself never lives in the database. Set it with:
+--        insert into private.app_config (key, value)
+--        values ('server_secret_sha256', encode(sha256(convert_to('<secret>', 'utf8')), 'hex'))
+--        on conflict (key) do update set value = excluded.value;
+-- -----------------------------------------------------------------------------
+create schema if not exists private;
+
+create table if not exists private.app_config (
+  key   text primary key,
+  value text not null
+);
+
+revoke all on private.app_config from anon, authenticated;
+grant usage on schema private to anon, authenticated;
+
+create or replace function private.is_app_server()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from private.app_config c
+    where c.key = 'server_secret_sha256'
+      and c.value = encode(
+        sha256(
+          convert_to(
+            coalesce(
+              nullif(current_setting('request.headers', true), '')::json ->> 'x-app-secret',
+              ''
+            ),
+            'utf8'
+          )
+        ),
+        'hex'
+      )
+  );
+$$;
+
+revoke all on function private.is_app_server() from public;
+grant execute on function private.is_app_server() to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Row Level Security
---   pilots:     public insert (signup form), public read of verified pilots
---   job_briefs: public insert (quote form), read by service role / admin only
--- The service role key bypasses RLS, which is what the /admin dashboard and
--- the server-side API routes use.
+--   pilots:     public insert (signup form); full rows readable by the server only
+--   job_briefs: public insert (quote form); readable by the server / admin only
+--   pilot_directory: public view of verified pilots without contact details
 -- -----------------------------------------------------------------------------
 alter table public.pilots enable row level security;
 alter table public.job_briefs enable row level security;
@@ -85,51 +135,59 @@ create policy "Public can register as a pilot"
   with check (coalesce(is_pro, false) = false);
 
 drop policy if exists "Public can read verified pilots" on public.pilots;
-create policy "Public can read verified pilots"
+drop policy if exists "Server can read pilots" on public.pilots;
+create policy "Server can read pilots"
   on public.pilots
   for select
   to anon, authenticated
-  using (is_verified = true);
+  using (private.is_app_server());
 
 drop policy if exists "Public can submit a job brief" on public.job_briefs;
 create policy "Public can submit a job brief"
   on public.job_briefs
   for insert
   to anon, authenticated
-  with check (matched_pilot_ids is null);
+  with check (matched_pilot_ids is null or private.is_app_server());
 
--- No select / update / delete policy exists for job_briefs, so only the
--- service role (admin) can read client leads.
+drop policy if exists "Server can read job briefs" on public.job_briefs;
+create policy "Server can read job briefs"
+  on public.job_briefs
+  for select
+  to anon, authenticated
+  using (private.is_app_server());
 
--- -----------------------------------------------------------------------------
--- Column privileges
--- Public visitors can read verified pilot profiles, but not private contact
--- details (email, WhatsApp number, contact name, postal code). Those columns
--- are only readable with the service role key.
--- -----------------------------------------------------------------------------
 revoke all on public.pilots from anon, authenticated;
 revoke all on public.job_briefs from anon, authenticated;
-
-grant insert on public.pilots to anon, authenticated;
-grant select (
-  id,
-  created_at,
-  country_code,
-  business_name,
-  city,
-  latitude,
-  longitude,
-  travel_radius_km,
-  certification_level,
-  has_commercial_insurance,
-  specialties,
-  drone_models,
-  portfolio_url,
-  is_verified,
-  is_pro
-) on public.pilots to anon, authenticated;
-
-grant insert on public.job_briefs to anon, authenticated;
+grant select, insert on public.pilots to anon, authenticated;
+grant select, insert on public.job_briefs to anon, authenticated;
 
 grant all on public.pilots to service_role;
 grant all on public.job_briefs to service_role;
+
+-- -----------------------------------------------------------------------------
+-- Public directory
+-- Verified pilot profiles without private contact details (email, WhatsApp
+-- number, contact name, postal code, licence number). This is what the public
+-- /pilots page reads. The view runs with its owner's rights on purpose, so the
+-- public can read these columns without being able to read the pilots table.
+-- -----------------------------------------------------------------------------
+create or replace view public.pilot_directory as
+  select
+    id,
+    created_at,
+    country_code,
+    business_name,
+    city,
+    travel_radius_km,
+    certification_level,
+    has_commercial_insurance,
+    specialties,
+    drone_models,
+    portfolio_url,
+    is_verified,
+    is_pro
+  from public.pilots
+  where is_verified = true;
+
+revoke all on public.pilot_directory from anon, authenticated;
+grant select on public.pilot_directory to anon, authenticated, service_role;
