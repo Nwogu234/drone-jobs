@@ -1,7 +1,8 @@
+import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SeoLanding from "@/components/SeoLanding";
-import { MARKET_LIST, getCity, getMarket, type City, type Market } from "@/config/markets";
+import { MARKET_LIST, allPlaces, getCity, getMarket, type City, type Market } from "@/config/markets";
 import { SERVICE_SLUGS, getService, type Service } from "@/config/services";
 import { landingDescription, landingPath, landingTitle } from "@/lib/seo";
 
@@ -17,7 +18,7 @@ interface PageProps {
 
 export function generateStaticParams() {
   return MARKET_LIST.flatMap((market) => [
-    ...market.cities.map((city) => ({ country: market.code, city: city.slug })),
+    ...allPlaces(market).map((city) => ({ country: market.code, city: city.slug })),
     ...SERVICE_SLUGS.map((service) => ({ country: market.code, city: service })),
   ]);
 }
@@ -44,7 +45,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title },
     description,
     alternates: { canonical },
-    openGraph: { title, description, url: canonical, type: "website" },
+    openGraph: { title, description, url: canonical, type: "website", images: DEFAULT_OG_IMAGES },
   };
 }
 

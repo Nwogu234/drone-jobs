@@ -6,7 +6,7 @@ import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import { MARKET_CODES, getMarket, type Market } from "@/config/markets";
 import { COUNTRY_RULES, REGULATIONS_REVIEWED } from "@/config/regulations";
-import { SITE } from "@/config/site";
+import { SITE, DEFAULT_OG_IMAGES } from "@/config/site";
 import { pilotJobsPath, pricesPath, regulationsPath } from "@/lib/country-guides";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import type { Crumb, Faq } from "@/lib/seo";
@@ -37,7 +37,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
     title: { absolute: title(market) },
     description: description(market),
     alternates: { canonical: path },
-    openGraph: { title: title(market), description: description(market), url: path, type: "article" },
+    openGraph: { title: title(market), description: description(market), url: path, type: "article", images: DEFAULT_OG_IMAGES },
   };
 }
 
