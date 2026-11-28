@@ -28,7 +28,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ located?: string } | null>(null);
+  const [done, setDone] = useState<{ located?: string; settingsUrl?: string } | null>(null);
 
   function changeCountry(code: MarketCode) {
     setCountry(code);
@@ -84,13 +84,13 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         }),
       });
       const data = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; located?: string }
+        | { ok?: boolean; error?: string; located?: string; settingsUrl?: string }
         | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
-      setDone({ located: data.located });
+      setDone({ located: data.located, settingsUrl: data.settingsUrl });
     } catch {
       setError("We could not reach the server. Check your connection and try again.");
     } finally {
@@ -112,8 +112,20 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           {done.located ? ` (located at ${done.located})` : ""}. Matching job briefs will be emailed
           to <span className="text-white">{email}</span>.
         </p>
+        {done.settingsUrl && (
+          <div className="mt-5 rounded-xl border border-brand-500/40 bg-brand-500/10 p-4">
+            <p className="text-sm font-semibold text-white">Quote first with automatic bids</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-300">
+              Set your usual price per service and clients see your quote the moment they send a
+              matching brief. This is your private link, so bookmark it. We have emailed it to you too.
+            </p>
+            <a href={done.settingsUrl} className="btn-primary mt-3">
+              Set up automatic bids
+            </a>
+          </div>
+        )}
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/pilots" className="btn-primary">
+          <Link href="/pilots" className={done.settingsUrl ? "btn-secondary" : "btn-primary"}>
             See the pilot directory
           </Link>
           <Link href="#pro" className="btn-secondary">

@@ -3,8 +3,11 @@ import { NextResponse } from "next/server";
 import { getOtherCountry } from "@/config/countries";
 import { getMarket } from "@/config/markets";
 import { getService, isUrgency } from "@/config/services";
+import { pickAutoBids, toPublicBid, type AutoBidCandidate } from "@/lib/bids";
 import {
   adminNotificationEmail,
+  autoBidPilotEmail,
+  bidToClientEmail,
   clientConfirmationEmail,
   pilotAlertEmail,
   sendEmails,
@@ -14,7 +17,7 @@ import { geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { briefReference } from "@/lib/brief-text";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
-import type { Pilot } from "@/lib/types";
+import type { Pilot, PilotBidRule } from "@/lib/types";
 import { cleanMultiline, cleanString, isEmail, normalizePhone } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -104,6 +107,26 @@ export async function POST(request: Request) {
         ? matchPilots(point, pilots, service.slug)
         : { matches: [], usedFallback: false };
 
+    // 2b. Automatic bids: pilots with a standing quote that fits this job.
+    let autoBids: AutoBidCandidate[] = [];
+    if (market && point && pilots.length > 0) {
+      const { data: ruleRows, error: ruleError } = await supabase
+        .from("pilot_bid_rules")
+        .select("*")
+        .eq("service_slug", service.slug)
+        .eq("is_active", true)
+        .in(
+          "pilot_id",
+          pilots.map((p) => p.id),
+        );
+      // Bids are a bonus: a failure here must not lose the client's brief.
+      if (ruleError) console.error("[briefs] could not load bid rules", ruleError.message);
+      autoBids = pickAutoBids(point, urgency, pilots, (ruleRows ?? []) as PilotBidRule[]);
+    }
+    const bidderIds = new Set(autoBids.map((b) => b.pilot.id));
+    // Bidders are notified with their quote; everyone else gets the usual alert.
+    const alertOnly = matches.filter((m) => !bidderIds.has(m.item.id));
+
     // 3. Save the brief with the matched pilot ids.
     const brief = {
       id: randomUUID(),
@@ -117,27 +140,53 @@ export async function POST(request: Request) {
       service_slug: service.slug,
       urgency,
       project_details: projectDetails || null,
-      matched_pilot_ids: matches.map((m) => m.item.id),
+      matched_pilot_ids: [...autoBids.map((b) => b.pilot.id), ...alertOnly.map((m) => m.item.id)],
     };
 
     const { error: insertError } = await supabase.from("job_briefs").insert(brief);
     if (insertError) throw new Error(insertError.message);
 
-    // 4. Alert matched pilots and confirm to the client.
-    const messages: EmailMessage[] = matches.map((m) =>
-      pilotAlertEmail(brief, m.item, m.distanceKm, usedFallback),
-    );
-    messages.push(clientConfirmationEmail(brief, matches.length));
+    if (autoBids.length > 0) {
+      const { error: bidError } = await supabase.from("bids").insert(
+        autoBids.map((b) => ({
+          brief_id: brief.id,
+          pilot_id: b.pilot.id,
+          source: "auto",
+          price_from: b.rule.price_from,
+          price_to: b.rule.price_to,
+          currency: market?.currency ?? "",
+          message: b.rule.message,
+          distance_km: Math.round(b.distanceKm * 10) / 10,
+        })),
+      );
+      if (bidError) {
+        console.error("[briefs] could not save automatic bids", bidError.message);
+        autoBids = [];
+      }
+    }
+    const notifiedCount = autoBids.length + alertOnly.length;
+    const publicBids = autoBids.map((b) => toPublicBid(b, countryCode));
+
+    // 4. Alert matched pilots, send the client each automatic quote, and confirm.
+    const messages: EmailMessage[] = [
+      clientConfirmationEmail(brief, notifiedCount, autoBids.length),
+      ...alertOnly.map((m) => pilotAlertEmail(brief, m.item, m.distanceKm, usedFallback)),
+      ...autoBids.flatMap((b, i) => [
+        autoBidPilotEmail(brief, b.pilot, publicBids[i]),
+        bidToClientEmail(brief, b.pilot, publicBids[i]),
+      ]),
+    ];
     const adminCopy = adminNotificationEmail(
       market
-        ? `New brief: ${service.shortName} in ${location} (${matches.length} matched)`
+        ? `New brief: ${service.shortName} in ${location} (${notifiedCount} notified, ${autoBids.length} instant quotes)`
         : `Hand-match needed: ${service.shortName} in ${location}, ${countryLabel}`,
       [
         `Client: ${clientName} <${clientEmail}>${clientPhone ? `, ${clientPhone}` : ""}`,
         `Service: ${service.name}`,
         `Location: ${location}, ${countryLabel}`,
         `Urgency: ${urgency}`,
-        `Matched pilots: ${matches.map((m) => m.item.business_name).join(", ") || "none yet"}`,
+        `Instant quotes: ${autoBids.map((b, i) => `${b.pilot.business_name} (${publicBids[i].price})`).join(", ") || "none"}`,
+        `Also notified: ${alertOnly.map((m) => m.item.business_name).join(", ") || "none"}`,
         usedFallback ? "No pilot covered this location, so the nearest pilots were used." : "",
         market ? "" : "This country is outside the launch markets. Check the network by hand.",
       ].filter(Boolean),
@@ -150,8 +199,9 @@ export async function POST(request: Request) {
       ok: true,
       briefId: brief.id,
       reference: briefReference(brief.id),
-      confirmationSent: Boolean(outcomes[matches.length]?.ok),
-      matched: matches.length,
+      confirmationSent: Boolean(outcomes[0]?.ok),
+      matched: notifiedCount,
+      bids: publicBids,
       usedFallback,
       handMatch: !market,
       emailsSent: outcomes.filter((o) => o.ok).length,

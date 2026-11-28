@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { getMarket } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin-auth";
@@ -8,9 +9,10 @@ import {
   buildWhatsAppLink,
   countryName,
 } from "@/lib/brief-text";
+import { formatBidPrice, isTokenShape, pilotSettingsUrl } from "@/lib/bids";
 import { haversineKm } from "@/lib/geo";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
-import type { JobBrief, Pilot } from "@/lib/types";
+import type { Bid, JobBrief, Pilot, PilotBidRule } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -77,20 +79,26 @@ function LoginScreen({ error }: { error?: string }) {
 interface DashboardData {
   briefs: JobBrief[];
   pilots: Pilot[];
+  bids: Bid[];
+  rules: PilotBidRule[];
   loadError: string | null;
 }
 
 async function loadDashboard(): Promise<DashboardData> {
   try {
     const supabase = getServiceClient();
-    const [briefsResult, pilotsResult] = await Promise.all([
+    const [briefsResult, pilotsResult, bidsResult, rulesResult] = await Promise.all([
       supabase.from("job_briefs").select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("pilots").select("*").order("created_at", { ascending: false }).limit(1000),
+      supabase.from("bids").select("*").order("created_at", { ascending: false }).limit(2000),
+      supabase.from("pilot_bid_rules").select("*").eq("is_active", true),
     ]);
     const loadError = briefsResult.error?.message ?? pilotsResult.error?.message ?? null;
     return {
       briefs: (briefsResult.data ?? []) as JobBrief[],
       pilots: (pilotsResult.data ?? []) as Pilot[],
+      bids: (bidsResult.data ?? []) as Bid[],
+      rules: (rulesResult.data ?? []) as PilotBidRule[],
       loadError,
     };
   } catch (error) {
@@ -100,11 +108,20 @@ async function loadDashboard(): Promise<DashboardData> {
         : error instanceof Error
           ? error.message
           : "Could not load data.";
-    return { briefs: [], pilots: [], loadError: message };
+    return { briefs: [], pilots: [], bids: [], rules: [], loadError: message };
   }
 }
 
-function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<string, Pilot> }) {
+function BriefCard({
+  brief,
+  pilotsById,
+  bids,
+}: {
+  brief: JobBrief;
+  pilotsById: Map<string, Pilot>;
+  bids: Bid[];
+}) {
+  const bidsByPilot = new Map(bids.map((b) => [b.pilot_id, b]));
   const market = getMarket(brief.country_code);
   const service = getService(brief.service_slug);
   const matched = (brief.matched_pilot_ids ?? [])
@@ -134,6 +151,11 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
         >
           {market ? `${matched.length} matched` : "Outside our countries: hand-match"}
         </span>
+        {bids.length > 0 && (
+          <span className="badge border-amber-400/50 bg-amber-400/10 text-amber-200">
+            {bids.length} instant quote{bids.length === 1 ? "" : "s"}
+          </span>
+        )}
       </div>
 
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -180,6 +202,7 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
                 brief.latitude !== null && brief.longitude !== null
                   ? haversineKm({ latitude: brief.latitude, longitude: brief.longitude }, pilot)
                   : undefined;
+              const bid = bidsByPilot.get(pilot.id);
               const message = buildPilotWhatsAppMessage(brief, pilot.contact_name, distanceKm);
               const whatsapp = buildWhatsAppLink(pilot.whatsapp_phone, message);
               const mailto = `mailto:${pilot.email}?subject=${encodeURIComponent(
@@ -202,6 +225,12 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
                     <p className="text-xs text-slate-500">
                       {pilot.certification_level} · {pilot.regulator_license_id}
                     </p>
+                    {bid && (
+                      <p className="mt-1 text-sm text-amber-200">
+                        Instant quote: {formatBidPrice(bid.price_from, bid.price_to, brief.country_code)}
+                        {bid.message ? ` · “${bid.message}”` : ""}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     {whatsapp ? (
@@ -246,8 +275,15 @@ export default async function AdminPage({
     return <LoginScreen error={searchParams?.error} />;
   }
 
-  const { briefs, pilots, loadError } = await loadDashboard();
+  const { briefs, pilots, bids, rules, loadError } = await loadDashboard();
   const pilotsById = new Map(pilots.map((p) => [p.id, p]));
+  const bidsByBrief = new Map<string, Bid[]>();
+  for (const bid of bids) bidsByBrief.set(bid.brief_id, [...(bidsByBrief.get(bid.brief_id) ?? []), bid]);
+  const rulesByPilot = new Map<string, PilotBidRule[]>();
+  for (const rule of rules) rulesByPilot.set(rule.pilot_id, [...(rulesByPilot.get(rule.pilot_id) ?? []), rule]);
+  // A private link made a moment ago with "New bid link" (see /api/admin/pilot-link).
+  const [linkPilotId, linkToken] = (cookies().get("dj_admin_pilot_link")?.value ?? "").split(":");
+  const freshLink = linkPilotId && isTokenShape(linkToken) ? { pilotId: linkPilotId, url: pilotSettingsUrl(linkToken) } : null;
   const last7Days = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recentBriefs = briefs.filter((b) => new Date(b.created_at).getTime() >= last7Days).length;
   const unmatched = briefs.filter((b) => (b.matched_pilot_ids?.length ?? 0) === 0).length;
@@ -257,6 +293,8 @@ export default async function AdminPage({
     { label: "Briefs, last 7 days", value: recentBriefs },
     { label: "Unmatched briefs", value: unmatched },
     { label: "Registered pilots", value: pilots.length },
+    { label: "Pilots with auto-bids", value: rulesByPilot.size },
+    { label: "Instant quotes sent", value: bids.length },
   ];
 
   return (
@@ -289,7 +327,7 @@ export default async function AdminPage({
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <dl className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         {stats.map((stat) => (
           <div key={stat.label} className="card p-4">
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -310,7 +348,12 @@ export default async function AdminPage({
         ) : (
           <div className="mt-5 space-y-5">
             {briefs.map((brief) => (
-              <BriefCard key={brief.id} brief={brief} pilotsById={pilotsById} />
+              <BriefCard
+                key={brief.id}
+                brief={brief}
+                pilotsById={pilotsById}
+                bids={bidsByBrief.get(brief.id) ?? []}
+              />
             ))}
           </div>
         )}
@@ -322,7 +365,7 @@ export default async function AdminPage({
           <p className="card mt-5 p-6 text-sm text-slate-400">No pilots have registered yet.</p>
         ) : (
           <div className="card mt-5 overflow-x-auto">
-            <table className="w-full min-w-[60rem] text-left text-sm">
+            <table className="w-full min-w-[70rem] text-left text-sm">
               <thead className="border-b border-slate-800 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Business</th>
@@ -330,6 +373,7 @@ export default async function AdminPage({
                   <th className="px-4 py-3 font-semibold">Base</th>
                   <th className="px-4 py-3 font-semibold">Licence</th>
                   <th className="px-4 py-3 font-semibold">Services</th>
+                  <th className="px-4 py-3 font-semibold">Auto-bids</th>
                   <th className="px-4 py-3 font-semibold">Joined</th>
                 </tr>
               </thead>
@@ -394,6 +438,38 @@ export default async function AdminPage({
                           .join(", ")}
                         {pilot.drone_models && (
                           <p className="mt-1 text-xs text-slate-500">{pilot.drone_models}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-slate-300">
+                        {(rulesByPilot.get(pilot.id) ?? []).length === 0 ? (
+                          <p className="text-slate-500">Off</p>
+                        ) : (
+                          (rulesByPilot.get(pilot.id) ?? []).map((rule) => (
+                            <p key={rule.service_slug} className="text-xs">
+                              {getService(rule.service_slug)?.shortName ?? rule.service_slug}:{" "}
+                              {formatBidPrice(rule.price_from, rule.price_to, pilot.country_code)}
+                            </p>
+                          ))
+                        )}
+                        {freshLink?.pilotId === pilot.id ? (
+                          <div className="mt-2 rounded-lg border border-brand-500/40 bg-brand-500/10 p-2">
+                            <p className="text-xs text-slate-300">
+                              New private link (shown once, older link stopped working):
+                            </p>
+                            <input
+                              readOnly
+                              value={freshLink.url}
+                              className="input mt-1 !py-1 font-mono text-xs"
+                              aria-label="Private automatic bid link"
+                            />
+                          </div>
+                        ) : (
+                          <form method="post" action="/api/admin/pilot-link" className="mt-2">
+                            <input type="hidden" name="pilot_id" value={pilot.id} />
+                            <button type="submit" className="text-xs text-brand-300 underline">
+                              New bid link
+                            </button>
+                          </form>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-400">

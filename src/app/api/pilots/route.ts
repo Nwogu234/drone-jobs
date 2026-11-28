@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
 import { adminNotificationEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
 import { geocode } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -135,7 +136,16 @@ export async function POST(request: Request) {
       throw new Error(error.message);
     }
 
-    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot)];
+    // Private link to the pilot's automatic bid settings. Signup still
+    // succeeds if it cannot be made; the pilot can ask for one later.
+    let settingsUrl: string | undefined;
+    try {
+      settingsUrl = pilotSettingsUrl(await issuePilotLink(supabase, pilot.id));
+    } catch (linkError) {
+      console.error("[pilots] could not create settings link", linkError);
+    }
+
+    const messages: EmailMessage[] = [pilotWelcomeEmail(pilot, settingsUrl)];
     const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
       `Contact: ${contactName} <${email}>${whatsappPhone ? `, WhatsApp ${whatsappPhone}` : ""}`,
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
@@ -145,7 +155,7 @@ export async function POST(request: Request) {
     if (adminCopy) messages.push(adminCopy);
     await sendEmails(messages);
 
-    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label });
+    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, settingsUrl });
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`[pilots] ${error.message}`);

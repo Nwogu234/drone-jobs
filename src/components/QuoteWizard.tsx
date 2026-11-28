@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import DispatchResult from "@/components/DispatchResult";
+import InstantBids from "@/components/InstantBids";
+import type { PublicBid } from "@/lib/types";
 import JobTicket from "@/components/JobTicket";
 import ServiceArt from "@/components/ServiceArt";
 import { OTHER_COUNTRIES, getOtherCountry } from "@/config/countries";
@@ -41,6 +43,8 @@ interface SubmitResult {
   /** Job reference shown on the ticket, e.g. DJ-1A2B3C4D. */
   reference: string;
   confirmationSent: boolean;
+  /** Quotes pilots placed automatically the moment the brief was sent. */
+  bids: PublicBid[];
 }
 
 /** Short timing labels for the job ticket. */
@@ -194,7 +198,7 @@ export default function QuoteWizard({
         }),
       });
       const data = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean; handMatch?: boolean; reference?: string; confirmationSent?: boolean }
+        | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean; handMatch?: boolean; reference?: string; confirmationSent?: boolean; bids?: PublicBid[] }
         | null;
       if (!response.ok || !data?.ok) {
         if (data?.field === "location") setStep(3);
@@ -207,6 +211,7 @@ export default function QuoteWizard({
         handMatch: Boolean(data.handMatch),
         reference: data.reference ?? "",
         confirmationSent: Boolean(data.confirmationSent),
+        bids: Array.isArray(data.bids) ? data.bids : [],
       });
     } catch {
       setError("No connection to dispatch. Check your signal and try again.");
@@ -234,6 +239,12 @@ export default function QuoteWizard({
           `${countryLabel} is outside automatic matching. We are checking our network for a licensed, insured pilot near ${site} or able to travel there.`,
           "We will email you with what we find.",
         ]
+      : result.bids.length > 0
+        ? [
+            "Brief sent.",
+            `${pilotWord} notified near ${site}.`,
+            `${result.bids.length} ${result.bids.length === 1 ? "pilot has" : "pilots have"} already quoted.`,
+          ]
       : result.matched > 0 && !result.usedFallback
         ? [
             "Brief sent.",
@@ -257,6 +268,7 @@ export default function QuoteWizard({
         <div className="mt-4">
           <DispatchResult lines={lines} pilots={result.handMatch ? 0 : result.matched} />
         </div>
+        {result.bids.length > 0 && <InstantBids bids={result.bids} delayMs={lines.length * 850} />}
         <JobTicket reference={result.reference || "Sent"} fields={ticketFields} className="mt-6" />
         <p className="mt-4 text-sm leading-relaxed text-slate-400">
           {result.confirmationSent ? (

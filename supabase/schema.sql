@@ -194,3 +194,85 @@ create or replace view public.pilot_directory as
 
 revoke all on public.pilot_directory from anon, authenticated;
 grant select on public.pilot_directory to anon, authenticated, service_role;
+
+-- =============================================================================
+-- Automatic bids
+--   pilot_access:    one private link per pilot. Only the SHA-256 hash of the
+--                    link's token is stored, so a database leak cannot be used
+--                    to open a pilot's settings.
+--   pilot_bid_rules: a pilot's standing quote per service. When a client sends
+--                    a brief that fits a rule, a bid is created straight away.
+--   bids:            quotes on a brief, shown to the client on the dispatch
+--                    screen and in /admin.
+-- All three tables are read and written by the website's server only.
+-- =============================================================================
+create table if not exists public.pilot_access (
+  pilot_id      uuid primary key references public.pilots (id) on delete cascade,
+  token_sha256  text not null unique,
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.pilot_bid_rules (
+  pilot_id         uuid not null references public.pilots (id) on delete cascade,
+  service_slug     text not null,
+  is_active        boolean not null default true,
+  price_from       int4 not null,
+  price_to         int4,
+  -- Null means "use the pilot's travel radius".
+  max_distance_km  int4,
+  urgencies        text[] not null default array['asap','this-week','two-weeks','this-month','flexible'],
+  message          text,
+  updated_at       timestamptz not null default now(),
+  primary key (pilot_id, service_slug),
+  constraint pilot_bid_rules_price_check
+    check (price_from >= 0 and (price_to is null or price_to >= price_from)),
+  constraint pilot_bid_rules_distance_check
+    check (max_distance_km is null or (max_distance_km between 1 and 2000)),
+  constraint pilot_bid_rules_message_check
+    check (message is null or char_length(message) <= 600)
+);
+
+create index if not exists pilot_bid_rules_service_idx
+  on public.pilot_bid_rules (service_slug) where is_active;
+
+create table if not exists public.bids (
+  id            uuid primary key default gen_random_uuid(),
+  created_at    timestamptz not null default now(),
+  brief_id      uuid not null references public.job_briefs (id) on delete cascade,
+  pilot_id      uuid not null references public.pilots (id) on delete cascade,
+  source        text not null default 'auto',
+  price_from    int4 not null,
+  price_to      int4,
+  currency      text not null,
+  message       text,
+  distance_km   float8,
+  unique (brief_id, pilot_id),
+  constraint bids_source_check check (source in ('auto', 'manual'))
+);
+
+create index if not exists bids_brief_idx on public.bids (brief_id);
+create index if not exists bids_pilot_idx on public.bids (pilot_id);
+
+alter table public.pilot_access enable row level security;
+alter table public.pilot_bid_rules enable row level security;
+alter table public.bids enable row level security;
+
+drop policy if exists "Server manages pilot access" on public.pilot_access;
+create policy "Server manages pilot access"
+  on public.pilot_access for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+drop policy if exists "Server manages bid rules" on public.pilot_bid_rules;
+create policy "Server manages bid rules"
+  on public.pilot_bid_rules for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+drop policy if exists "Server manages bids" on public.bids;
+create policy "Server manages bids"
+  on public.bids for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+
+revoke all on public.pilot_access, public.pilot_bid_rules, public.bids from anon, authenticated;
+grant select, insert, update, delete
+  on public.pilot_access, public.pilot_bid_rules, public.bids to anon, authenticated;
+grant all on public.pilot_access, public.pilot_bid_rules, public.bids to service_role;

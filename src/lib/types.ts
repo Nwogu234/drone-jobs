@@ -58,3 +58,43 @@ export interface JobBrief {
   project_details: string | null;
   matched_pilot_ids: string[] | null;
 }
+
+/** A pilot's standing quote for one service (see supabase/schema.sql). */
+export interface PilotBidRule {
+  pilot_id: string;
+  service_slug: string;
+  is_active: boolean;
+  price_from: number;
+  price_to: number | null;
+  /** Null means the pilot's travel radius is used. */
+  max_distance_km: number | null;
+  urgencies: string[];
+  message: string | null;
+  updated_at: string;
+}
+
+/** A quote on a job brief. Automatic bids come from a PilotBidRule. */
+export interface Bid {
+  id: string;
+  created_at: string;
+  brief_id: string;
+  pilot_id: string;
+  source: "auto" | "manual";
+  price_from: number;
+  price_to: number | null;
+  currency: string;
+  message: string | null;
+  distance_km: number | null;
+}
+
+/** What the client sees about a bid on the dispatch screen. No contact details. */
+export interface PublicBid {
+  pilotName: string;
+  city: string;
+  distanceKm: number | null;
+  price: string;
+  message: string | null;
+  certification: string;
+  insured: boolean;
+  isPro: boolean;
+}
