@@ -49,6 +49,13 @@ export const KIND_LABELS: Record<HandbookKind, { plural: string; single: string;
   },
 };
 
+/** Jobs whose title starts with this are for Lord and Management only. Workers never see them. */
+export const MANAGER_PREFIX = "Manager: ";
+
+export function isManagerEntry(entry: Pick<HandbookEntry, "kind" | "title">): boolean {
+  return entry.kind === "task" && entry.title.startsWith(MANAGER_PREFIX);
+}
+
 export const STARTER_ENTRIES: StarterEntry[] = [
   // ---------------------------------------------------------------------------
   // Jobs
@@ -225,6 +232,37 @@ If you are not sure, leave it for a manager and add a note in your daily report.
   },
   {
     kind: "task",
+    sort_order: 75,
+    title: "Post our videos and posts on our own pages",
+    how_often: "3 times a week",
+    summary: "Keep our pages alive with the drone-business videos and tips your manager gives you.",
+    body: `Your manager shares the videos and post texts (the "start a drone business" shorts, guides and tips).
+
+1. Post one item on each of our pages: Facebook, Instagram, TikTok and YouTube Shorts.
+2. Use the caption your manager gave you. Add the link https://hireadrone.co/guides where the platform allows links.
+3. Never promise that people will earn a set amount of money. Say what the work is, not what it pays.
+4. Answer comments on the post as part of your normal comment replies.
+
+Write what you posted, and where, in your daily report.`,
+  },
+  {
+    kind: "task",
+    sort_order: 76,
+    title: "Weekly site check",
+    how_often: "Once a week (Monday morning)",
+    summary: "Use the site like a customer and a pilot would, and report anything broken before real people find it.",
+    body: `Use your phone, not a computer, because most visitors use phones.
+
+1. Open https://hireadrone.co and check the page loads and the map shows.
+2. Press **Get free quotes** and go through the form up to the last step. **Do not press send.** Real pilots get an email for every job sent.
+3. Open https://hireadrone.co/pilots and check the sign-up form opens. Do not sign up.
+4. Open one city page (for example search "drone survey Manchester hire a drone" on Google) and check it loads.
+5. Open https://hireadrone.co/guides and one guide.
+
+If anything is slow, broken, shows an error or looks wrong, take a screenshot and send it to your manager the same day. Write "Site check: all fine" or what you found in your daily report.`,
+  },
+  {
+    kind: "task",
     sort_order: 80,
     title: "Send your daily report",
     how_often: "At the end of every working day",
@@ -238,9 +276,87 @@ If you are not sure, leave it for a manager and add a note in your daily report.
 > Posts I added by hand:
 > Groups joined (names):
 > Directory listings done (links):
+> Videos/posts put on our pages:
+> Site check (Mondays):
 > Problems or questions:
 
 Your replies and follow-ups are also counted on the Job Radar page, so the numbers should match.`,
+  },
+
+  // ---------------------------------------------------------------------------
+  // Manager jobs. Titles start with MANAGER_PREFIX; workers never see them.
+  // ---------------------------------------------------------------------------
+  {
+    kind: "task",
+    sort_order: 200,
+    title: "Manager: check new job briefs and hand-match",
+    how_often: "Every day",
+    summary: "Make sure every job reached pilots. Jobs from outside our 8 countries need a person to match them.",
+    body: `Open the admin home page and read **Incoming job briefs**.
+
+1. Briefs marked **Outside our countries: hand-match** get no pilot emails. Find a pilot (directory, job rescue or web search) and send them the job.
+2. Briefs with **0 matched** pilots: open **Find pilots for this job** (job rescue). It drafts nearby businesses and emails them a claim link that carries this job.
+3. A job with no quote after 24 hours: run job rescue for it too.
+4. Briefs that look fake or abusive: leave them unmatched and note them.`,
+  },
+  {
+    kind: "task",
+    sort_order: 210,
+    title: "Manager: check new pilots' licence and insurance",
+    how_often: "Every day",
+    summary: "Pilots go live as soon as they sign up, but we promise clients that pilots are checked. This is that check.",
+    body: `In **Registered pilots** on the admin home page, look at every pilot who joined since yesterday.
+
+1. Check the licence or operator number they gave looks real for their country (the country's drone rules page says what it should be).
+2. Check they named an insurer. Ask for the certificate by email if anything looks wrong.
+3. If it is fake or missing, press **Hide this pilot** under their business name and email them what is needed. Press **Show this pilot again** once they send it. A hidden pilot gets no jobs and is not in the directory.
+
+Never share a pilot's contact details outside the site.`,
+  },
+  {
+    kind: "task",
+    sort_order: 220,
+    title: "Manager: refunds and disputes",
+    how_often: "Every day when there are open cases",
+    summary: "Refund credits for fake leads, and approve or change the AI's dispute verdicts.",
+    body: `- **Fake lead refunds:** when a pilot reports a fake job, check the brief. If it is fake, press **Fake lead: refund credits** on that brief.
+- **Disputes:** open **Disputes**. Read the AI's summary and the evidence yourself, then approve or change the verdict. Strikes only apply once you approve.
+- **Appeals:** decide each appeal within 7 days. Someone other than the first decider should look at it if possible.
+- **Gallery:** approve the anonymised summary before a case goes public. Decide takedown requests: keep or remove, with a reason.
+- Gifting credits and Job for credits are for the Owner only. Pass those cases to the Owner.`,
+  },
+  {
+    kind: "task",
+    sort_order: 230,
+    title: "Manager: answer customers and check the worker",
+    how_often: "Every day",
+    summary: "Answer client and pilot messages within one working day, and check the worker's daily report.",
+    body: `1. Answer emails and WhatsApp messages from clients and pilots within one working day. Anything about money goes to the Owner.
+2. Deal with anything the worker passed up: bad reviews, complaints, group admins asking us to stop.
+3. Read the worker's daily report. Compare the numbers with the counts on **Job Radar**. Open a few posted comments to check they were edited and follow the rules.
+4. Once a week, give out radar posts to workers and confirm the worker's pay to the Owner.`,
+  },
+  {
+    kind: "task",
+    sort_order: 240,
+    title: "Manager: cold email and sending domains",
+    how_often: "Weekly, daily once sending starts",
+    summary: "Send the claim-profile emails to the companies the nightly finder found, and keep the mailboxes healthy.",
+    body: `1. Open **Outreach**. The finder adds companies every night. Run the legal check and send a batch to Instantly. Never send before the warm-up has finished and the postal address is in the footer.
+2. In Instantly, answer replies the same day and watch the bounce rate. Above about 3%, pause and tell the Owner.
+3. When the worker retires a blacklisted domain, ask the Owner to buy a replacement, add it on **Sending domains** and start its warm-up.`,
+  },
+  {
+    kind: "task",
+    sort_order: 250,
+    title: "Manager: search engines and site upkeep",
+    how_often: "Weekly",
+    summary: "Keep Google and Bing seeing the site, and keep the handbook and facts up to date.",
+    body: `- After a big site update, press **Ping search engines** on the admin home page.
+- Once a week, look at Google Search Console and Bing Webmaster Tools for errors and new searches.
+- When you find new work only a person can do, add it to this handbook.
+- Every 6 months, check each country's drone rules and certification fees are still right, and ask for the site to be updated.
+- After an outside test round, delete the test data with the SQL in the testing doc.`,
   },
 
   // ---------------------------------------------------------------------------
