@@ -63,7 +63,7 @@ export const BUSINESS_GUIDES: Guide[] = [
         bullets: [
           "The drone, with two or three extra batteries: about ₦1.5 million to ₦2.2 million for a good camera drone that suits photography, events, roofs and construction.",
           "Accessories: about ₦150,000 to ₦300,000 for memory cards, filters, a hard case, a landing pad, and a power bank or small inverter so you can charge batteries when there is no light.",
-          "Registration, training, licensing and insurance: keep ₦500,000 to ₦800,000 aside. This is a planning buffer, not an official fee. NCAA charges are set in its fee schedule, so ask the NCAA for current amounts.",
+          "Registration, training, licensing and insurance: keep ₦500,000 to ₦800,000 aside. NCAA drone registration is ₦5,000 and ONSA certificates are free; remote pilot training is advertised at around ₦150,000. The rest covers your medical, insurance and operator paperwork.",
           "Marketing and your first portfolio: about ₦50,000 to ₦150,000 for transport to sample shoots, data, WhatsApp Business and simple flyers.",
           "Anything left over is your safety cushion for repairs and slow months. Do not skip it.",
         ],

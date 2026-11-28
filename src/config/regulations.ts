@@ -45,13 +45,13 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     registration:
       "Since 1 January 2026, anyone flying a drone of 100 g or more needs a CAA Flyer ID, and the owner needs an Operator ID for drones of 250 g or more, or 100 g or more with a camera.",
     commercial:
-      "Paid work is allowed in the Open category, but most survey and inspection jobs near people and buildings need an A2 CofC or a GVC with an Operational Authorisation.",
+      "Paid work is allowed in the Open category with just a Flyer ID, an Operator ID and insurance, but most survey and inspection jobs near people and buildings need an A2 CofC or a GVC with an Operational Authorisation.",
     insurance:
       "Anyone flying for money must hold liability insurance that meets EC 785/2004.",
     certification: {
-      time: "The Flyer ID and Operator ID take an evening. An A2 CofC takes a few days. A GVC plus an Operational Authorisation usually takes 4 to 8 weeks.",
+      time: "You can start paid work the same day: a Flyer ID, an Operator ID and insurance let you take paid jobs in the A1 and A3 Open subcategories. An A2 CofC takes a few days. A GVC plus an Operational Authorisation usually takes 4 to 8 weeks.",
       costs:
-        "The Flyer ID test is free and the Operator ID is a small yearly CAA fee (about £12). Training providers commonly charge around £100 to £300 for the A2 CofC and £600 to £1,200 for a GVC. Those are typical market prices, not CAA fees.",
+        "The Flyer ID test is free and lasts five years. The Operator ID costs £12.34 a year. Training providers commonly charge around £100 to £300 for the A2 CofC and £600 to £1,200 for a GVC. Those are typical market prices, not CAA fees.",
       steps: [
         {
           title: "Get your Flyer ID",
@@ -95,9 +95,9 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     insurance:
       "Insurance is not set by a single rule for every flight, but clients should expect at least $1M aviation liability cover from a commercial pilot.",
     certification: {
-      time: "The Basic certificate can be done in an afternoon. Advanced usually takes a few weeks, including the flight review.",
+      time: "The Basic certificate is issued the moment you pass the online exam, and Canada's rules do not separate paid from unpaid flying, so Basic is enough for paid work away from people and outside controlled airspace. Advanced usually takes a few weeks, including the flight review.",
       costs:
-        "Registration is $10 per drone and the online exams are low cost. The Level 1 Complex exam is $50 and its certificate $125. Flight reviews and ground school are priced by each flight school.",
+        "Registration is $10 per drone and each online exam is about $10. The Level 1 Complex exam is $50 and its certificate $125. Flight reviews and ground school are priced by each flight school.",
       steps: [
         {
           title: "Register your drone",
@@ -139,9 +139,9 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     insurance:
       "Public liability insurance is expected for commercial work. AUD $10M is the common standard.",
     certification: {
-      time: "Operator accreditation takes under an hour online. A RePL course usually takes a few days to two weeks.",
+      time: "Paid work with a drone up to 2 kg can start within a day: an ARN, free operator accreditation and registration are all online. A RePL course usually takes a few days to two weeks.",
       costs:
-        "Operator accreditation is free. Registration is about A$40 per drone for 12 months. RePL courses commonly cost A$800 to A$2,500, which is a typical market price, not a CASA fee.",
+        "Operator accreditation is free. Registration is free for drones of 500 g or less and A$40 per drone above that, for 12 months. RePL courses commonly cost A$800 to A$2,500, which is a typical market price, not a CASA fee.",
       steps: [
         {
           title: "Get an ARN",
@@ -154,7 +154,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
         {
           title: "Earn operator accreditation",
           detail:
-            "A free online video and quiz (age 16 or over, valid for 3 years). With it, and after notifying CASA, you can fly drones up to 2 kg for money under the standard operating conditions.",
+            "A free online video and quiz (age 16 or over, valid for 3 years). With it and registration you can fly drones up to 2 kg for money under the standard operating conditions, with no RePL or ReOC.",
         },
         {
           title: "Stay inside the standard conditions",
@@ -182,9 +182,9 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
       "Ireland follows the EU drone rules. A1/A3 training is the minimum, an A2 certificate is needed for flying closer to people, and Specific category work needs an IAA authorisation or declaration.",
     insurance: "Commercial operators must hold liability insurance that meets EC 785/2004.",
     certification: {
-      time: "Registration and A1/A3 can be done online in a day. The A2 adds a proctored exam a few days later.",
+      time: "Registration, the free A1/A3 test and insurance can all be done in a day, which is enough for paid work in the A1 and A3 Open subcategories. The A2 adds a proctored exam a few days later.",
       costs:
-        "The IAA's online A1/A3 course and test cost nothing. Operator registration carries a small fee set in the IAA schedule of charges. Specific category training is priced by each training organisation.",
+        "The IAA's online A1/A3 course and test cost nothing. Operator registration is about €30 and lasts two years. Specific category training is priced by each training organisation.",
       steps: [
         {
           title: "Register as an operator",
@@ -264,7 +264,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     certification: {
       time: "RPL training usually takes 6 to 8 weeks. Your own operator certificate can take many months, so most new pilots start by flying for a company that already has one.",
       costs:
-        "The main cost is RPL training at an approved training organisation. SACAA's own charges are listed in its Part 101 fee schedule.",
+        "The main cost is RPL training at an approved training organisation. From 1 October 2026 the SACAA charges R1,068 for the remote pilot licence, R922 to register a drone and R8,089 for a commercial operating certificate.",
       steps: [
         {
           title: "Get an aviation medical",
@@ -277,7 +277,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
         },
         {
           title: "Register the drone",
-          detail: "Register it with the SACAA (form CA-47R1) and get its RPAS Letter of Approval.",
+          detail: "Register it with the SACAA (form CA-47R1, R922) and get its RPAS Letter of Approval.",
         },
         {
           title: "Fly under an operator certificate",
@@ -300,9 +300,9 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
       "Germany follows the EU drone rules. A1/A3 is the minimum, A2 or an STS certificate is needed closer to people, and Specific category work needs an authorisation.",
     insurance: "Liability insurance is mandatory for every drone flight in Germany, private or commercial.",
     certification: {
-      time: "Insurance, registration and A1/A3 can all be done in a day. The A2 needs a booked exam at a test centre.",
+      time: "Insurance, registration and A1/A3 can all be done in a day, which is enough for paid work in the A1 and A3 Open subcategories. The A2 needs a booked exam at a test centre.",
       costs:
-        "LBA registration carries a fee. The A1/A3 certificate costs €25 and the A2 certificate €30 from the LBA, plus whatever the test centre charges for the exam.",
+        "LBA registration costs €20 (about an hour online). The A1/A3 certificate costs €25 and the A2 certificate €30 from the LBA, plus whatever the test centre charges for the exam.",
       steps: [
         {
           title: "Get drone liability insurance first",
@@ -342,7 +342,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     certification: {
       time: "Registration and pilot training take a few weeks. An operator certificate should be applied for at least 90 days before you plan to start paid work.",
       costs:
-        "NCAA charges are set in its Schedule of Fees and Charges, so ask the NCAA for the current amounts. ONSA End-User Certificate applications are free.",
+        "The NCAA says drone registration costs ₦5,000, and ONSA End-User Certificate applications are free. Remote pilot training courses are advertised at around ₦150,000 and take 4 to 6 weeks.",
       steps: [
         {
           title: "Get an ONSA End-User Certificate",
