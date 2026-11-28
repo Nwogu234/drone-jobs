@@ -96,40 +96,7 @@ export default function HomeExperience() {
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          {/* On phones the wizard's first step is the country switcher. */}
-          <div className="mt-7 hidden lg:block">
-            <p className="label" id="country-switcher-label">
-              Your market
-            </p>
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-labelledby="country-switcher-label"
-            >
-              {MARKET_LIST.map((m) => {
-                const selected = m.code === country;
-                return (
-                  <button
-                    key={m.code}
-                    type="button"
-                    onClick={() => changeCountry(m.code)}
-                    aria-pressed={selected}
-                    title={m.name}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-                      selected
-                        ? "border-brand-400 bg-brand-500/15 text-white"
-                        : "border-slate-700 bg-slate-900/60 text-slate-300 hover:border-slate-500"
-                    }`}
-                  >
-                    <span aria-hidden="true">{m.flag}</span>
-                    <span className="uppercase">{m.code}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:border-0 sm:bg-transparent lg:mt-6">
+          <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:border-0 sm:bg-transparent lg:mt-7">
             <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
               <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Regulator

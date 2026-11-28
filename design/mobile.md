@@ -81,6 +81,6 @@ Flags recorded with reasons:
 - **Real-phone check**: not done yet. Check on an iPhone and an Android phone, in daylight and at
   night, before launch.
 
-## Another country (added 2026-11-28)
+## Country picker (changed 2026-11-28)
 
-Step 1 of the quote wizard has a full-width "Another country" row (52px, under the 8 market buttons). Choosing it reveals one native select (16px text, 48px tall) and a single line saying the brief is hand-matched. Prices are replaced with "Quote on request" because there is no local price guide.
+The 8 country buttons were replaced with one native select so the list can grow to any number of countries. It is pre-set to the visitor's detected market, groups the launch markets first ("Instant matching") and every other country below ("we check our network"), and uses the phone's own picker (16px text, 48px tall). Other countries show "Quote on request" instead of prices because there is no local price guide. The desktop hero's row of country pills was removed for the same reason.

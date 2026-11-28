@@ -262,85 +262,50 @@ export default function QuoteWizard({
         })}
       </ol>
 
-      <div className="mt-5 sm:mt-6 sm:min-h-[17rem]">
+      <div className={`mt-5 sm:mt-6 ${step === 1 ? "" : "sm:min-h-[17rem]"}`}>
         {step === 1 && (
           <fieldset>
             <legend className="label">Where is the job?</legend>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {MARKET_LIST.map((m) => {
-                const selected = !isOther && m.code === marketCode;
-                return (
-                  <button
-                    key={m.code}
-                    type="button"
-                    onClick={() => chooseCountry(m.code)}
-                    aria-pressed={selected}
-                    className={`flex min-h-[52px] items-center gap-2 rounded-xl border px-3 py-2 text-left transition sm:block sm:py-3 ${
-                      selected
-                        ? "border-brand-400 bg-brand-500/10 text-white"
-                        : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
-                    }`}
-                  >
-                    <span className="block text-xl">{m.flag}</span>
-                    <span className="block text-sm font-semibold leading-tight sm:mt-1">{m.name}</span>
-                    <span className="mt-0.5 hidden text-[11px] text-slate-400 sm:block">
-                      {m.regulatorShort} licensed
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setIsOther(true);
-                setError(null);
+            <select
+              id={`${id}-country`}
+              aria-label="Country of the job"
+              className="input"
+              value={isOther ? otherCode : marketCode}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value in MARKETS) {
+                  chooseCountry(value as MarketCode);
+                } else {
+                  setIsOther(true);
+                  setOtherCode(value);
+                  setError(null);
+                }
               }}
-              aria-pressed={isOther}
-              className={`mt-2.5 flex min-h-[52px] w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
-                isOther
-                  ? "border-brand-400 bg-brand-500/10 text-white"
-                  : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
-              }`}
             >
-              <span className="text-xl" aria-hidden="true">
-                🌍
-              </span>
-              <span className="text-sm font-semibold leading-tight">
-                Another country
-                <span className="block text-xs font-normal text-slate-400">
-                  We will check our network for you
-                </span>
-              </span>
-            </button>
+              <optgroup label="Instant matching">
+                {MARKET_LIST.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.flag} {m.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other countries: we check our network">
+                {OTHER_COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
             {isOther ? (
-              <div className="mt-3">
-                <label htmlFor={`${id}-other-country`} className="label">
-                  Your country
-                </label>
-                <select
-                  id={`${id}-other-country`}
-                  className="input"
-                  value={otherCode}
-                  onChange={(e) => {
-                    setOtherCode(e.target.value);
-                    setError(null);
-                  }}
-                >
-                  <option value="">Choose your country</option>
-                  {OTHER_COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+              <div>
                 <p className="mt-3 text-xs text-slate-500">
                   We do not match automatically here yet. Send your brief and we will look for a
                   licensed, insured pilot who is nearby or can travel to you.
                 </p>
               </div>
             ) : (
-              <p className="mt-4 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-slate-500">
                 Pilots in {market.nameInSentence} are checked for {market.regulator} credentials
                 and {market.insurance}.
               </p>
