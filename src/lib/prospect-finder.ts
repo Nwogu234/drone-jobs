@@ -1,0 +1,502 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { absoluteUrl } from "@/config/site";
+import type { LegalForm } from "@/lib/outreach";
+import { domainOf, rowToProspect } from "@/lib/outreach";
+import { loadSuppressions } from "@/lib/outreach-db";
+
+/**
+ * Automatic prospect finder. Runs from the daily cron (/api/cron/prospects)
+ * or the admin "Run finder now" button.
+ *
+ * 1. Discover: read public registers (Australia's CASA ReOC holders list,
+ *    UK Companies House search) and queue each business as a candidate.
+ * 2. Enrich: for a few candidates per run, find the business's own website,
+ *    check it is a drone business, read its services and the contact email
+ *    it publishes, and add it as a private draft profile.
+ *
+ * It never uses search engines' or maps' results, social networks or guessed
+ * email addresses, and it respects each website's robots.txt.
+ */
+
+const USER_AGENT = `HireADroneDirectoryBot/1.0 (+${absoluteUrl("/")})`;
+const CASA_LIST =
+  "https://www.casa.gov.au/drones/remotely-piloted-aircraft-operators-certificate/remotely-piloted-aircraft-operators-certificate-reoc-holders";
+const CASA_PAGES = 210;
+const CH_API = "https://api.company-information.service.gov.uk/advanced-search/companies";
+const CH_TERMS = ["drone", "drones", "aerial", "uav", "rpas", "unmanned"];
+const CH_PAGE_SIZE = 100;
+
+export interface Candidate {
+  source: "casa" | "companies_house";
+  source_ref: string;
+  country_code: "au" | "uk";
+  business_name: string;
+  legal_form: LegalForm;
+  company_number: string | null;
+  licence_ref: string | null;
+  city: string | null;
+  region: string | null;
+  source_url: string;
+}
+
+export interface FinderReport {
+  discovered: number;
+  checked: number;
+  added: number;
+  notes: string[];
+}
+
+// -----------------------------------------------------------------------------
+// Small helpers
+// -----------------------------------------------------------------------------
+
+async function fetchText(url: string, timeoutMs = 8000, headers: Record<string, string> = {}) {
+  const response = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5", ...headers },
+    redirect: "follow",
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
+  const type = response.headers.get("content-type") ?? "";
+  const text = response.ok && /text|json|html/.test(type) ? (await response.text()).slice(0, 600_000) : "";
+  return { ok: response.ok, status: response.status, url: response.url || url, text };
+}
+
+function htmlToLines(html: string): string[] {
+  return html
+    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>|<\/(p|div|li|h\d|dt|dd|tr|span|a|section|article)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/&#039;|&#39;|&rsquo;/g, "'")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+function titleCase(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\b([a-z])/g, (m) => m.toUpperCase())
+    .replace(/\b(Pty|Ltd|Llp|Plc|Uav|Rpas|Gis|Nsw|Qld|Vic|Wa|Sa|Nt|Act|Tas)\b/g, (m) =>
+      ["Pty", "Ltd"].includes(m) ? m : m.toUpperCase(),
+    );
+}
+
+async function getState(supabase: SupabaseClient, key: string): Promise<string | null> {
+  const { data } = await supabase.from("outreach_state").select("value").eq("key", key).maybeSingle();
+  return (data?.value as string | undefined) ?? null;
+}
+
+async function setState(supabase: SupabaseClient, key: string, value: string) {
+  await supabase.from("outreach_state").upsert({ key, value }, { onConflict: "key" });
+}
+
+async function queue(supabase: SupabaseClient, candidates: Candidate[]): Promise<number> {
+  if (!candidates.length) return 0;
+  const { error, count } = await supabase
+    .from("prospect_candidates")
+    .upsert(candidates, { onConflict: "source,source_ref", ignoreDuplicates: true, count: "exact" });
+  if (error) throw new Error(error.message);
+  return count ?? candidates.length;
+}
+
+// -----------------------------------------------------------------------------
+// Discover: CASA ReOC holders (Australia)
+// -----------------------------------------------------------------------------
+
+const AU_STATES = new Set(["NSW", "VIC", "QLD", "WA", "SA", "TAS", "NT", "ACT"]);
+
+/** Parses one page of the CASA list. Entries read: name, "Updated", "Certificate number", CASA.ReOC.n, ..., "Location:", SUBURB STATE. */
+export function parseCasaPage(html: string, pageUrl: string): Candidate[] {
+  const lines = htmlToLines(html);
+  const found: Candidate[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^(CASA\.ReOC\.\d+)$/i) ?? lines[i].match(/\b(CASA\.ReOC\.\d+)\b/i);
+    if (!match) continue;
+    // Name: the nearest line above "Updated: ..." (or above "Certificate number").
+    let name = "";
+    for (let j = i - 1; j >= Math.max(0, i - 6); j--) {
+      if (/^updated:/i.test(lines[j]) && j > 0) {
+        name = lines[j - 1];
+        break;
+      }
+    }
+    if (!name || /certificate|updated|location/i.test(name)) continue;
+    let city: string | null = null;
+    let region: string | null = null;
+    for (let k = i + 1; k < Math.min(lines.length, i + 14); k++) {
+      if (/^location:?$/i.test(lines[k]) || /^location:/i.test(lines[k])) {
+        const value = lines[k].replace(/^location:\s*/i, "") || lines[k + 1] || "";
+        const parts = value.trim().split(/\s+/);
+        const last = parts[parts.length - 1]?.toUpperCase();
+        if (last && AU_STATES.has(last)) {
+          region = last;
+          city = titleCase(parts.slice(0, -1).join(" ")) || null;
+        } else city = titleCase(value) || null;
+        break;
+      }
+      if (/CASA\.ReOC\./i.test(lines[k])) break;
+    }
+    const isCompany = /\b(PTY|LTD|LIMITED|INC|CORPORATION|TRUST)\b/i.test(name);
+    // Individuals in the register are skipped: we only approach businesses.
+    if (!isCompany) continue;
+    found.push({
+      source: "casa",
+      source_ref: match[1],
+      country_code: "au",
+      business_name: titleCase(name),
+      legal_form: "company",
+      company_number: null,
+      licence_ref: match[1],
+      city,
+      region,
+      source_url: pageUrl,
+    });
+  }
+  return found;
+}
+
+async function discoverCasa(supabase: SupabaseClient, pages: number, notes: string[]): Promise<number> {
+  const start = Number(await getState(supabase, "casa_page")) || 0;
+  let added = 0;
+  let page = start;
+  for (let n = 0; n < pages; n++) {
+    const url = `${CASA_LIST}?page=${page}`;
+    try {
+      const result = await fetchText(url, 12000);
+      const candidates = result.ok ? parseCasaPage(result.text, url) : [];
+      if (result.ok && candidates.length === 0 && page > 0) {
+        page = 0; // past the last page: start again from the top next time
+        continue;
+      }
+      added += await queue(supabase, candidates);
+    } catch (error) {
+      notes.push(`CASA page ${page}: ${error instanceof Error ? error.message : "failed"}`);
+    }
+    page = (page + 1) % CASA_PAGES;
+  }
+  await setState(supabase, "casa_page", String(page));
+  return added;
+}
+
+// -----------------------------------------------------------------------------
+// Discover: Companies House (UK). Needs COMPANIES_HOUSE_API_KEY (free).
+// -----------------------------------------------------------------------------
+
+interface ChItem {
+  company_name?: string;
+  company_number?: string;
+  company_status?: string;
+  company_type?: string;
+  registered_office_address?: { locality?: string; region?: string };
+}
+
+async function discoverCompaniesHouse(supabase: SupabaseClient, notes: string[]): Promise<number> {
+  const key = process.env.COMPANIES_HOUSE_API_KEY;
+  if (!key) {
+    notes.push("Companies House skipped: COMPANIES_HOUSE_API_KEY is not set.");
+    return 0;
+  }
+  const [termIndex, startIndex] = ((await getState(supabase, "ch_cursor")) ?? "0:0").split(":").map(Number);
+  const term = CH_TERMS[termIndex % CH_TERMS.length];
+  const url = `${CH_API}?company_name_includes=${term}&company_status=active&company_type=ltd,llp,plc&size=${CH_PAGE_SIZE}&start_index=${startIndex}`;
+  try {
+    const result = await fetchText(url, 12000, {
+      Authorization: `Basic ${Buffer.from(`${key}:`).toString("base64")}`,
+      Accept: "application/json",
+    });
+    if (!result.ok) throw new Error(`HTTP ${result.status}`);
+    const json = JSON.parse(result.text || "{}") as { items?: ChItem[]; hits?: number };
+    const items = json.items ?? [];
+    const candidates: Candidate[] = items
+      .filter((item) => item.company_name && item.company_number && item.company_status === "active")
+      .map((item) => ({
+        source: "companies_house",
+        source_ref: item.company_number!,
+        country_code: "uk",
+        business_name: titleCase(item.company_name!),
+        legal_form: "company",
+        company_number: item.company_number!,
+        licence_ref: null,
+        city: item.registered_office_address?.locality ? titleCase(item.registered_office_address.locality) : null,
+        region: item.registered_office_address?.region ?? null,
+        source_url: `https://find-and-update.company-information.service.gov.uk/company/${item.company_number}`,
+      }));
+    const nextStart = startIndex + CH_PAGE_SIZE;
+    const done = items.length < CH_PAGE_SIZE || nextStart >= (json.hits ?? 0) || nextStart >= 5000;
+    await setState(supabase, "ch_cursor", done ? `${(termIndex + 1) % CH_TERMS.length}:0` : `${termIndex}:${nextStart}`);
+    return await queue(supabase, candidates);
+  } catch (error) {
+    notes.push(`Companies House: ${error instanceof Error ? error.message : "failed"}`);
+    return 0;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Enrich: find and read the business's own website
+// -----------------------------------------------------------------------------
+
+const LEGAL_WORDS =
+  /\b(pty|ltd|limited|llp|plc|inc|incorporated|corporation|corp|company|co|the|trust|trustee|for|as|atf|holdings|group|services|australia|uk)\b/gi;
+
+function nameSlugs(name: string): string[] {
+  const words = name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(LEGAL_WORDS, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return [];
+  const joined = words.join("");
+  const hyphen = words.join("-");
+  const firstTwo = words.slice(0, 2).join("");
+  return Array.from(new Set([joined, hyphen, firstTwo])).filter((s) => s.length >= 4 && s.length <= 40);
+}
+
+function guessDomains(candidate: Candidate): string[] {
+  const tlds = candidate.country_code === "au" ? ["com.au", "com", "au", "net.au"] : ["co.uk", "com", "uk"];
+  return nameSlugs(candidate.business_name).flatMap((slug) => tlds.map((tld) => `${slug}.${tld}`)).slice(0, 8);
+}
+
+async function robotsAllows(origin: string): Promise<boolean> {
+  try {
+    const result = await fetchText(`${origin}/robots.txt`, 4000);
+    if (!result.ok) return true;
+    let applies = false;
+    for (const raw of result.text.split("\n")) {
+      const line = raw.split("#")[0].trim();
+      const [field, ...rest] = line.split(":");
+      const value = rest.join(":").trim();
+      if (/^user-agent$/i.test(field)) applies = value === "*" || /hireadrone/i.test(value);
+      else if (applies && /^disallow$/i.test(field) && value === "/") return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+const DRONE_WORDS = /\b(drones?|uavs?|uas|rpas|rpa|unmanned aerial|aerial (survey|photograph|video|inspection|filming|imagery|mapping))\b/i;
+
+/** Keywords for each service the site offers. */
+const SERVICE_KEYWORDS: Record<string, RegExp> = {
+  "roof-inspection": /roof (inspection|survey)|roofing/i,
+  "thermal-solar": /thermal|thermograph|solar (panel|farm|pv|inspection)|infrared/i,
+  "construction-progress": /construction (progress|monitoring)|site progress|progress (photo|monitor)/i,
+  "aerial-photography": /aerial (photograph|video|filming|media)|real estate (photo|video)|property (photo|video)/i,
+  "lidar-topographic": /lidar|topographic|photogrammetry|orthomosaic|land survey|mapping/i,
+  "wedding-event-filming": /wedding|event (filming|video)/i,
+  "film-tv-production": /film (production|crew)|tv production|cinematograph|broadcast/i,
+  "gutter-chimney-inspection": /gutter|chimney/i,
+  "facade-inspection": /fa[cç]ade|cladding/i,
+  "insurance-claims-survey": /insurance (claim|survey)|loss adjust/i,
+  "wind-turbine-inspection": /wind turbine|blade inspection/i,
+  "telecom-mast-inspection": /telecom|mast inspection|cell tower|communications tower/i,
+  "power-line-inspection": /power ?line|transmission line|pylon|utility inspection/i,
+  "bridge-inspection": /bridge inspection|infrastructure inspection/i,
+  "confined-space-inspection": /confined space|indoor inspection|elios/i,
+  "stockpile-volume-survey": /stockpile|volumetric|volume (survey|calculation)/i,
+  "3d-modelling": /3d model|digital twin|point cloud/i,
+  "agricultural-survey": /agricultur|crop (health|monitoring)|ndvi|multispectral/i,
+  "crop-spraying": /spray(ing)? drone|crop spraying|spot spraying/i,
+  "tree-survey": /tree (survey|inspection)|arborist|forestry/i,
+};
+
+const ROLE_LOCALS = /^(info|hello|enquiries|enquiry|inquiries|contact|sales|office|admin|bookings|mail|team|studio|ops|operations|quotes|flights?)$/i;
+const BAD_EMAIL = /\.(png|jpe?g|gif|svg|webp)$|example\.|sentry|wixpress|godaddy|domain\.com|yourdomain|email\.com|@2x/i;
+
+function pickEmail(emails: string[], siteDomain: string): string | null {
+  const clean = Array.from(new Set(emails.map((e) => e.toLowerCase()))).filter((e) => !BAD_EMAIL.test(e));
+  const onSite = clean.filter((e) => e.split("@")[1]?.replace(/^www\./, "") === siteDomain);
+  return (
+    onSite.find((e) => ROLE_LOCALS.test(e.split("@")[0])) ??
+    onSite[0] ??
+    clean.find((e) => ROLE_LOCALS.test(e.split("@")[0])) ??
+    null
+  );
+}
+
+function extractEmails(html: string): string[] {
+  const decoded = html.replace(/&#64;|&#x40;|\[at\]|\(at\)/gi, "@");
+  return decoded.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) ?? [];
+}
+
+function metaDescription(html: string): string | null {
+  const match =
+    html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{20,400})["']/i) ??
+    html.match(/<meta[^>]+content=["']([^"']{20,400})["'][^>]+name=["']description["']/i);
+  return match ? match[1].replace(/&amp;/g, "&").replace(/\s+/g, " ").trim() : null;
+}
+
+function nameAppearsOn(html: string, candidate: Candidate): boolean {
+  const text = html.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (candidate.company_number && text.includes(candidate.company_number.toLowerCase())) return true;
+  const slug = nameSlugs(candidate.business_name)[0];
+  return Boolean(slug && text.includes(slug));
+}
+
+interface SiteRead {
+  website: string;
+  email: string | null;
+  emailSource: string | null;
+  specialties: string[];
+  summary: string | null;
+  pages: string[];
+}
+
+export async function readWebsite(candidate: Candidate): Promise<SiteRead | "no_website" | "not_drone" | "blocked"> {
+  let home: { url: string; text: string } | null = null;
+  let blocked = false;
+  for (const domain of guessDomains(candidate)) {
+    try {
+      const result = await fetchText(`https://${domain}/`, 6000);
+      if (!result.ok || !result.text || !nameAppearsOn(result.text, candidate)) continue;
+      const origin = new URL(result.url).origin;
+      if (!(await robotsAllows(origin))) {
+        blocked = true;
+        continue;
+      }
+      home = { url: result.url, text: result.text };
+      break;
+    } catch {
+      // try the next guess
+    }
+  }
+  if (!home) return blocked ? "blocked" : "no_website";
+  if (!DRONE_WORDS.test(htmlToLines(home.text).join(" "))) return "not_drone";
+
+  const origin = new URL(home.url).origin;
+  const siteDomain = domainOf(home.url) ?? "";
+  const pages = [{ url: home.url, html: home.text }];
+  const contactLinks = Array.from(home.text.matchAll(/href=["']([^"'#]*contact[^"'#]*)["']/gi))
+    .map((m) => {
+      try {
+        return new URL(m[1], origin).toString();
+      } catch {
+        return "";
+      }
+    })
+    .filter((u) => u.startsWith(origin));
+  const extra = Array.from(new Set([...contactLinks, `${origin}/contact`, `${origin}/contact-us`])).slice(0, 2);
+  for (const url of extra) {
+    try {
+      const result = await fetchText(url, 6000);
+      if (result.ok && result.text) pages.push({ url: result.url, html: result.text });
+    } catch {
+      // ignore
+    }
+  }
+
+  let email: string | null = null;
+  let emailSource: string | null = null;
+  for (const page of pages) {
+    const found = pickEmail(extractEmails(page.html), siteDomain);
+    if (found) {
+      email = found;
+      emailSource = page.url;
+      break;
+    }
+  }
+
+  const allText = pages.map((p) => htmlToLines(p.html).join(" ")).join(" ");
+  // Respect an explicit "no marketing / no unsolicited email" note (CASL, Spam Act).
+  if (/no (unsolicited|marketing|sales) (emails?|calls|approaches)|do not (send|contact).{0,40}(marketing|sales|solicit)/i.test(allText)) {
+    email = null;
+    emailSource = null;
+  }
+  const specialties = Object.entries(SERVICE_KEYWORDS)
+    .filter(([, pattern]) => pattern.test(allText))
+    .map(([slug]) => slug);
+
+  return {
+    website: home.url,
+    email,
+    emailSource,
+    specialties,
+    summary: metaDescription(home.text),
+    pages: pages.map((p) => p.url),
+  };
+}
+
+async function enrich(supabase: SupabaseClient, limit: number, deadline: number, report: FinderReport) {
+  const { data, error } = await supabase
+    .from("prospect_candidates")
+    .select("*")
+    .eq("status", "pending")
+    .order("created_at")
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  const suppressed = await loadSuppressions(supabase);
+  const queueRows = (data ?? []) as (Candidate & { id: string; attempts: number })[];
+
+  const worker = async () => {
+    while (queueRows.length && Date.now() < deadline) {
+      const candidate = queueRows.shift()!;
+      report.checked++;
+      let status = "no_website";
+      let website: string | null = null;
+      try {
+        const site = await readWebsite(candidate);
+        if (typeof site === "string") status = site;
+        else {
+          website = site.website;
+          status = site.email ? "added" : "no_email";
+          if (site.email) {
+            const prospect = rowToProspect({
+              country_code: candidate.country_code,
+              business_name: candidate.business_name,
+              legal_form: candidate.legal_form,
+              company_number: candidate.company_number ?? "",
+              licence_ref: candidate.licence_ref ?? "",
+              city: candidate.city ?? "",
+              region: candidate.region ?? "",
+              website: site.website,
+              business_email: site.email,
+              email_source_url: site.emailSource ?? "",
+              phone: "",
+              specialties: site.specialties.join(";"),
+              summary: site.summary ?? "",
+              sources: [candidate.source_url, ...site.pages].join(" "),
+            });
+            if ("error" in prospect) status = "no_email";
+            else if (
+              suppressed.has(prospect.business_email ?? "") ||
+              (prospect.website_domain && suppressed.has(prospect.website_domain))
+            ) {
+              status = "blocked";
+            } else {
+              const { error: insertError } = await supabase.from("prospects").insert(prospect);
+              // A duplicate (same email or website) is fine: it is already a draft.
+              if (insertError && insertError.code !== "23505") throw new Error(insertError.message);
+              if (!insertError) report.added++;
+            }
+          }
+        }
+      } catch (err) {
+        report.notes.push(`${candidate.business_name}: ${err instanceof Error ? err.message : "failed"}`);
+        status = candidate.attempts >= 2 ? "no_website" : "pending";
+      }
+      await supabase
+        .from("prospect_candidates")
+        .update({ status, website, attempts: candidate.attempts + 1, checked_at: new Date().toISOString() })
+        .eq("id", candidate.id);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
+
+/** One run of the finder. Keeps inside the time budget so it fits a serverless function. */
+export async function runFinder(
+  supabase: SupabaseClient,
+  options: { casaPages?: number; enrichLimit?: number; budgetMs?: number } = {},
+): Promise<FinderReport> {
+  const deadline = Date.now() + (options.budgetMs ?? 50_000);
+  const report: FinderReport = { discovered: 0, checked: 0, added: 0, notes: [] };
+  report.discovered += await discoverCasa(supabase, options.casaPages ?? 2, report.notes);
+  report.discovered += await discoverCompaniesHouse(supabase, report.notes);
+  await enrich(supabase, options.enrichLimit ?? 30, deadline, report);
+  return report;
+}

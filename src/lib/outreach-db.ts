@@ -1,0 +1,67 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { blockInInstantly } from "@/lib/instantly";
+import { getServiceClient } from "@/lib/supabase";
+import { verifyProspectToken, type Prospect } from "@/lib/outreach";
+
+/** Server only. Looks up the prospect behind a private claim link. */
+export async function prospectFromToken(token: unknown): Promise<Prospect | null> {
+  const id = verifyProspectToken(token);
+  if (!id) return null;
+  const { data, error } = await getServiceClient().from("prospects").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as Prospect | null) ?? null;
+}
+
+/** Adds the prospect's email and website domain to the do-not-contact list. */
+export async function suppressProspect(
+  supabase: SupabaseClient,
+  prospect: Pick<Prospect, "business_email" | "website_domain">,
+  reason: "unsubscribed" | "removed" | "bounced" | "manual" | "expired",
+): Promise<void> {
+  const rows: { value: string; kind: string; reason: string }[] = [];
+  if (prospect.business_email) rows.push({ value: prospect.business_email.toLowerCase(), kind: "email", reason });
+  if (prospect.website_domain) rows.push({ value: prospect.website_domain.toLowerCase(), kind: "domain", reason });
+  if (rows.length === 0) return;
+  const { error } = await supabase
+    .from("outreach_suppressions")
+    .upsert(rows, { onConflict: "value", ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+  await blockInInstantly(prospect.business_email);
+}
+
+/** Deletes a draft profile and everything in it, keeping only the suppression entry. */
+export async function deleteProspect(supabase: SupabaseClient, prospect: Prospect): Promise<void> {
+  await suppressProspect(supabase, prospect, "removed");
+  const { error } = await supabase.from("prospects").delete().eq("id", prospect.id).neq("status", "claimed");
+  if (error) throw new Error(error.message);
+}
+
+export async function loadSuppressions(supabase: SupabaseClient): Promise<Set<string>> {
+  const { data, error } = await supabase.from("outreach_suppressions").select("value").limit(50000);
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((row: { value: string }) => row.value.toLowerCase()));
+}
+
+/** Unclaimed drafts are deleted this many days after the first email. */
+export const DRAFT_RETENTION_DAYS = 30;
+
+/**
+ * Deletes drafts that were emailed but not claimed within the retention
+ * window, and drafts never emailed after 90 days. Keeps a do-not-contact entry
+ * so they are not imported and emailed again.
+ */
+export async function purgeStaleProspects(supabase: SupabaseClient): Promise<number> {
+  const day = 24 * 60 * 60 * 1000;
+  const emailedBefore = new Date(Date.now() - DRAFT_RETENTION_DAYS * day).toISOString();
+  const createdBefore = new Date(Date.now() - 90 * day).toISOString();
+  const [emailed, never] = await Promise.all([
+    supabase.from("prospects").select("*").eq("status", "emailed").lt("emailed_at", emailedBefore).limit(500),
+    supabase.from("prospects").select("*").eq("status", "ready").lt("created_at", createdBefore).limit(500),
+  ]);
+  const stale = [...(emailed.data ?? []), ...(never.data ?? [])] as Prospect[];
+  for (const prospect of stale) {
+    await suppressProspect(supabase, prospect, "expired");
+    await supabase.from("prospects").delete().eq("id", prospect.id).neq("status", "claimed");
+  }
+  return stale.length;
+}
