@@ -41,3 +41,23 @@ export const RADAR_MAX_CLASSIFY_PER_SCAN = 20;
 export const RADAR_AUTO_SCAN_MINUTES = 30;
 /** "Scan now" waits at least this long between runs. */
 export const RADAR_MANUAL_SCAN_MINUTES = 5;
+
+/** Follow-ups: check a posted comment for answers a day after posting, then every two days. */
+export const FOLLOWUP_FIRST_HOURS = 24;
+export const FOLLOWUP_EVERY_HOURS = 48;
+/** Stop checking after this many checks, or this many days after posting. */
+export const FOLLOWUP_MAX_CHECKS = 4;
+export const FOLLOWUP_MAX_DAYS = 14;
+
+/** True when a posted lead is due for a follow-up check. */
+export function isFollowupDue(
+  lead: { handled_at: string | null; followup_at?: string | null; followup_count?: number },
+  now = Date.now(),
+): boolean {
+  if (!lead.handled_at) return false;
+  const posted = new Date(lead.handled_at).getTime();
+  if (now - posted > FOLLOWUP_MAX_DAYS * 86_400_000) return false;
+  if ((lead.followup_count ?? 0) >= FOLLOWUP_MAX_CHECKS) return false;
+  if (!lead.followup_at) return now - posted >= FOLLOWUP_FIRST_HOURS * 3_600_000;
+  return now - new Date(lead.followup_at).getTime() >= FOLLOWUP_EVERY_HOURS * 3_600_000;
+}

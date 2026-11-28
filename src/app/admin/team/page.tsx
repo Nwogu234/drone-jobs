@@ -42,7 +42,10 @@ const ERRORS: Record<string, string> = {
 
 const ABILITIES: { label: string; lord: boolean; management: boolean; worker: boolean }[] = [
   { label: "Job Radar: copy replies, mark posts done", lord: true, management: true, worker: true },
+  { label: "Job Radar follow-ups: answer replies to our comments", lord: true, management: true, worker: true },
+  { label: "Read the worker handbook", lord: true, management: true, worker: true },
   { label: "Assign radar posts and check workers' work", lord: true, management: true, worker: false },
+  { label: "Edit the handbook: jobs, rules, guides, screenshots", lord: true, management: true, worker: false },
   { label: "Job briefs, pilots and dispatch", lord: true, management: true, worker: false },
   { label: "Credit refunds for fake leads", lord: true, management: true, worker: false },
   { label: "Money: Stripe, credit pricing, packs", lord: true, management: false, worker: false },

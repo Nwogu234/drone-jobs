@@ -1,0 +1,467 @@
+/**
+ * The worker handbook: the jobs workers do, the rules they follow, and
+ * step-by-step guides with screenshots. Stored in public.handbook_entries and
+ * edited by Lord and Management admins at /admin/handbook. When the table is
+ * empty, the starter entries below are added.
+ *
+ * Every job here is one only a person can do: reading a post and judging it,
+ * writing in their own voice from their own account, and talking to people.
+ * Nothing here is automated posting, fake accounts or unasked-for messages.
+ */
+
+export type HandbookKind = "task" | "rule" | "guide";
+
+export interface HandbookEntry {
+  id: string;
+  kind: HandbookKind;
+  title: string;
+  how_often: string | null;
+  summary: string | null;
+  body: string;
+  sort_order: number;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+export type StarterEntry = Pick<HandbookEntry, "kind" | "title" | "how_often" | "summary" | "body" | "sort_order">;
+
+export const KIND_LABELS: Record<HandbookKind, { plural: string; single: string; intro: string }> = {
+  task: {
+    plural: "Your jobs",
+    single: "Job",
+    intro: "The work we pay for. Each job says how often to do it and links to the guide that shows how.",
+  },
+  rule: {
+    plural: "Rules",
+    single: "Rule",
+    intro: "Follow these every time. Breaking them can get our accounts banned, so they matter more than speed.",
+  },
+  guide: {
+    plural: "How-to guides",
+    single: "Guide",
+    intro: "Step by step, with pictures. Start with the first one on your first day.",
+  },
+};
+
+export const STARTER_ENTRIES: StarterEntry[] = [
+  // ---------------------------------------------------------------------------
+  // Jobs
+  // ---------------------------------------------------------------------------
+  {
+    kind: "task",
+    sort_order: 10,
+    title: "Reply to people asking for a drone pilot",
+    how_often: "Every working day, until the To reply list is empty",
+    summary: "The main job. The Job Radar finds the posts and drafts a reply. You read, edit, post and mark done.",
+    body: `Open **Job Radar**. Every card is a public post where someone may need drone work.
+
+1. Read the whole post. Is the person really looking for someone to fly a drone for them? If not, press **Not a job**.
+2. Edit the draft so it answers what they actually asked and sounds like you. Never paste it unchanged.
+3. Press **Copy reply & open post**, paste it as a comment from your own account, and post it.
+4. Copy the link to your comment, come back, paste it in the box under the buttons and press **Save as done**.
+
+See the guide **How to reply to a post** for pictures.`,
+  },
+  {
+    kind: "task",
+    sort_order: 20,
+    title: "Answer replies to our comments (follow-ups)",
+    how_often: "Every working day, before new replies",
+    summary: "People answer our comments. A fast, friendly answer is what turns a comment into a job.",
+    body: `Open **Job Radar** and go to the **Follow-ups** tab. It lists comments you posted that are due a check.
+
+1. Press **Open my comment** and read any new replies under it.
+2. If someone asked a question, answer it in the thread. Use the FAQ guide for facts.
+3. If they asked you to message them, you may now send a private message. Keep it short and include the quote link.
+4. Come back and press **Answered a reply** or **Checked, no new replies**.
+
+Each comment comes back for checking a few times over about a week, then drops off the list.`,
+  },
+  {
+    kind: "task",
+    sort_order: 30,
+    title: "Reply to comments and messages on our own pages",
+    how_often: "Twice a day (morning and late afternoon UK time)",
+    summary: "Answer every comment and message on Hire a Drone's own Facebook, Instagram, TikTok, YouTube and Google profile.",
+    body: `When we give you access to our pages, check each one for new comments, messages and reviews.
+
+- **Questions about hiring a pilot:** answer, then point them to the free quote form: https://hireadrone.co/post-a-job
+- **Pilots asking how to join:** send them to https://hireadrone.co/pilots
+- **Google reviews:** thank good reviews by name. For a bad review, say sorry, say we will look into it, and tell a manager the same day. Never argue.
+- **Spam or abuse:** hide or delete it, do not answer.
+- **Anything about money, refunds or a complaint:** do not promise anything. Tell the customer a manager will reply within one working day, then tell a manager.
+
+Write the number of comments and messages you answered in your daily report.`,
+  },
+  {
+    kind: "task",
+    sort_order: 40,
+    title: "Find job posts the radar cannot see",
+    how_often: "30 minutes a day",
+    summary: "Facebook groups, Nextdoor and WhatsApp groups are private to software. You can read them, so you add the posts by hand.",
+    body: `Our software can only read public sites. Many people ask for drone pilots in places it cannot reach:
+
+- Facebook groups (local community groups, estate agents, roofers, wedding planners, farmers, events)
+- Nextdoor
+- WhatsApp and Telegram community groups you are a member of
+- Local forums and Gumtree "services wanted" posts
+
+When you see someone asking for drone photos, video, a survey or an inspection:
+
+1. Copy the post text.
+2. On the Job Radar page, paste it in the **Found a job post yourself?** box, add the link if there is one, and press **Draft a reply**.
+3. The radar writes a reply for it. Reply as usual.
+
+Search words to use in groups: drone, aerial photos, roof survey, need a drone pilot, drone video, aerial footage, drone inspection.`,
+  },
+  {
+    kind: "task",
+    sort_order: 50,
+    title: "Join groups and stay active in them",
+    how_often: "Join 2 new groups a week, help in your groups every day",
+    summary: "Groups only welcome people who help. Be a useful member first so our replies are trusted.",
+    body: `Join local community, property, construction, farming, wedding and event groups in the countries we serve (UK, Ireland, USA, Canada, Australia, New Zealand, Germany, Nigeria).
+
+- Read the group rules before posting anything. Some groups ban business links: in those, answer the question and say "message me if you want the link".
+- Answer drone questions even when there is no job in it (rules, costs, what a survey shows). Our price and rules pages help: https://hireadrone.co/guides
+- Keep a list of the groups you joined, with the date, in your daily report.
+- If a group admin asks you to stop posting links, stop in that group and tell a manager.`,
+  },
+  {
+    kind: "task",
+    sort_order: 60,
+    title: "List Hire a Drone on directories",
+    how_often: "When a manager gives you a list",
+    summary: "Adding our business to directory and listing sites. Each one needs a person to fill in forms and confirm emails.",
+    body: `A manager will give you the copy-paste details (name, description, logo, links) and a list of sites.
+
+1. Make one account per site using the work email the manager gives you.
+2. Paste the details exactly. Do not change the business name, address or phone number: they must match everywhere.
+3. Confirm the email and any verification step.
+4. Write the site and the listing link in your daily report.
+
+Never pay for a listing without a manager saying yes.`,
+  },
+  {
+    kind: "task",
+    sort_order: 70,
+    title: "Clean the radar list",
+    how_often: "While you work through the list",
+    summary: "Mark posts that are not real jobs, so the list stays short and the radar learns what we want.",
+    body: `Press **Not a job** for posts like these:
+
+- Someone selling a drone, or asking which drone to buy
+- A pilot looking for work (they are not a customer)
+- News stories, adverts, or posts older than two weeks
+- Jokes, spam, or anything about weapons or spying on people
+- Posts from countries we do not serve
+
+If you are not sure, leave it for a manager and add a note in your daily report.`,
+  },
+  {
+    kind: "task",
+    sort_order: 80,
+    title: "Send your daily report",
+    how_often: "At the end of every working day",
+    summary: "A short message to your manager so they can check and pay your work.",
+    body: `Send it on WhatsApp to your manager. Copy this and fill it in:
+
+> Date:
+> Radar replies posted:
+> Follow-ups answered:
+> Comments/messages answered on our pages:
+> Posts I added by hand:
+> Groups joined (names):
+> Directory listings done (links):
+> Problems or questions:
+
+Your replies and follow-ups are also counted on the Job Radar page, so the numbers should match.`,
+  },
+
+  // ---------------------------------------------------------------------------
+  // Rules
+  // ---------------------------------------------------------------------------
+  {
+    kind: "rule",
+    sort_order: 10,
+    title: "Be honest about who you are",
+    how_often: null,
+    summary: "Always say you are from Hire a Drone. Never pretend to be a customer, a pilot, or a different person.",
+    body: `- Say "I'm from Hire a Drone" or "I work with Hire a Drone" in every reply.
+- Never write fake reviews, fake recommendations or "I used them and they were great".
+- Never make extra accounts, borrow accounts or buy accounts. Use only your own real accounts and the ones we give you.
+- Never use apps or tools that post, comment, like or message for you. Every post is typed or pasted by you, one at a time.`,
+  },
+  {
+    kind: "rule",
+    sort_order: 20,
+    title: "Only send a private message when invited",
+    how_often: null,
+    summary: "Reply in public. Send a DM only if the person asks for one or the post says 'DM me'.",
+    body: `Sending private messages to people who did not ask is spam, and it is how accounts get banned. Comment in public first. If they reply "message me" or the post says "DM me", then a short private message is fine.`,
+  },
+  {
+    kind: "rule",
+    sort_order: 30,
+    title: "Edit every reply and follow the group rules",
+    how_often: null,
+    summary: "Never post the same text twice. Read each group's rules before posting.",
+    body: `- Change every draft so it fits the post. Copying the same text again and again looks like a bot and gets removed.
+- Follow each group or subreddit's rules. If links are banned, leave the link out and offer to send it.
+- If a moderator removes a reply or warns you, stop posting there and tell a manager.`,
+  },
+  {
+    kind: "rule",
+    sort_order: 40,
+    title: "No more than about 20 replies a day per account",
+    how_often: null,
+    summary: "Slow and real beats fast and banned. Space replies out over the day.",
+    body: `Post at most about 20 replies a day from one account, with a few minutes between them. If a platform shows a warning, a captcha or "you're doing that too much", stop for the day and tell a manager. Never try to get around a block.`,
+  },
+  {
+    kind: "rule",
+    sort_order: 50,
+    title: "Never promise prices, dates or pilots",
+    how_often: null,
+    summary: "Pilots set their own prices. You can share our price guide, not a quote.",
+    body: `Say things like "pilots near you send quotes, usually within a day" and share the price guide for their country (for example https://hireadrone.co/uk/drone-service-prices). Never say "it will cost £X", "a pilot can come tomorrow" or "we guarantee". Money questions go to a manager.`,
+  },
+  {
+    kind: "rule",
+    sort_order: 60,
+    title: "Keep people's details private",
+    how_often: null,
+    summary: "Do not copy people's phone numbers, emails or addresses anywhere except the admin panel.",
+    body: `- Do not save customers' details on your phone, in a spreadsheet or in WhatsApp.
+- Never share your admin password. If you think someone has seen it, tell a manager so they can make a new one.
+- Do not take screenshots of customer details except to show a manager a problem.`,
+  },
+
+  // ---------------------------------------------------------------------------
+  // Guides
+  // ---------------------------------------------------------------------------
+  {
+    kind: "guide",
+    sort_order: 10,
+    title: "Your first day: signing in",
+    how_often: null,
+    summary: "How to sign in to the admin panel and find your work.",
+    body: `Your manager sends you a sign-in link, your email and a password.
+
+1. Open https://hireadrone.co/admin on your phone or computer.
+2. Type your email and password and press **Sign in**.
+
+![The sign-in page](/handbook/sign-in.png)
+
+3. You land on **Job Radar**. The **Handbook** button at the top opens this page.
+
+![The Job Radar page](/handbook/radar-queue.png)
+
+If the password stops working, ask your manager for a new one. They can make one in a few seconds.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 20,
+    title: "How to reply to a post",
+    how_often: null,
+    summary: "From reading a post to marking it done, with pictures.",
+    body: `Each card shows where the post is from, what the person wrote, and a reply drafted for you.
+
+![A post card with its drafted reply](/handbook/lead-card.png)
+
+1. Read the post. Press **Show the whole post** if it is long.
+2. Click in the reply box and edit it. Use their name if you can see it, and answer what they asked.
+3. Press **Copy reply & open post**. The reply is copied and the post opens in a new tab.
+4. Sign in to the site with your own account if asked, paste the reply as a comment and post it.
+5. Copy the link to your comment (see **Getting the link to your comment**).
+6. Come back to the radar tab. A box has opened under the buttons: paste the link there and press **Save as done**.
+
+![Pasting the comment link and pressing Done](/handbook/done-link.png)
+
+Keep the hireadrone.co link that is already in the reply: it shows us which replies bring in jobs.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 30,
+    title: "Getting the link to your comment",
+    how_often: null,
+    summary: "We use the link to check your work and to come back for follow-ups.",
+    body: `- **Reddit:** under your comment press **Share**, then **Copy link**.
+- **Facebook:** press the time under your comment (for example "1m"). The page reloads on your comment. Copy the address from the browser bar.
+- **Bluesky:** press the three dots on your reply, then **Copy link to post**.
+- **Nextdoor:** press the three dots on your comment, then **Copy link** (if there is no option, copy the post's link instead).
+- **Other websites:** copy the address of the page your comment is on.
+
+If you cannot get a link, leave the box empty and still press **Save as done** (or **Done, I posted it**). The link is helpful, not required.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 40,
+    title: "Adding a post you found yourself",
+    how_often: null,
+    summary: "Use the paste box for posts from Facebook groups, Nextdoor, WhatsApp and anywhere else.",
+    body: `![The paste box on the Job Radar page](/handbook/paste-box.png)
+
+1. Copy the whole text of the post.
+2. On the Job Radar page, paste it in **The post**, in the **Found a job post yourself?** box.
+3. Paste the link to the post if you have one, and say where it was (for example "Facebook: Leeds Community Group").
+4. Press **Draft a reply**. In a few seconds the post appears at the top of **To reply** with a drafted reply.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 50,
+    title: "Checking for answers (follow-ups)",
+    how_often: null,
+    summary: "How the Follow-ups tab works.",
+    body: `![The Follow-ups tab](/handbook/followups.png)
+
+The **Follow-ups** tab lists comments you posted that are due a check: the first check a day after you post, then every two days, up to four times.
+
+1. Press **Open my comment**.
+2. If anyone answered, reply to them, then press **Answered a reply**.
+3. If nobody answered, press **Checked, no new replies**.
+
+A comment drops off the list after four checks or two weeks.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 60,
+    title: "Good replies and bad replies",
+    how_often: null,
+    summary: "Examples to copy the style of.",
+    body: `**Post:** "Anyone know a drone pilot in Bristol? Need photos of our roof before winter."
+
+**Good reply:**
+
+> Hi Sarah, I'm from Hire a Drone. You can post the roof job free and local pilots send you quotes, usually within a day. A roof check from the air means nobody needs to climb up. Here's the form: (link). Happy to answer any questions.
+
+Why it works: uses her name, answers her exact need, says who we are, one link, no pressure.
+
+**Bad reply:**
+
+> BEST DRONE SERVICES!!! Cheapest prices guaranteed, DM me now!!! (link) (link)
+
+Why it fails: shouting, a promise we cannot keep, asks for a DM nobody offered, two links, and nothing about her roof.`,
+  },
+  {
+    kind: "guide",
+    sort_order: 70,
+    title: "Answers to common questions",
+    how_often: null,
+    summary: "Facts to use when people ask about Hire a Drone.",
+    body: `- **What is Hire a Drone?** A website where people post a drone job for free and local, checked pilots send quotes.
+- **Does it cost the customer anything?** Posting a job and getting quotes is free. They agree the price with the pilot they choose.
+- **Where do you work?** UK, Ireland, USA, Canada, Australia, New Zealand, Germany and Nigeria.
+- **What jobs?** Roof and building inspections, property and estate agent photos, weddings and events, surveys and mapping, construction progress, farming, and more. List: https://hireadrone.co/services
+- **How much does it cost?** It depends on the job. Price guides: https://hireadrone.co/uk/drone-service-prices (change "uk" for other countries: ie, us, ca, au, nz, de, ng).
+- **Are the pilots legal?** Pilots must hold the licence and insurance their country requires. Rules by country: https://hireadrone.co/uk/drone-regulations
+- **I'm a pilot, how do I join?** https://hireadrone.co/pilots
+
+If someone asks something not here, say you will find out, and ask a manager.`,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Safe, small markdown: the handbook is written by admins, but we still never
+// inject HTML. Supports headings (##, ###), bullets (-), numbered steps (1.),
+// quotes (>), images ![alt](/path), links [text](url), bare https links and **bold**.
+// ---------------------------------------------------------------------------
+
+export type Inline =
+  | { type: "text"; value: string }
+  | { type: "bold"; value: string }
+  | { type: "link"; text: string; href: string };
+
+export type Block =
+  | { type: "heading"; level: 2 | 3; inline: Inline[] }
+  | { type: "paragraph"; inline: Inline[] }
+  | { type: "bullets"; items: Inline[][] }
+  | { type: "steps"; items: Inline[][] }
+  | { type: "quote"; lines: Inline[][] }
+  | { type: "image"; alt: string; src: string };
+
+/** Only links to our own pages, https sites or mailto are kept. */
+export function safeHref(href: string): string | null {
+  const value = href.trim();
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  if (/^https:\/\/[^\s]+$/i.test(value) || /^mailto:[^\s]+$/i.test(value)) return value;
+  return null;
+}
+
+const INLINE_PATTERN = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https:\/\/[^\s)]+[^\s).,!?:;])/g;
+
+export function parseInline(text: string): Inline[] {
+  const parts: Inline[] = [];
+  let last = 0;
+  for (const match of text.matchAll(INLINE_PATTERN)) {
+    const index = match.index ?? 0;
+    if (index > last) parts.push({ type: "text", value: text.slice(last, index) });
+    if (match[1] !== undefined) {
+      parts.push({ type: "bold", value: match[1] });
+    } else if (match[2] !== undefined) {
+      const href = safeHref(match[3]);
+      parts.push(href ? { type: "link", text: match[2], href } : { type: "text", value: match[2] });
+    } else if (match[4] !== undefined) {
+      parts.push({ type: "link", text: match[4], href: match[4] });
+    }
+    last = index + match[0].length;
+  }
+  if (last < text.length) parts.push({ type: "text", value: text.slice(last) });
+  return parts;
+}
+
+export function parseMarkdown(source: string): Block[] {
+  const blocks: Block[] = [];
+  let paragraph: string[] = [];
+  const flush = () => {
+    if (paragraph.length) blocks.push({ type: "paragraph", inline: parseInline(paragraph.join(" ")) });
+    paragraph = [];
+  };
+
+  for (const raw of source.replace(/\r\n/g, "\n").split("\n")) {
+    const line = raw.trim();
+    const previous = blocks[blocks.length - 1];
+    if (!line) {
+      flush();
+      continue;
+    }
+    const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    const heading = line.match(/^(#{2,3})\s+(.*)$/);
+    const bullet = line.match(/^[-*]\s+(.*)$/);
+    const step = line.match(/^\d+[.)]\s+(.*)$/);
+    const quote = line.match(/^>\s?(.*)$/);
+    if (image) {
+      flush();
+      const src = safeHref(image[2]);
+      if (src) blocks.push({ type: "image", alt: image[1], src });
+    } else if (heading) {
+      flush();
+      blocks.push({ type: "heading", level: heading[1].length === 2 ? 2 : 3, inline: parseInline(heading[2]) });
+    } else if (bullet) {
+      flush();
+      if (previous?.type === "bullets") previous.items.push(parseInline(bullet[1]));
+      else blocks.push({ type: "bullets", items: [parseInline(bullet[1])] });
+    } else if (step) {
+      flush();
+      if (previous?.type === "steps") previous.items.push(parseInline(step[1]));
+      else blocks.push({ type: "steps", items: [parseInline(step[1])] });
+    } else if (quote) {
+      flush();
+      if (previous?.type === "quote") previous.lines.push(parseInline(quote[1]));
+      else blocks.push({ type: "quote", lines: [parseInline(quote[1])] });
+    } else {
+      paragraph.push(line);
+    }
+  }
+  flush();
+  return blocks;
+}
+
+/** Turn a title into an anchor id for links inside the handbook. */
+export function anchorFor(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+}

@@ -41,6 +41,8 @@ const PERMISSIONS = {
   radar: ["lord", "management", "worker"],
   /** Assign radar leads to workers and see what each worker has done. */
   manageWorkers: ["lord", "management"],
+  /** Add, edit and remove worker handbook entries and screenshots. Everyone can read it. */
+  editHandbook: ["lord", "management"],
   /** Add, remove and change admins. */
   team: ["lord"],
   /** Money: Stripe, payouts, credit pricing and packs. */

@@ -5,7 +5,7 @@ import { getServiceClient } from "@/lib/supabase";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type Action = "claim" | "posted" | "skip" | "reopen" | "assign" | "draft";
+type Action = "claim" | "posted" | "skip" | "reopen" | "assign" | "draft" | "followup_none" | "followup_answered";
 
 /** Update one radar lead: claim it, mark it posted or skipped, edit the draft, or assign it. */
 export async function PATCH(request: Request) {
@@ -25,7 +25,7 @@ export async function PATCH(request: Request) {
   const supabase = getServiceClient();
   const { data: lead } = await supabase
     .from("radar_leads")
-    .select("id, status, assigned_to, handled_by")
+    .select("*")
     .eq("id", body.id)
     .maybeSingle();
   if (!lead) return NextResponse.json({ error: "That post is gone." }, { status: 404 });
@@ -64,6 +64,19 @@ export async function PATCH(request: Request) {
       if (typeof body.draft !== "string") return NextResponse.json({ error: "Bad request" }, { status: 400 });
       update = { draft_reply: body.draft.slice(0, 4000) };
       break;
+    case "followup_none":
+    case "followup_answered": {
+      if (lead.status !== "posted") return NextResponse.json({ error: "This post is not marked as posted." }, { status: 400 });
+      if (!manager && lead.handled_by !== me) {
+        return NextResponse.json({ error: "Only the person who posted this can check it." }, { status: 403 });
+      }
+      update = {
+        followup_at: now,
+        followup_count: (lead.followup_count ?? 0) + 1,
+        followup_answered: (lead.followup_answered ?? 0) + (body.action === "followup_answered" ? 1 : 0),
+      };
+      break;
+    }
     case "assign": {
       if (!manager) return NextResponse.json({ error: "Only managers can assign posts." }, { status: 403 });
       const target = body.assignTo ?? null;

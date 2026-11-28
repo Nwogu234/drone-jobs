@@ -46,4 +46,8 @@ export interface RadarLead {
   handled_by: string | null;
   handled_at: string | null;
   reply_url: string | null;
+  /** Follow-ups: when the posted comment was last checked for answers, how often, and how many answers we gave. */
+  followup_at?: string | null;
+  followup_count?: number;
+  followup_answered?: number;
 }

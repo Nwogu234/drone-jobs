@@ -149,6 +149,13 @@ Add people on `/admin/team`. Each person gets a password shown once. Pausing som
 - It scans when someone opens the page (at most every 30 minutes), on "Look for new posts", and daily via Vercel Cron (`vercel.json`, needs `CRON_SECRET`).
 - Posts found by hand (Facebook groups, Nextdoor, WhatsApp) can be pasted in to get a reply drafted.
 
+## Worker handbook and follow-ups
+
+Run `supabase/handbook-and-followups.sql` in the Supabase SQL editor (after `admin-team-and-radar.sql`).
+
+- `/admin/handbook` is the workers' knowledge base: the jobs we pay for (only work a person can do), the rules, and step-by-step guides with screenshots. Every admin can read it; Lord and Management admins can edit entries, add new ones and upload screenshots. Starter entries live in `src/lib/handbook.ts` and are copied into the table the first time the page opens. Screenshots used by the starter guides are in `public/handbook/`.
+- The Job Radar **Follow-ups** tab lists posted comments due a check for answers: a day after posting, then every two days, up to four checks or two weeks (`FOLLOWUP_*` in `src/config/radar.ts`). Workers see only their own.
+
 ## How matching works
 
 1. The job location is geocoded. UK jobs try postcodes.io first, then OpenStreetMap Nominatim.
