@@ -226,3 +226,15 @@
     opacity: 0.35;
   }
 }
+
+/* Printing a Dispute Lab case report: only the report itself. */
+@media print {
+  body > header,
+  body > footer,
+  .site-chrome {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}

@@ -95,6 +95,11 @@ export default function SiteFooter() {
                 Guides
               </Link>
             </li>
+            <li>
+              <Link href="/dispute-lab" className="tap text-slate-400 hover:text-brand-300">
+                Dispute Lab
+              </Link>
+            </li>
           </ul>
         </div>
       </div>
