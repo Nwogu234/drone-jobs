@@ -24,6 +24,25 @@ watching it go. Everything on the site should feel like a calm, competent dispat
 | Licence cards | `PilotDirectory` | Each pilot as an ID card: regulator, licence tier, insurance, range, gear, verified stamp, gold header for Pro. |
 | Job reference | `briefReference()` | `DJ-` plus 8 characters of the brief id. Shown on the ticket, in the client email and in `/admin`. |
 
+## Every page
+
+The personality is carried by shared pieces, so a new page gets it by using them.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Desk status strip | `SiteHeader` (desktop), `MobileMenu`, `SiteFooter` | "Dispatch desk open", with the real country and city counts. |
+| Section label | `.eyebrow` (`.eyebrow-amber` on pilot pages) | Monospace label with a short lead line above every section title. |
+| Panel head | `.panel-head` | Readout strip across the top of a card saying what the card is. |
+| Hero backdrop | `HeroBackdrop` | Chart grid and glow behind a first screen. Cyan for clients, amber for pilots. |
+| Desk map on landing pages | `DispatchConsole` in `SeoLanding` | Every country, city and service page shows its own map, site and nearest cover. |
+| Rate card | `SeoLanding` price table | Service artwork thumbnail, prices in readout type. |
+| Licence preview | `LicencePreview` in `JoinForm` | The pilot's listing fills in as they type, the twin of the client's job ticket. Shown as "Issued" after sign-up. |
+| Out of range | `not-found.tsx`, `error.tsx`, `pilots/loading.tsx` | Empty scope for 404, "Signal lost" for errors, "Pulling the pilot roster" while loading. |
+| Flight line | `SiteFooter` | Dashed line across the top of the footer with a drone at the end. |
+
+Words: the pilot directory is the "pilot roster", the price guide is the "rate card", the
+compliance list is the "pre-flight checklist", home is "the desk".
+
 ## Cursor drone
 
 `CursorDrone` (in the root layout) tethers a small drone to the mouse pointer. It lags, swings and

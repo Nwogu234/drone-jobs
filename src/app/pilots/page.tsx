@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import HeroBackdrop from "@/components/HeroBackdrop";
 import PilotDirectory from "@/components/PilotDirectory";
 import { getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
@@ -45,10 +46,14 @@ export default async function PilotsPage({
       : "all";
 
   return (
-    <div className="container-page pb-10 pt-6 lg:py-14">
+    <div className="relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-96" aria-hidden="true">
+        <HeroBackdrop />
+      </div>
+    <div className="container-page relative pb-10 pt-6 lg:py-14">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow hidden sm:block">Public pilot directory</p>
+          <p className="eyebrow hidden sm:block">Pilot roster</p>
           <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-3 sm:text-4xl">
             <span className="sm:hidden">
               Licensed, insured
@@ -90,6 +95,7 @@ export default async function PilotsPage({
           initialStatus={initialStatus}
         />
       </div>
+    </div>
     </div>
   );
 }

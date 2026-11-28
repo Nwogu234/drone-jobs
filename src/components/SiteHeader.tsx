@@ -1,5 +1,6 @@
 import Link from "next/link";
 import MobileMenu from "@/components/MobileMenu";
+import { MARKET_LIST, totalCityCount } from "@/config/markets";
 import { SITE } from "@/config/site";
 
 function Logo() {
@@ -23,6 +24,18 @@ function Logo() {
 export default function SiteHeader() {
   return (
     <header className="relative z-40 border-b border-slate-800/80 bg-slate-950 sm:sticky sm:top-0 sm:bg-slate-950/85 sm:backdrop-blur">
+      {/* Desk status strip. Desktop only: phones keep the first screen for the headline. */}
+      <div className="hidden border-b border-slate-800/60 bg-slate-950 lg:block">
+        <div className="container-page flex h-7 items-center justify-between gap-4">
+          <p className="readout flex items-center gap-2 text-[11px] text-slate-400">
+            <span className="dj-blink h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            Dispatch desk open · briefs accepted 24/7
+          </p>
+          <p className="readout text-[11px] text-slate-500">
+            {MARKET_LIST.length} countries · {totalCityCount()} cities · 0% commission
+          </p>
+        </div>
+      </div>
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Link href="/" aria-label={`${SITE.name} home`} className="flex min-h-[44px] items-center">
           <Logo />

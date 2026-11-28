@@ -43,8 +43,20 @@
   .badge {
     @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium;
   }
+  /* Section label, set like a line on a flight strip. */
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-widest text-brand-400;
+    @apply font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-400;
+  }
+  .eyebrow::before {
+    content: "";
+    @apply mr-2.5 inline-block h-px w-5 bg-current align-middle opacity-70;
+  }
+  .eyebrow-amber {
+    @apply text-amber-300;
+  }
+  /* Strip across the top of a card: what the card is, in readout type. */
+  .panel-head {
+    @apply flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/50 px-5 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300;
   }
   .section-title {
     @apply text-2xl font-bold tracking-tight text-white sm:text-3xl;

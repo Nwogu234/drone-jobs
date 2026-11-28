@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import LicencePreview from "@/components/LicencePreview";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, type ServiceSlug } from "@/config/services";
 
@@ -98,13 +99,25 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
     }
   }
 
+  const licenceCard = (status: string, className: string) => (
+    <LicencePreview
+      flag={market.flag}
+      regulatorShort={market.regulatorShort}
+      status={status}
+      businessName={businessName}
+      base={city}
+      tier={certification}
+      rangeKm={radius}
+      insured={insured}
+      services={SERVICE_LIST.filter((s) => specialties.includes(s.slug)).map((s) => s.shortName)}
+      className={className}
+    />
+  );
+
   if (done) {
     return (
       <div className="card p-6 sm:p-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-2xl text-emerald-300">
-          ✓
-        </div>
-        <p className="readout-label mt-4 !text-emerald-300">Listing live</p>
+        <p className="readout-label !text-emerald-300">Listing live</p>
         <h2 className="mt-1 text-2xl font-bold text-white">You are cleared for briefs.</h2>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
           <strong className="text-white">{businessName}</strong> is now a Founding Pilot in{" "}
@@ -112,6 +125,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           {done.located ? ` (located at ${done.located})` : ""}. Matching job briefs will be emailed
           to <span className="text-white">{email}</span>.
         </p>
+        {licenceCard("Issued", "mt-5")}
         {done.settingsUrl && (
           <div className="mt-5 rounded-xl border border-brand-500/40 bg-brand-500/10 p-4">
             <p className="text-sm font-semibold text-white">Quote first with automatic bids</p>
@@ -139,6 +153,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
   return (
     <form id="join-form" onSubmit={handleSubmit} className="card scroll-mt-6 space-y-6 p-5 sm:scroll-mt-24 sm:p-7">
       <div>
+        <p className="readout-label mb-3 !text-amber-300">01 · Operator</p>
         <label htmlFor="join-country" className="label">
           Country you operate in
         </label>
@@ -224,6 +239,9 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         </div>
       </div>
 
+      <p className="readout-label !-mb-3 border-t border-dashed border-slate-800 pt-5 !text-amber-300">
+        02 · Base and range
+      </p>
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label htmlFor="join-city" className="label">
@@ -282,6 +300,9 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         </div>
       </div>
 
+      <p className="readout-label !-mb-3 border-t border-dashed border-slate-800 pt-5 !text-amber-300">
+        03 · Licence
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="join-license" className="label">
@@ -319,6 +340,9 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         </div>
       </div>
 
+      <p className="readout-label !-mb-3 border-t border-dashed border-slate-800 pt-5 !text-amber-300">
+        04 · Services and gear
+      </p>
       <fieldset>
         <legend className="label">Services you offer</legend>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -390,6 +414,9 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
           show proof to clients on request.
         </span>
       </label>
+
+      {/* The listing as clients will see it, filling in as the pilot answers. */}
+      {licenceCard("Preview", "")}
 
       {/* Honeypot field, hidden from real visitors. */}
       <div className="hidden" aria-hidden="true">
