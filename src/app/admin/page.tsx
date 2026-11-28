@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { getMarket } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
 import { isAdminAuthenticated, isAdminConfigured } from "@/lib/admin-auth";
-import { buildPilotWhatsAppMessage, buildWhatsAppLink, countryName } from "@/lib/brief-text";
+import {
+  briefReference,
+  buildPilotWhatsAppMessage,
+  buildWhatsAppLink,
+  countryName,
+} from "@/lib/brief-text";
 import { haversineKm } from "@/lib/geo";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { JobBrief, Pilot } from "@/lib/types";
@@ -116,7 +121,8 @@ function BriefCard({ brief, pilotsById }: { brief: JobBrief; pilotsById: Map<str
           </h3>
           <p className="mt-0.5 text-sm text-slate-400">
             {market?.flag ?? "🌍"} {countryName(brief.country_code)} ·{" "}
-            {urgencyLabel(brief.urgency)} · {formatDate(brief.created_at)} UTC
+            {urgencyLabel(brief.urgency)} · {formatDate(brief.created_at)} UTC ·{" "}
+            <span className="readout text-xs text-slate-300">{briefReference(brief.id)}</span>
           </p>
         </div>
         <span

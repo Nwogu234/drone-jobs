@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import DispatchConsole from "@/components/DispatchConsole";
 import QuoteWizard from "@/components/QuoteWizard";
 import { DEFAULT_MARKET, MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
@@ -31,6 +32,9 @@ export default function HomeExperience() {
   const market = MARKETS[country];
   // Set when the visitor picks a country outside the launch markets.
   const [otherName, setOtherName] = useState<string | null>(null);
+  const [otherCode, setOtherCode] = useState<string | null>(null);
+  // The job site typed into the form; the map follows it.
+  const [location, setLocation] = useState("");
 
   // Defaults to the UK, then switches to the visitor's market when we can tell.
   useEffect(() => {
@@ -49,6 +53,7 @@ export default function HomeExperience() {
 
   return (
     <section className="relative overflow-hidden border-b border-slate-800">
+      <div className="chart-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(6,182,212,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,116,144,0.14),transparent_55%)]"
         aria-hidden="true"
@@ -120,6 +125,8 @@ export default function HomeExperience() {
             country={country}
             onCountryChange={changeCountry}
             onOtherCountryChange={setOtherName}
+            onOtherCodeChange={setOtherCode}
+            onLocationChange={setLocation}
             heading={`Get 3 quotes in ${market.name}`}
           />
           <p className="mt-3 text-center text-xs text-slate-500">
@@ -129,34 +136,30 @@ export default function HomeExperience() {
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:border-0 sm:bg-transparent lg:mt-7">
-            <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                {otherName ? "Pilots" : "Regulator"}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-white">
-                {otherName ? "Licensed for commercial work" : market.regulator}
-              </dd>
-            </div>
-            <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Insurance
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-white">
-                {otherName ? "Commercial liability cover" : market.insurance}
-              </dd>
-            </div>
-            <div className="bg-slate-900 p-3.5 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-900/60">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                {otherName ? `Pricing in ${otherName}` : "Roof inspection from"}
-              </dt>
-              <dd className="mt-1 text-sm font-semibold text-white">
-                {otherName
-                  ? "Quote on request"
-                  : formatPriceRange("roof-inspection", country).split(" to ")[0]}
-              </dd>
-            </div>
-          </dl>
+          <div className="lg:mt-7">
+            <DispatchConsole
+              market={otherName ? undefined : market}
+              otherCode={otherCode ?? undefined}
+              otherName={otherName ?? undefined}
+              location={location}
+              readouts={
+                otherName
+                  ? [
+                      { label: "Pilots", value: "Licensed for commercial work" },
+                      { label: "Insurance", value: "Commercial liability cover" },
+                      { label: `Pricing in ${otherName}`, value: "Quote on request" },
+                    ]
+                  : [
+                      { label: "Regulator", value: market.regulator },
+                      { label: "Insurance", value: market.insurance },
+                      {
+                        label: "Roof inspection from",
+                        value: formatPriceRange("roof-inspection", country).split(" to ")[0],
+                      },
+                    ]
+              }
+            />
+          </div>
 
           <div className={otherName ? "hidden" : "mt-6"}>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">

@@ -12,6 +12,7 @@ import {
 } from "@/lib/email";
 import { geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { briefReference } from "@/lib/brief-text";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Pilot } from "@/lib/types";
 import { cleanMultiline, cleanString, isEmail, normalizePhone } from "@/lib/validation";
@@ -148,6 +149,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       briefId: brief.id,
+      reference: briefReference(brief.id),
+      confirmationSent: Boolean(outcomes[matches.length]?.ok),
       matched: matches.length,
       usedFallback,
       handMatch: !market,
@@ -159,6 +162,6 @@ export async function POST(request: Request) {
       return fail("Quote requests are not switched on yet. Please try again shortly.", 503);
     }
     console.error("[briefs] failed to save brief", error);
-    return fail("Something went wrong saving your brief. Please try again.", 500);
+    return fail("Your brief was not saved. Try again.", 500);
   }
 }

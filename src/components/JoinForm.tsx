@@ -87,7 +87,7 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         | { ok?: boolean; error?: string; located?: string }
         | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Something went wrong. Please try again.");
+        setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
       setDone({ located: data.located });
@@ -104,7 +104,8 @@ export default function JoinForm({ initialCountry = "uk" }: { initialCountry?: M
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-2xl text-emerald-300">
           ✓
         </div>
-        <h2 className="mt-4 text-2xl font-bold text-white">You are in. Welcome aboard.</h2>
+        <p className="readout-label mt-4 !text-emerald-300">Listing live</p>
+        <h2 className="mt-1 text-2xl font-bold text-white">You are cleared for briefs.</h2>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
           <strong className="text-white">{businessName}</strong> is now a Founding Pilot in{" "}
           {market.nameInSentence}, covering {radius} km around {city}

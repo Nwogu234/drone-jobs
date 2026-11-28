@@ -152,6 +152,6 @@ export async function POST(request: Request) {
       return fail("Pilot signups are not switched on yet. Please try again shortly.", 503);
     }
     console.error("[pilots] failed to save pilot", error);
-    return fail("Something went wrong saving your listing. Please try again.", 500);
+    return fail("Your listing was not saved. Try again.", 500);
   }
 }

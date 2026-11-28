@@ -19,6 +19,11 @@ export function serviceName(slug: string): string {
   return getService(slug)?.name ?? slug;
 }
 
+/** Short job reference shown to the client and in /admin, e.g. DJ-1A2B3C4D. */
+export function briefReference(id: string): string {
+  return `DJ-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+}
+
 export function countryName(code: string): string {
   return anyCountryName(code);
 }

@@ -56,6 +56,39 @@
   .section-pad {
     @apply py-6 sm:py-10;
   }
+  /* Instrument-style readout: coordinates, distances, prices, references. */
+  .readout {
+    @apply font-mono uppercase tracking-wider tabular-nums;
+  }
+  .readout-label {
+    @apply font-mono text-[11px] font-medium uppercase tracking-widest text-slate-500;
+  }
+  /* Faint aeronautical chart grid, fading out towards the edges. */
+  .chart-grid {
+    background-image:
+      linear-gradient(to right, rgba(34, 211, 238, 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(34, 211, 238, 0.07) 1px, transparent 1px);
+    background-size: 40px 40px;
+    -webkit-mask-image: radial-gradient(ellipse at 30% 20%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 30% 20%, #000 20%, transparent 75%);
+  }
+  /* Tear-off edge for the job ticket. */
+  .ticket {
+    @apply relative rounded-xl border border-dashed border-slate-700 bg-slate-950/60;
+  }
+  .ticket::before,
+  .ticket::after {
+    content: "";
+    @apply absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border border-dashed border-slate-700 bg-slate-900;
+  }
+  .ticket::before {
+    left: -9px;
+    clip-path: inset(0 0 0 50%);
+  }
+  .ticket::after {
+    right: -9px;
+    clip-path: inset(0 50% 0 0);
+  }
   .prose-link {
     @apply text-brand-300 underline decoration-brand-500/40 underline-offset-2 hover:text-brand-200;
   }
@@ -70,5 +103,80 @@
   .text-\[11px\] {
     font-size: 0.875rem;
     line-height: 1.25rem;
+  }
+}
+
+/* Motion. Everything here is decoration and switches off on request. */
+@keyframes dj-ping {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes dj-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes dj-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes dj-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes dj-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dj-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dj-ping 2.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+.dj-dash {
+  animation: dj-dash 1.2s linear infinite;
+}
+.dj-rise {
+  animation: dj-rise 0.35s ease-out both;
+}
+.dj-blink {
+  animation: dj-blink 1.8s ease-in-out infinite;
+}
+.dj-sweep {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: dj-sweep 3.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .dj-ping,
+  .dj-dash,
+  .dj-rise,
+  .dj-blink,
+  .dj-sweep {
+    animation: none;
+  }
+  .dj-ping {
+    opacity: 0.35;
   }
 }

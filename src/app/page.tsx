@@ -3,6 +3,7 @@ import Link from "next/link";
 import FoundingBanner from "@/components/FoundingBanner";
 import HomeExperience from "@/components/HomeExperience";
 import JsonLd from "@/components/JsonLd";
+import ServiceArt from "@/components/ServiceArt";
 import { MARKET_LIST, totalCityCount } from "@/config/markets";
 import { SERVICE_LIST } from "@/config/services";
 import { SITE, absoluteUrl } from "@/config/site";
@@ -15,16 +16,16 @@ export const metadata: Metadata = {
 
 const HOW_IT_WORKS = [
   {
-    title: "Post one brief",
-    body: "Tell us the service, the site location and how soon you need it. It takes about a minute.",
+    title: "Send one brief",
+    body: "Service, site and timing. About a minute. It builds your job ticket as you go.",
   },
   {
-    title: "We match local pilots",
-    body: "Your brief goes to licensed, insured pilots whose travel radius covers your site.",
+    title: "We dispatch it",
+    body: "It goes to licensed, insured pilots whose range covers your site. If none do, the nearest get it.",
   },
   {
-    title: "Compare quotes, pay direct",
-    body: "Pilots reply to you directly. Pick the best quote and pay the pilot. We take 0% commission.",
+    title: "Pilots quote you direct",
+    body: "Compare the quotes, pick one, pay the pilot. We take 0% commission.",
   },
 ];
 
@@ -56,8 +57,8 @@ export default function HomePage() {
         <ol className="mt-8 grid gap-5 md:grid-cols-3">
           {HOW_IT_WORKS.map((item, index) => (
             <li key={item.title} className="card p-6">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-500/15 text-sm font-bold text-brand-300">
-                {index + 1}
+              <span className="readout text-sm font-semibold text-brand-300">
+                Step {String(index + 1).padStart(2, "0")}
               </span>
               <h3 className="mt-4 text-lg font-semibold text-white">{item.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-400">{item.body}</p>
@@ -71,25 +72,27 @@ export default function HomePage() {
         <h2 className="section-title mt-2">Commercial drone services you can book</h2>
         <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {SERVICE_LIST.map((service) => (
-            <article key={service.slug} className="card flex flex-col p-4 sm:p-6">
-              <div className="flex items-center gap-3 sm:block">
-                <span className="text-2xl sm:text-3xl" aria-hidden="true">
-                  {service.icon}
-                </span>
-                <h3 className="text-base font-semibold text-white sm:mt-3 sm:text-lg">
+            <article key={service.slug} className="card flex flex-col overflow-hidden p-4 sm:p-0">
+              <ServiceArt
+                slug={service.slug}
+                className="hidden aspect-[16/9] w-full border-b border-slate-800 sm:block"
+              />
+              <div className="flex items-center gap-3 sm:block sm:px-6 sm:pt-5">
+                <ServiceArt slug={service.slug} className="h-12 w-16 shrink-0 rounded-lg sm:hidden" />
+                <h3 className="text-base font-semibold text-white sm:text-lg">
                   <span className="sm:hidden">{service.shortName}</span>
                   <span className="hidden sm:inline">{service.name}</span>
                 </h3>
               </div>
-              <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-slate-400 sm:block">
+              <p className="mt-2 hidden flex-1 px-6 text-sm leading-relaxed text-slate-400 sm:block">
                 {service.summary}
               </p>
-              <p className="mt-2 text-sm text-slate-400 sm:mt-4 sm:text-xs sm:text-slate-500">
+              <p className="mt-2 text-sm text-slate-400 sm:mt-4 sm:px-6 sm:text-xs sm:text-slate-500">
                 {service.typicalTurnaround}
               </p>
               <Link
                 href={`/uk/london/${service.slug}`}
-                className="prose-link tap text-sm sm:mt-3"
+                className="prose-link tap text-sm sm:mt-3 sm:block sm:px-6 sm:pb-6"
               >
                 {service.shortName} pricing guide
               </Link>

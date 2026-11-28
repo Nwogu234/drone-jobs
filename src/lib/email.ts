@@ -1,7 +1,7 @@
 import { SITE, absoluteUrl } from "@/config/site";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
-import { countryName, serviceName } from "@/lib/brief-text";
+import { briefReference, countryName, serviceName } from "@/lib/brief-text";
 import type { JobBrief, Pilot } from "@/lib/types";
 import { escapeHtml } from "@/lib/validation";
 
@@ -129,7 +129,8 @@ type BriefForEmail = Pick<
   | "service_slug"
   | "urgency"
   | "project_details"
->;
+> &
+  Partial<Pick<JobBrief, "id">>;
 
 export function pilotAlertEmail(
   brief: BriefForEmail,
@@ -141,7 +142,7 @@ export function pilotAlertEmail(
   const country = countryName(brief.country_code);
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
   const distance = `${Math.round(distanceKm)} km from your base`;
-  const subject = `New ${service} lead in ${brief.job_location_query}`;
+  const subject = `New brief: ${service} in ${brief.job_location_query}`;
 
   const rows = [
     row("Service", escapeHtml(service)),
@@ -158,9 +159,9 @@ export function pilotAlertEmail(
     : "";
 
   const html = layout(
-    `New job brief: ${service}`,
+    `New brief: ${service}`,
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
-     <p style="margin:0 0 12px;">A client has just asked for quotes and you match the job. The first pilots to reply usually win the work, so reply as soon as you can.</p>
+     <p style="margin:0 0 12px;">A client has asked for quotes and you match the job. First replies usually win the work. Reply as soon as you can.</p>
      ${fallbackNote}
      ${table(rows)}
      <p style="margin:0 0 16px;">
@@ -196,7 +197,7 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
   const service = serviceName(brief.service_slug);
   const market = getMarket(brief.country_code);
   const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
-  const subject = `We have your drone brief: ${service} in ${brief.job_location_query}`;
+  const subject = `Brief received: ${service} in ${brief.job_location_query}`;
 
   const status =
     matchedCount > 0
@@ -206,6 +207,7 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
         : `${escapeHtml(countryName(brief.country_code))} is outside the countries where we match automatically, so we are checking our network for a licensed, insured pilot who is based near ${escapeHtml(brief.job_location_query)} or can travel there. We will email you with what we find.`;
 
   const rows = [
+    ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
     row("Service", escapeHtml(service)),
     row("Location", `${escapeHtml(brief.job_location_query)}, ${escapeHtml(countryName(brief.country_code))}`),
     row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
@@ -222,7 +224,7 @@ export function clientConfirmationEmail(brief: BriefForEmail, matchedCount: numb
     : "";
 
   const html = layout(
-    market ? "Your brief is with local drone pilots" : "We are checking our pilot network for you",
+    market ? "Brief received" : "Brief received. We are checking our network",
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
      <p style="margin:0 0 12px;">${status}</p>
      ${table(rows)}
@@ -255,7 +257,7 @@ export function pilotWelcomeEmail(
 ): EmailMessage {
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
   const country = countryName(pilot.country_code);
-  const subject = `Welcome to ${SITE.name}: your Founding Pilot listing is live`;
+  const subject = `Listing live: you are cleared for briefs on ${SITE.name}`;
 
   const html = layout(
     "Your Founding Pilot listing is live",

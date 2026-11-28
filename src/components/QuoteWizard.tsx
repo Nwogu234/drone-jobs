@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import DispatchResult from "@/components/DispatchResult";
+import JobTicket from "@/components/JobTicket";
+import ServiceArt from "@/components/ServiceArt";
 import { OTHER_COUNTRIES, getOtherCountry } from "@/config/countries";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import {
@@ -18,6 +21,10 @@ interface QuoteWizardProps {
   onCountryChange?: (code: MarketCode) => void;
   /** Called with the country name when one outside the launch markets is chosen, else null. */
   onOtherCountryChange?: (name: string | null) => void;
+  /** Called with the ISO code of that country, else null. */
+  onOtherCodeChange?: (code: string | null) => void;
+  /** Called as the job site is typed, so the hero map can follow it. */
+  onLocationChange?: (location: string) => void;
   initialService?: ServiceSlug;
   /** Pre-filled city or postcode. */
   initialLocation?: string;
@@ -31,7 +38,19 @@ interface SubmitResult {
   matched: number;
   usedFallback: boolean;
   handMatch: boolean;
+  /** Job reference shown on the ticket, e.g. DJ-1A2B3C4D. */
+  reference: string;
+  confirmationSent: boolean;
 }
+
+/** Short timing labels for the job ticket. */
+const WHEN_LABELS: Record<UrgencyValue, string> = {
+  asap: "Within 48 hours",
+  "this-week": "This week",
+  "two-weeks": "Within 2 weeks",
+  "this-month": "Within a month",
+  flexible: "Flexible",
+};
 
 const STEPS = ["Country", "Service", "Location", "Contact"] as const;
 
@@ -39,6 +58,8 @@ export default function QuoteWizard({
   country,
   onCountryChange,
   onOtherCountryChange,
+  onOtherCodeChange,
+  onLocationChange,
   initialService,
   initialLocation,
   initialStep,
@@ -64,6 +85,14 @@ export default function QuoteWizard({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  // Bring the dispatch log into view once the brief is sent.
+  useEffect(() => {
+    if (!result) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [result]);
 
   // Follow the parent country switcher when it changes.
   useEffect(() => {
@@ -77,9 +106,14 @@ export default function QuoteWizard({
   const market = MARKETS[marketCode];
   const otherCountry = isOther ? getOtherCountry(otherCode) : undefined;
   const otherName = otherCountry?.name ?? null;
+  const otherIso = otherCountry?.code ?? null;
   useEffect(() => {
     onOtherCountryChange?.(otherName);
-  }, [otherName, onOtherCountryChange]);
+    onOtherCodeChange?.(otherIso);
+  }, [otherName, otherIso, onOtherCountryChange, onOtherCodeChange]);
+  useEffect(() => {
+    onLocationChange?.(location);
+  }, [location, onLocationChange]);
   const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
   const countryInSentence = isOther ? countryLabel : market.nameInSentence;
   const selectedService = service ? SERVICES[service] : undefined;
@@ -160,69 +194,90 @@ export default function QuoteWizard({
         }),
       });
       const data = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean; handMatch?: boolean }
+        | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean; handMatch?: boolean; reference?: string; confirmationSent?: boolean }
         | null;
       if (!response.ok || !data?.ok) {
         if (data?.field === "location") setStep(3);
-        setError(data?.error ?? "Something went wrong. Please try again.");
+        setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
       setResult({
         matched: data.matched ?? 0,
         usedFallback: Boolean(data.usedFallback),
         handMatch: Boolean(data.handMatch),
+        reference: data.reference ?? "",
+        confirmationSent: Boolean(data.confirmationSent),
       });
     } catch {
-      setError("We could not reach the server. Check your connection and try again.");
+      setError("No connection to dispatch. Check your signal and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  const ticketFields = [
+    { label: "Service", value: selectedService?.shortName ?? "" },
+    { label: "When", value: step >= 3 || result ? WHEN_LABELS[urgency] : "" },
+    {
+      label: "Site",
+      value: location.trim() ? `${location.trim()}, ${countryLabel}` : isOther && !otherCountry ? "" : countryLabel,
+    },
+    { label: "Estimate", value: estimate ?? (isOther && service ? "Quote on request" : "") },
+  ];
+
   if (result) {
+    const site = location.trim();
+    const pilotWord = `${result.matched} pilot${result.matched === 1 ? "" : "s"}`;
+    const lines = result.handMatch
+      ? [
+          "Brief received.",
+          `${countryLabel} is outside automatic matching. We are checking our network for a licensed, insured pilot near ${site} or able to travel there.`,
+          "We will email you with what we find.",
+        ]
+      : result.matched > 0 && !result.usedFallback
+        ? [
+            "Brief sent.",
+            `${pilotWord} notified near ${site}.`,
+            "First reply usually within 30 minutes in working hours. Pilots contact you directly.",
+          ]
+        : result.matched > 0
+          ? [
+              "Brief sent.",
+              `No pilot covers ${site} yet, so the ${result.matched === 1 ? "nearest pilot was" : `${result.matched} nearest pilots were`} notified.`,
+              "They contact you directly. Replies can take longer when a pilot has to travel.",
+            ]
+          : [
+              "Brief received.",
+              `No pilot is listed near ${site} yet. We are hand-picking ${market.regulatorShort} licensed pilots for you.`,
+              "We will introduce them to you by email.",
+            ];
     return (
-      <div id={id} className="card scroll-mt-24 p-6 sm:p-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-2xl text-emerald-300">
-          ✓
+      <div id={id} ref={resultRef} className="card scroll-mt-24 p-5 sm:p-7">
+        <p className="readout-label !text-brand-300">Dispatch log</p>
+        <div className="mt-4">
+          <DispatchResult lines={lines} pilots={result.handMatch ? 0 : result.matched} />
         </div>
-        <h2 className="mt-4 text-2xl font-bold text-white">Your brief is on its way</h2>
-        <p className="mt-3 text-sm leading-relaxed text-slate-300">
-          {result.handMatch ? (
+        <JobTicket reference={result.reference || "Sent"} fields={ticketFields} className="mt-6" />
+        <p className="mt-4 text-sm leading-relaxed text-slate-400">
+          {result.confirmationSent ? (
             <>
-              {countryLabel} is outside the countries where we match automatically, so we are
-              checking our network for a licensed, insured pilot who is based near {location} or
-              can travel there. We will email you with what we find.
-            </>
-          ) : result.matched > 0 ? (
-            <>
-              We sent your {selectedService?.shortName.toLowerCase()} brief to{" "}
-              <strong className="text-white">
-                {result.matched} licensed pilot{result.matched === 1 ? "" : "s"}
-              </strong>{" "}
-              {result.usedFallback ? "nearest to" : "covering"} {location}. They will contact you
-              directly with quotes.
+              Confirmation sent to <span className="text-slate-200">{email}</span>.
             </>
           ) : (
-            <>
-              We have your brief and are hand-picking {market.regulatorShort} licensed pilots who
-              can cover {location}. We will introduce them to you by email.
-            </>
-          )}
-        </p>
-        <p className="mt-3 text-sm text-slate-400">
-          A confirmation is on its way to <span className="text-slate-200">{email}</span>. The
-          service is free for clients, and you pay your chosen pilot directly.
+            <>Keep your job reference. Quote it if you contact us about this brief.</>
+          )}{" "}
+          Free for clients. You pay your chosen pilot directly.
         </p>
         <button
           type="button"
-          className="btn-secondary mt-6"
+          className="btn-secondary mt-5"
           onClick={() => {
             setResult(null);
             setStep(2);
             setDetails("");
           }}
         >
-          Post another brief
+          Send another brief
         </button>
       </div>
     );
@@ -344,9 +399,7 @@ export default function QuoteWizard({
                     }`}
                   >
                     <span className="flex items-center gap-3">
-                      <span className="text-lg" aria-hidden="true">
-                        {s.icon}
-                      </span>
+                      <ServiceArt slug={s.slug} className="h-9 w-12 shrink-0 rounded-md" />
                       <span className="text-sm font-medium text-slate-100">{s.name}</span>
                     </span>
                     <span className="shrink-0 text-xs text-slate-400">
@@ -358,17 +411,11 @@ export default function QuoteWizard({
                 );
               })}
             </div>
-            {selectedService && estimate && (
-              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
-                  Instant estimate for {market.name}
-                </p>
-                <p className="mt-1 text-2xl font-bold text-white">{estimate}</p>
-                <p className="mt-1 text-xs text-slate-300">
-                  Typical price for a single-site {selectedService.shortName.toLowerCase()}.{" "}
-                  {selectedService.typicalTurnaround}. Your quotes will be exact.
-                </p>
-              </div>
+            {selectedService && (
+              <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                {estimate ? "Typical single-site price. " : ""}
+                {selectedService.typicalTurnaround}. Your quotes will be exact.
+              </p>
             )}
           </fieldset>
         )}
@@ -437,11 +484,6 @@ export default function QuoteWizard({
 
         {step === 4 && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 text-sm text-slate-300">
-              <span className="font-semibold text-white">{selectedService?.shortName}</span> in{" "}
-              <span className="font-semibold text-white">{location}</span>, {countryLabel}
-              {estimate && <span className="text-slate-400"> · est. {estimate}</span>}
-            </div>
             <div>
               <label htmlFor={`${id}-name`} className="label">
                 Your name
@@ -509,6 +551,8 @@ export default function QuoteWizard({
         )}
       </div>
 
+      <JobTicket reference="Draft" fields={ticketFields} className="mt-5" />
+
       {error && (
         <p role="alert" className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
           {error}
@@ -529,7 +573,7 @@ export default function QuoteWizard({
           </button>
         ) : (
           <button key="submit" type="submit" className="btn-primary" disabled={submitting}>
-            {submitting ? "Matching pilots..." : "Get my 3 quotes"}
+            {submitting ? "Dispatching..." : "Send my brief"}
           </button>
         )}
       </div>

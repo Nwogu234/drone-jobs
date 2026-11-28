@@ -84,3 +84,15 @@ Flags recorded with reasons:
 ## Country picker (changed 2026-11-28)
 
 The 8 country buttons were replaced with one native select so the list can grow to any number of countries. It is pre-set to the visitor's detected market, groups the launch markets first ("Instant matching") and every other country below ("we check our network"), and uses the phone's own picker (16px text, 48px tall). Other countries show "Quote on request" instead of prices because there is no local price guide. The desktop hero's row of country pills was removed for the same reason.
+
+## Dispatch desk personality (added 2026-11-28)
+
+See `design/voice.md` for the full direction. Phone decisions:
+
+- **First screen is unchanged**: headline, one line, one button. The dispatch desk map is not a hero image on phones. It sits below the quote wizard, 256px tall.
+- **Nearest cover** is a text line under the map on phones, because the on-map panel would cover the country outline at 375px.
+- **Job ticket** sits inside the wizard above the Continue button, two columns, values wrap instead of truncating. It replaces the estimate box and the step 4 summary, so the wizard is no taller than before.
+- **Dispatch log** scrolls into view after sending. Motion switches off under reduced motion.
+- **Service artwork** is a 64x48 thumbnail in the compact phone cards and a full banner from 640px up.
+- **Licence cards**: the round verified stamp is desktop only. Phones show the plain "Verified" badge so the text stays at 14px.
+- Check after these changes: **0 FAIL, 6 FLAG**, the same six flags with the same reasons as above.
