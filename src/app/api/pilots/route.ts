@@ -4,6 +4,7 @@ import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
 import { adminNotificationEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
 import { FOUNDING_WELCOME_CREDITS, WELCOME_CREDITS } from "@/config/credits";
+import { TEST_PREFIX } from "@/config/test-data";
 import { SITE } from "@/config/site";
 import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
 import { addCredits } from "@/lib/credits";
@@ -118,7 +119,8 @@ export async function POST(request: Request) {
     const { count: existing } = await supabase
       .from("pilots")
       .select("id", { count: "exact", head: true })
-      .eq("country_code", market.code);
+      .eq("country_code", market.code)
+      .not("business_name", "ilike", `${TEST_PREFIX}%`);
     // A pilot who claims a pre-built profile always gets the founder offer.
     const prospectId = verifyProspectToken(body.claim_token);
     const isFounding = Boolean(prospectId) || (existing ?? 0) < SITE.foundingSpotsPerCountry;

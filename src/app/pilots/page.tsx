@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { isTestName } from "@/config/test-data";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import PilotDirectory from "@/components/PilotDirectory";
 import { getMarket } from "@/config/markets";
@@ -29,7 +30,8 @@ async function loadPilots(): Promise<PublicPilot[]> {
     console.error("[pilots] failed to load directory:", error.message);
     return [];
   }
-  return (data ?? []) as unknown as PublicPilot[];
+  // Pilots made by outside testers never show to real visitors.
+  return ((data ?? []) as unknown as PublicPilot[]).filter((p) => !isTestName(p.business_name));
 }
 
 export default async function PilotsPage({
