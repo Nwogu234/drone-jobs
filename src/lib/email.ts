@@ -1,5 +1,5 @@
 import { SITE, absoluteUrl } from "@/config/site";
-import { JOB_CREDIT_EXPIRY_MONTHS } from "@/config/credits";
+import { JOB_CREDIT_EXPIRY_MONTHS, LAUNCH_OFFER_DAYS } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
 import { briefReference, briefServiceLabel, countryName, serviceName } from "@/lib/brief-text";
@@ -140,9 +140,20 @@ type BriefForEmail = Pick<
 export function pilotAlertEmail(
   brief: BriefForEmail,
   pilot: Pick<Pilot, "email" | "contact_name">,
-  info: { distanceKm: number; outsideRadius: boolean; jobUrl: string; credits: number; missedAutoBid: boolean },
+  info: {
+    distanceKm: number;
+    outsideRadius: boolean;
+    jobUrl: string;
+    credits: number;
+    missedAutoBid: boolean;
+    /** First alert: the Founders' launch deal just opened, e.g. "4 months of Pro for £29". */
+    launchDeal?: string | null;
+  },
 ): EmailMessage {
   const service = briefServiceLabel(brief);
+  const launchLine = info.launchDeal
+    ? `Your first job alert unlocks the Founders' launch deal: ${info.launchDeal}, paid once. It is open for the next ${LAUNCH_OFFER_DAYS} days only. Open the job to see it.`
+    : "";
   const country = countryName(brief.country_code);
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
   const distance = `${Math.round(info.distanceKm)} km from your base`;
@@ -174,6 +185,7 @@ export function pilotAlertEmail(
      <p style="margin:0 0 16px;">
        <a href="${escapeHtml(info.jobUrl)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">See the job and quote</a>
      </p>
+     ${launchLine ? `<p style="margin:0 0 12px;padding:10px 12px;background:#fef3c7;border-radius:8px;color:#78350f;">${escapeHtml(launchLine)}</p>` : ""}
      <p style="margin:0;color:#64748b;">When you quote, the client gets your price straight away and you get their contact details. 0% commission: the client pays you directly.</p>`,
   );
 
@@ -189,6 +201,8 @@ export function pilotAlertEmail(
     `To quote: ${info.credits} credits`,
     "",
     `See the job and quote: ${info.jobUrl}`,
+    "",
+    launchLine,
   ]
     .filter((line, index, all) => !(line === "" && all[index - 1] === ""))
     .join("\n");

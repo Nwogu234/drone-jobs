@@ -22,6 +22,11 @@ export interface Pilot {
   whatsapp_opt_in?: boolean | null;
   whatsapp_opt_in_at?: string | null;
   stripe_customer_id?: string | null;
+  /** Founders' launch deal: the 7-day window starts at the first job alert. */
+  launch_offer_starts_at?: string | null;
+  launch_offer_used_at?: string | null;
+  /** Pro paid up front (launch deal) runs until this date. */
+  pro_until?: string | null;
 }
 
 /** Columns of the public pilot_directory view (see supabase/schema.sql). */

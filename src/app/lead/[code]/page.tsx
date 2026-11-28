@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import LaunchOffer from "@/components/LaunchOffer";
 import CreditJobOffer from "@/components/CreditJobOffer";
 import TakeFreeJob from "@/components/TakeFreeJob";
 import JobTicket from "@/components/JobTicket";
@@ -8,7 +9,10 @@ import LeadQuote from "@/components/LeadQuote";
 import {
   CREDIT_PACKS,
   JOB_CREDIT_BONUS,
+  LAUNCH_OFFER_MONTHS,
   MAX_QUOTES_PER_JOB,
+  PRO_MONTHLY_CREDITS,
+  launchOfferDeadline,
   formatAmount,
   marketPricing,
   quoteCost,
@@ -85,6 +89,7 @@ export default async function LeadPage({
       ? Math.round(haversineKm({ latitude: brief.latitude, longitude: brief.longitude }, pilot))
       : null;
   const pricing = marketPricing(pilot.country_code);
+  const launchDeadline = launchOfferDeadline(pilot);
   const ageMinutes = Math.max(0, Math.round((Date.now() - new Date(brief.created_at).getTime()) / 60000));
   const age =
     ageMinutes < 1 ? "just now" : ageMinutes < 60 ? `${ageMinutes} min ago` : ageMinutes < 1440 ? `${Math.round(ageMinutes / 60)} h ago` : `${Math.round(ageMinutes / 1440)} days ago`;
@@ -208,6 +213,16 @@ export default async function LeadPage({
         </div>
 
         <aside className="space-y-4">
+          {launchDeadline && (
+            <LaunchOffer
+              code={params.code}
+              deadline={launchDeadline}
+              price={formatAmount(pricing.proMonthly, pilot.country_code)}
+              months={LAUNCH_OFFER_MONTHS}
+              creditsPerMonth={PRO_MONTHLY_CREDITS}
+              stripeReady={isStripeConfigured()}
+            />
+          )}
           <JobAlertsPrompt code={params.code} />
           <div className="card p-5 text-sm leading-relaxed text-slate-400">
             <p className="readout-label">How quoting works</p>

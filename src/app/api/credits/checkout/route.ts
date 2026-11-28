@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
-import { marketPricing, packPrice } from "@/config/credits";
+import { LAUNCH_OFFER_MONTHS, launchOfferDeadline, marketPricing, packPrice } from "@/config/credits";
 import { absoluteUrl } from "@/config/site";
 import { pilotFromAuth } from "@/lib/bids";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { createBillingPortal, createCreditCheckout, createProCheckout, isStripeConfigured } from "@/lib/stripe";
+import {
+  createBillingPortal,
+  createCreditCheckout,
+  createLaunchCheckout,
+  createProCheckout,
+  isStripeConfigured,
+} from "@/lib/stripe";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -15,7 +21,7 @@ function fail(message: string, status: number) {
 
 /**
  * Starts a Stripe payment: a credit pack (`pack`), Pro Verified (`pro`), or
- * the billing portal for an existing Pro pilot (`portal`). Returns the Stripe URL.
+ * the Founders' launch deal (`launch`), the billing portal for an existing Pro pilot (`portal`). Returns the Stripe URL.
  */
 export async function POST(request: Request) {
   if (!rateLimit(`checkout:${clientIp(request)}`, 15, 10 * 60 * 1000)) return fail("Too many requests.", 429);
@@ -44,6 +50,18 @@ export async function POST(request: Request) {
     if (body.kind === "portal") {
       if (!pilot.stripe_customer_id) return fail("No Pro subscription found.", 404);
       url = await createBillingPortal(pilot.stripe_customer_id, back);
+    } else if (body.kind === "launch") {
+      if (!launchOfferDeadline(pilot)) return fail("This offer has ended.", 410);
+      url = await createLaunchCheckout({
+        pilotId: pilot.id,
+        email: pilot.email,
+        customerId: pilot.stripe_customer_id ?? null,
+        months: LAUNCH_OFFER_MONTHS,
+        amount: pricing.proMonthly,
+        currency: pricing.currency,
+        successUrl: `${back}?paid=pro`,
+        cancelUrl: back,
+      });
     } else if (body.kind === "pro") {
       url = await createProCheckout({
         pilotId: pilot.id,

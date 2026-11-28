@@ -125,3 +125,28 @@ export function jobCreditExpiry(from: Date = new Date()): string {
   d.setUTCMonth(d.getUTCMonth() + JOB_CREDIT_EXPIRY_MONTHS);
   return d.toISOString();
 }
+
+/**
+ * Founders' launch deal: LAUNCH_OFFER_MONTHS of Pro Verified for the price of
+ * one month, paid once, with PRO_MONTHLY_CREDITS each month. A pilot can take
+ * it within LAUNCH_OFFER_DAYS of their first job alert. The deadline is fixed
+ * per pilot and never resets (no fake countdowns).
+ */
+export const LAUNCH_OFFER_MONTHS = 4;
+export const LAUNCH_OFFER_DAYS = 7;
+
+export function launchOfferDeadline(pilot: {
+  launch_offer_starts_at?: string | null;
+  launch_offer_used_at?: string | null;
+  is_pro?: boolean | null;
+}): string | null {
+  if (!pilot.launch_offer_starts_at || pilot.launch_offer_used_at || pilot.is_pro) return null;
+  const deadline = Date.parse(pilot.launch_offer_starts_at) + LAUNCH_OFFER_DAYS * 24 * 60 * 60 * 1000;
+  return deadline > Date.now() ? new Date(deadline).toISOString() : null;
+}
+
+export function addMonths(from: Date | string, months: number): Date {
+  const d = new Date(from);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d;
+}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { PRO_MONTHLY_CREDITS, jobCreditExpiry } from "@/config/credits";
+import { LAUNCH_OFFER_MONTHS, PRO_MONTHLY_CREDITS, addMonths, jobCreditExpiry } from "@/config/credits";
 import { addCredits } from "@/lib/credits";
 import { verifyStripeSignature } from "@/lib/stripe";
 import { getServiceClient } from "@/lib/supabase";
@@ -80,6 +80,29 @@ export async function POST(request: Request) {
       if (!pilotId || !UUID.test(pilotId)) return NextResponse.json({ received: true });
       if (object.customer) {
         await supabase.from("pilots").update({ stripe_customer_id: object.customer }).eq("id", pilotId);
+      }
+      if (object.metadata?.kind === "launch" && object.payment_status === "paid") {
+        const { data: current } = await supabase.from("pilots").select("pro_until").eq("id", pilotId).maybeSingle();
+        // Paid twice by mistake? Extend from the current end rather than overlap.
+        const start =
+          current?.pro_until && Date.parse(current.pro_until as string) > Date.now() ? (current.pro_until as string) : new Date();
+        const added = await addCredits(supabase, {
+          pilotId,
+          delta: PRO_MONTHLY_CREDITS,
+          reason: "pro_monthly",
+          externalRef: `launch:${object.id}:1`,
+          note: "Founders' launch deal, month 1",
+        });
+        if (added) {
+          await supabase
+            .from("pilots")
+            .update({
+              is_pro: true,
+              pro_until: addMonths(start, LAUNCH_OFFER_MONTHS).toISOString(),
+              launch_offer_used_at: new Date().toISOString(),
+            })
+            .eq("id", pilotId);
+        }
       }
       if (object.metadata?.kind === "credits" && object.payment_status === "paid") {
         const credits = Math.round(Number(object.metadata.credits));

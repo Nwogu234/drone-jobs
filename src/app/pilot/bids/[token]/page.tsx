@@ -3,10 +3,13 @@ import Link from "next/link";
 import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import LaunchOffer from "@/components/LaunchOffer";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
 import {
   CREDIT_PACKS,
   JOB_CREDIT_EXPIRY_MONTHS,
+  LAUNCH_OFFER_MONTHS,
+  launchOfferDeadline,
   PRO_MONTHLY_CREDITS,
   QUOTE_COST,
   formatAmount,
@@ -89,6 +92,7 @@ export default async function PilotBidsPage({
   const nextExpiry = expiry?.upcoming[0];
   const expiringCredits = Math.min(balance, expiry?.upcoming.reduce((sum, u) => sum + u.credits, 0) ?? 0);
   const pricing = marketPricing(pilot.country_code);
+  const launchDeadline = launchOfferDeadline(pilot);
   const bids = (bidRows ?? []) as Bid[];
   const briefIds = bids.map((b) => b.brief_id);
   const { data: briefRows } = briefIds.length
@@ -179,11 +183,32 @@ export default async function PilotBidsPage({
                   credits: p.credits,
                   price: formatAmount(pricing.packs[i], pilot.country_code),
                 }))}
-                pro={{ price: formatAmount(pricing.proMonthly, pilot.country_code), credits: PRO_MONTHLY_CREDITS }}
-                isPro={Boolean(pilot.is_pro && pilot.stripe_customer_id)}
+                pro={
+                  pilot.pro_until
+                    ? undefined
+                    : { price: formatAmount(pricing.proMonthly, pilot.country_code), credits: PRO_MONTHLY_CREDITS }
+                }
+                isPro={Boolean(pilot.is_pro && pilot.stripe_customer_id && !pilot.pro_until)}
               />
+              {pilot.pro_until && (
+                <p className="mt-3 text-sm text-amber-200">
+                  Pro Verified until{" "}
+                  {new Date(pilot.pro_until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}{" "}
+                  (Founders&apos; launch deal), with {PRO_MONTHLY_CREDITS} credits each month.
+                </p>
+              )}
             </div>
           </div>
+          {launchDeadline && (
+            <LaunchOffer
+              token={params.token}
+              deadline={launchDeadline}
+              price={formatAmount(pricing.proMonthly, pilot.country_code)}
+              months={LAUNCH_OFFER_MONTHS}
+              creditsPerMonth={PRO_MONTHLY_CREDITS}
+              stripeReady={isStripeConfigured()}
+            />
+          )}
           <JobAlertsPrompt token={params.token} />
           <WhatsAppAlertsToggle
             token={params.token}

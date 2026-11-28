@@ -478,3 +478,14 @@ alter table public.job_briefs add constraint job_briefs_credit_job_kind_check
 alter table public.job_briefs drop constraint if exists job_briefs_credit_job_status_check;
 alter table public.job_briefs add constraint job_briefs_credit_job_status_check
   check (credit_job_status is null or credit_job_status in ('open', 'awaiting_payment', 'paid', 'assigned', 'done', 'cancelled'));
+
+-- =============================================================================
+-- Founders' launch deal
+--   4 months of Pro Verified for the price of one month, paid once. Each pilot
+--   can take it within 7 days of their first job alert (one fixed deadline,
+--   never reset). Credits for months 2-4 are added by the daily cron.
+-- =============================================================================
+alter table public.pilots add column if not exists launch_offer_starts_at timestamptz;
+alter table public.pilots add column if not exists launch_offer_used_at timestamptz;
+alter table public.pilots add column if not exists pro_until timestamptz;
+grant update (launch_offer_starts_at, launch_offer_used_at, pro_until) on public.pilots to anon, authenticated;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { EXPIRY_REMINDER_DAYS } from "@/config/credits";
+import { EXPIRY_REMINDER_DAYS, LAUNCH_OFFER_MONTHS, PRO_MONTHLY_CREDITS, addMonths } from "@/config/credits";
 import { absoluteUrl } from "@/config/site";
-import { expireCredits } from "@/lib/credits";
+import { addCredits, expireCredits } from "@/lib/credits";
 import { creditExpiryReminderEmail, sendEmail } from "@/lib/email";
 import { getServiceClient } from "@/lib/supabase";
 import type { Pilot } from "@/lib/types";
@@ -14,7 +14,8 @@ const DAY = 24 * 60 * 60 * 1000;
  * Runs once a day (vercel.json). Removes job credits that expired unused and
  * emails pilots whose job credits expire in 14 or 3 days. Balances are also
  * checked for expiry whenever a pilot views them or quotes, so a missed run
- * never lets expired credits be spent.
+ * never lets expired credits be spent. Also runs the Founders' launch deal:
+ * monthly credits for months 2-4, and Pro off when the paid months end.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -84,5 +85,38 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ expiredPilots, reminders });
+  // 3. Founders' launch deal.
+  let launchCredits = 0;
+  let proEnded = 0;
+  const { data: launchRows } = await supabase
+    .from("pilots")
+    .select("id, pro_until, launch_offer_used_at")
+    .not("pro_until", "is", null);
+  for (const row of launchRows ?? []) {
+    try {
+      const pilotId = row.id as string;
+      if (Date.parse(row.pro_until as string) <= now) {
+        await supabase.from("pilots").update({ is_pro: false, pro_until: null }).eq("id", pilotId);
+        proEnded += 1;
+        continue;
+      }
+      if (!row.launch_offer_used_at) continue;
+      const startedAt = row.launch_offer_used_at as string;
+      for (let month = 2; month <= LAUNCH_OFFER_MONTHS; month += 1) {
+        if (addMonths(startedAt, month - 1).getTime() > now) break;
+        const added = await addCredits(supabase, {
+          pilotId,
+          delta: PRO_MONTHLY_CREDITS,
+          reason: "pro_monthly",
+          externalRef: `launch:${pilotId}:${startedAt.slice(0, 10)}:${month}`,
+          note: `Founders' launch deal, month ${month}`,
+        });
+        if (added) launchCredits += 1;
+      }
+    } catch (error) {
+      console.error("[credit-expiry] launch deal failed", row.id, error);
+    }
+  }
+
+  return NextResponse.json({ expiredPilots, reminders, launchCredits, proEnded });
 }

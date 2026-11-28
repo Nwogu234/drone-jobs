@@ -179,3 +179,36 @@ export async function createJobPaymentCheckout(input: {
   });
   return session.url;
 }
+
+/** Founders' launch deal: several months of Pro, paid once. */
+export async function createLaunchCheckout(input: {
+  pilotId: string;
+  email: string;
+  customerId: string | null;
+  months: number;
+  amount: number;
+  currency: string;
+  successUrl: string;
+  cancelUrl: string;
+}): Promise<string> {
+  const session = await stripePost<{ url: string }>("checkout/sessions", {
+    mode: "payment",
+    ...(input.customerId ? { customer: input.customerId } : { customer_email: input.email, customer_creation: "always" }),
+    client_reference_id: input.pilotId,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: input.currency,
+          unit_amount: minorUnits(input.amount),
+          product_data: { name: `${SITE.name} Pro Verified, ${input.months} months (Founders' launch deal)` },
+        },
+      },
+    ],
+    metadata: { kind: "launch", pilot_id: input.pilotId, months: input.months },
+    payment_intent_data: { metadata: { kind: "launch", pilot_id: input.pilotId } },
+  });
+  return session.url;
+}

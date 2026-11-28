@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { quoteCost } from "@/config/credits";
+import { LAUNCH_OFFER_MONTHS, formatAmount, marketPricing, quoteCost } from "@/config/credits";
 import { urgencyLabel } from "@/config/services";
 import { briefServiceLabel } from "@/lib/brief-text";
 import { leadCode, leadUrl } from "@/lib/credits";
@@ -29,6 +29,10 @@ type BriefForAlert = Pick<
  * alerts on for. Every alert carries the pilot's own job link. Failures are
  * logged, never thrown, so a client's brief is never lost over an alert.
  */
+function launchDeal(countryCode: string): string {
+  return `${LAUNCH_OFFER_MONTHS} months of Pro Verified for ${formatAmount(marketPricing(countryCode).proMonthly, countryCode)}`;
+}
+
 export async function alertPilotsOfJob(
   supabase: SupabaseClient,
   brief: BriefForAlert,
@@ -51,6 +55,7 @@ export async function alertPilotsOfJob(
             jobUrl: url,
             credits,
             missedAutoBid: Boolean(missedAutoBid),
+            launchDeal: !pilot.launch_offer_starts_at && !pilot.is_pro ? launchDeal(pilot.country_code) : null,
           }),
         ]),
         sendPushToPilot(supabase, pilot.id, {
@@ -79,4 +84,15 @@ export async function alertPilotsOfJob(
       await Promise.all(jobs);
     }),
   );
+
+  // The Founders' launch deal window starts at a pilot's first job alert.
+  const fresh = recipients.filter((r) => !r.pilot.launch_offer_starts_at).map((r) => r.pilot.id);
+  if (fresh.length > 0) {
+    const { error } = await supabase
+      .from("pilots")
+      .update({ launch_offer_starts_at: new Date().toISOString() })
+      .in("id", fresh)
+      .is("launch_offer_starts_at", null);
+    if (error) console.error("[alerts] could not start launch offer clock", error.message);
+  }
 }
