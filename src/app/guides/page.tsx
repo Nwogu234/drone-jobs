@@ -9,7 +9,7 @@ import type { Crumb } from "@/lib/seo";
 
 const title = "Drone Guides: Prices, Rules and Hiring a Drone Pilot";
 const description =
-  "Straight answers on drone survey prices, hiring a licensed drone pilot, drone laws and finding drone pilot jobs.";
+  "Straight answers on drone survey prices, hiring a licensed drone pilot, drone laws and certification, starting a drone business and finding drone pilot jobs.";
 
 export const metadata: Metadata = {
   title: { absolute: title },

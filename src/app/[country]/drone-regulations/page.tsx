@@ -22,11 +22,11 @@ export function generateStaticParams() {
 }
 
 function title(market: Market) {
-  return `Drone Laws in ${market.nameInSentence} for Commercial Work (${REGULATIONS_REVIEWED.split(" ")[1]})`;
+  return `Drone Laws and How to Get Certified in ${market.nameInSentence} (${REGULATIONS_REVIEWED.split(" ")[1]})`;
 }
 
 function description(market: Market) {
-  return `Plain-English guide to commercial drone rules in ${market.nameInSentence}: ${market.regulatorShort} licences, registration, height limits, insurance and what to check before you hire a pilot.`;
+  return `Plain-English guide to commercial drone rules in ${market.nameInSentence}: how to get your ${market.regulatorShort} drone certification step by step, registration, height limits, insurance, costs and what to check before you hire a pilot.`;
 }
 
 export function generateMetadata({ params }: PageProps): Metadata {
@@ -47,6 +47,14 @@ function buildFaqs(market: Market): Faq[] {
     {
       question: `Do you need a licence to fly a drone commercially in ${market.nameInSentence}?`,
       answer: `${rules.commercial} Recognised levels are: ${market.certificationLevels.join(", ")}.`,
+    },
+    {
+      question: `How do I get a drone certification in ${market.nameInSentence}?`,
+      answer: `${rules.certification.steps.map((step, i) => `${i + 1}. ${step.title}.`).join(" ")} ${rules.certification.time}`,
+    },
+    {
+      question: `How much does it cost to get certified in ${market.nameInSentence}?`,
+      answer: rules.certification.costs,
     },
     {
       question: `Do drones need to be registered in ${market.nameInSentence}?`,
@@ -81,7 +89,7 @@ export default function RegulationsPage({ params }: PageProps) {
   const crumbs: Crumb[] = [
     { name: "Home", path: "/" },
     { name: market.name, path: `/${market.code}` },
-    { name: "Drone laws", path },
+    { name: "Drone laws and certification", path },
   ];
   const faqs = buildFaqs(market);
   const facts = [
@@ -97,8 +105,8 @@ export default function RegulationsPage({ params }: PageProps) {
       <GuideHero
         crumbs={crumbs}
         eyebrow={`${market.flag} Pre-flight checklist`}
-        title={`Drone laws in ${market.nameInSentence} for commercial work`}
-        intro={`What the rules say about flying a drone for money in ${market.nameInSentence}, and what to check before you hire a pilot. Written for clients and pilots, in plain words.`}
+        title={`Drone laws and certification in ${market.nameInSentence}`}
+        intro={`What the rules say about flying a drone for money in ${market.nameInSentence}, how to get certified step by step, and what to check before you hire a pilot. Written for clients and pilots, in plain words.`}
       >
         <Link href={`/${market.code}#quote`} className="btn-primary">
           Get 3 quotes from licensed pilots
@@ -135,6 +143,52 @@ export default function RegulationsPage({ params }: PageProps) {
             <h3 className="font-bold text-white">Insurance</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-300">{rules.insurance}</p>
           </div>
+        </div>
+      </section>
+
+      <section id="get-certified" className="container-page section-pad">
+        <p className="eyebrow eyebrow-amber">For new pilots</p>
+        <h2 className="section-title mt-2">How to get certified in {market.nameInSentence}, step by step</h2>
+        <p className="mt-3 max-w-3xl text-slate-300">{rules.certification.time}</p>
+        <ol className="mt-6 grid gap-3 md:grid-cols-2">
+          {rules.certification.steps.map((step, i) => (
+            <li key={step.title} className="card flex gap-4 p-5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-amber-400/10 font-mono text-sm font-bold text-amber-300">
+                {i + 1}
+              </span>
+              <div>
+                <h3 className="font-bold text-white">{step.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-300">{step.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="card mt-4 p-5">
+          <p className="readout-label">What it costs</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-200">{rules.certification.costs}</p>
+        </div>
+        {rules.certification.trainingPartners && rules.certification.trainingPartners.length > 0 && (
+          <div className="mt-4">
+            <p className="readout-label">Recommended training</p>
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+              {rules.certification.trainingPartners.map((partner) => (
+                <li key={partner.url} className="card p-4 text-sm">
+                  <a href={partner.url} className="prose-link font-semibold" rel="sponsored noopener" target="_blank">
+                    {partner.name}
+                  </a>
+                  {partner.note && <p className="mt-1 text-slate-400">{partner.note}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href={`/join?country=${market.code}`} className="btn-amber">
+            Certified? List your drone services free →
+          </Link>
+          <Link href="/guides/how-to-start-a-drone-business" className="btn-secondary">
+            Read the drone business blueprint
+          </Link>
         </div>
       </section>
 

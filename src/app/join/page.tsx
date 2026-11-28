@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import JoinForm from "@/components/JoinForm";
@@ -93,6 +94,13 @@ export default async function JoinPage({
           <a href="#join-form" data-primary-cta className="btn-amber mt-5 w-full !min-h-[56px] lg:hidden">
             Claim my free spot
           </a>
+          <p className="mt-4 text-sm text-slate-400">
+            Not certified yet?{" "}
+            <Link href="/guides/how-to-start-a-drone-business" className="prose-link">
+              Read our drone business blueprint
+            </Link>{" "}
+            and the step-by-step certification checklist for your country.
+          </p>
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
