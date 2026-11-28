@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isAdminAuthenticated, isLordAdmin } from "@/lib/admin-auth";
 import { addCredits, refundBrief } from "@/lib/credits";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -21,7 +21,8 @@ export async function POST(request: Request) {
       const briefId = String(form?.get("brief_id") ?? "");
       if (UUID.test(briefId)) await refundBrief(supabase, briefId);
     }
-    if (action === "gift") {
+    // Giving credits away is money: owner only. Refunds are open to Management.
+    if (action === "gift" && isLordAdmin()) {
       const pilotId = String(form?.get("pilot_id") ?? "");
       const amount = Math.round(Number(form?.get("amount")));
       if (UUID.test(pilotId) && Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 1000) {

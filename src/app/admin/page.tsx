@@ -138,10 +138,13 @@ function BriefCard({
   brief,
   pilotsById,
   bids,
+  canMoney,
 }: {
   brief: JobBrief;
   pilotsById: Map<string, Pilot>;
   bids: Bid[];
+  /** Owner only: job for credits, free jobs and redos. */
+  canMoney: boolean;
 }) {
   const bidsByPilot = new Map(bids.map((b) => [b.pilot_id, b]));
   const market = getMarket(brief.country_code);
@@ -305,7 +308,7 @@ function BriefCard({
           </p>
         )}
       </div>
-      <CreditJobPanel brief={brief} pilots={matched} />
+      {canMoney && <CreditJobPanel brief={brief} pilots={matched} />}
     </article>
   );
 }
@@ -527,6 +530,7 @@ export default async function AdminPage({
                 brief={brief}
                 pilotsById={pilotsById}
                 bids={bidsByBrief.get(brief.id) ?? []}
+                canMoney={can(session, "money")}
               />
             ))}
           </div>
@@ -662,6 +666,7 @@ export default async function AdminPage({
                             </p>
                           );
                         })()}
+                        {can(session, "money") && (
                         <form method="post" action="/api/admin/credits" className="mt-1 flex items-center gap-1">
                           <input type="hidden" name="action" value="gift" />
                           <input type="hidden" name="pilot_id" value={pilot.id} />
@@ -676,6 +681,7 @@ export default async function AdminPage({
                             Add
                           </button>
                         </form>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-400">
                         {formatDate(pilot.created_at)}
