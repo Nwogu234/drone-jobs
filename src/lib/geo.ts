@@ -14,7 +14,7 @@ export interface GeocodeResult extends GeoPoint {
 const USER_AGENT = `DroneJobsDirectory/1.0 (+${SITE.url})`;
 const REQUEST_TIMEOUT_MS = 7000;
 
-async function fetchJson(url: string): Promise<unknown | null> {
+export async function fetchJson(url: string): Promise<unknown | null> {
   try {
     const response = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
