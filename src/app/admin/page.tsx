@@ -275,6 +275,9 @@ export default async function AdminPage({
           <a href="#pilots" className="btn-secondary !px-4 !py-2">
             Pilots
           </a>
+          <a href="/admin/outreach" className="btn-secondary !px-4 !py-2">
+            Pre-built profiles
+          </a>
           <form method="post" action="/api/admin/logout">
             <button type="submit" className="btn-secondary !px-4 !py-2">
               Sign out
