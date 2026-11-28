@@ -67,6 +67,11 @@ create table if not exists public.job_briefs (
     check (country_code ~ '^[a-z]{2}$')
 );
 
+-- Set when the client described the job in their own words instead of picking
+-- a listed service. service_slug then holds the listed service the job
+-- plainly is, or 'custom' when it is not one of ours.
+alter table public.job_briefs add column if not exists custom_title text;
+
 create index if not exists job_briefs_created_at_idx on public.job_briefs (created_at desc);
 create index if not exists job_briefs_country_code_idx on public.job_briefs (country_code);
 
@@ -460,3 +465,16 @@ create index if not exists credit_ledger_expires_idx on public.credit_ledger (ex
 alter table public.credit_ledger drop constraint if exists credit_ledger_reason_check;
 alter table public.credit_ledger add constraint credit_ledger_reason_check
   check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin', 'job', 'expired'));
+
+-- =============================================================================
+-- Free jobs for credits
+--   Admin can offer a job (usually a custom one) to the pilots it was sent to
+--   as "free for credits": the client pays nothing, the first pilot to take it
+--   does it and gets credits once an admin marks it done.
+-- =============================================================================
+alter table public.job_briefs drop constraint if exists job_briefs_credit_job_kind_check;
+alter table public.job_briefs add constraint job_briefs_credit_job_kind_check
+  check (credit_job_kind is null or credit_job_kind in ('collect', 'redo', 'free'));
+alter table public.job_briefs drop constraint if exists job_briefs_credit_job_status_check;
+alter table public.job_briefs add constraint job_briefs_credit_job_status_check
+  check (credit_job_status is null or credit_job_status in ('open', 'awaiting_payment', 'paid', 'assigned', 'done', 'cancelled'));

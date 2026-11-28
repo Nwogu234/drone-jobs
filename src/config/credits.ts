@@ -31,6 +31,7 @@ export const QUOTE_COST: Record<ServiceSlug, number> = {
   "crop-spraying": 10,
 };
 
+/** Custom jobs ("custom" slug) and anything unlisted cost the middle tier. */
 export function quoteCost(slug: string): number {
   return QUOTE_COST[slug as ServiceSlug] ?? 6;
 }

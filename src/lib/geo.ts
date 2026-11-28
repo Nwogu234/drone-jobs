@@ -212,10 +212,15 @@ export const MAX_MATCHES = 25;
  * If nobody covers the job, the nearest pilots in the country are returned so
  * no lead ever dead-ends.
  */
+/** A custom job is shared with this many pilots in range, whatever they specialise in. */
+export const CUSTOM_JOB_MATCHES = 40;
+
 export function matchPilots<T extends Matchable>(
   origin: GeoPoint,
   pilots: T[],
   serviceSlug?: string,
+  /** How many pilots to return. Custom jobs go to the wider network. */
+  limit: number = MAX_MATCHES,
 ): MatchResult<T> {
   const withDistance: WithDistance<T>[] = pilots
     .filter((p) => isFiniteCoord(p.latitude, p.longitude))
@@ -242,5 +247,5 @@ export function matchPilots<T extends Matchable>(
   const sorted = [...inRadius].sort(
     (a, b) => rank(a) - rank(b) || a.distanceKm - b.distanceKm,
   );
-  return { matches: sorted.slice(0, MAX_MATCHES), usedFallback: false };
+  return { matches: sorted.slice(0, limit), usedFallback: false };
 }

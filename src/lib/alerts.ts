@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { quoteCost } from "@/config/credits";
-import { getService, urgencyLabel } from "@/config/services";
+import { urgencyLabel } from "@/config/services";
+import { briefServiceLabel } from "@/lib/brief-text";
 import { leadCode, leadUrl } from "@/lib/credits";
 import { pilotAlertEmail, sendEmails } from "@/lib/email";
 import { DEFAULT_TRAVEL_RADIUS_KM } from "@/lib/geo";
@@ -17,6 +18,7 @@ type BriefForAlert = Pick<
   | "client_phone"
   | "job_location_query"
   | "service_slug"
+  | "custom_title"
   | "urgency"
   | "project_details"
 >;
@@ -33,7 +35,7 @@ export async function alertPilotsOfJob(
   recipients: { pilot: Pilot; distanceKm: number; missedAutoBid?: boolean }[],
 ): Promise<void> {
   if (recipients.length === 0) return;
-  const service = getService(brief.service_slug);
+  const serviceLabel = briefServiceLabel(brief);
   const credits = quoteCost(brief.service_slug);
   const timing = urgencyLabel(brief.urgency);
 
@@ -52,7 +54,7 @@ export async function alertPilotsOfJob(
           }),
         ]),
         sendPushToPilot(supabase, pilot.id, {
-          title: `New job: ${service?.shortName ?? "Drone job"} in ${brief.job_location_query}`,
+          title: `New job: ${serviceLabel} in ${brief.job_location_query}`,
           body: `${timing}. About ${Math.round(distanceKm)} km away. Tap to quote before other pilots.`,
           url,
           tag: `job-${brief.id}`,
@@ -62,7 +64,7 @@ export async function alertPilotsOfJob(
         jobs.push(
           sendWhatsAppJobAlert({
             to: pilot.whatsapp_phone,
-            service: service?.shortName ?? "drone",
+            service: serviceLabel,
             area: brief.job_location_query,
             timing: timing.toLowerCase(),
             credits,

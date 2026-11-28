@@ -13,10 +13,17 @@ type BriefSummary = Pick<
   | "service_slug"
   | "urgency"
   | "project_details"
->;
+> &
+  Partial<Pick<JobBrief, "custom_title">>;
 
 export function serviceName(slug: string): string {
+  if (slug === "custom") return "Custom drone job";
   return getService(slug)?.name ?? slug;
+}
+
+/** What the job is called: the client's own title for a custom job, else the service. */
+export function briefServiceLabel(brief: Pick<JobBrief, "service_slug"> & Partial<Pick<JobBrief, "custom_title">>): string {
+  return brief.custom_title || serviceName(brief.service_slug);
 }
 
 /** Short job reference shown to the client and in /admin, e.g. DJ-1A2B3C4D. */
@@ -38,7 +45,7 @@ export function buildPilotWhatsAppMessage(
   const lines = [
     `Hi ${firstName}, new drone job lead from Hire a Drone:`,
     "",
-    `Service: ${serviceName(brief.service_slug)}`,
+    `Service: ${briefServiceLabel(brief)}`,
     `Location: ${brief.job_location_query}, ${countryName(brief.country_code)}` +
       (typeof distanceKm === "number" ? ` (about ${Math.round(distanceKm)} km from you)` : ""),
     `Timing: ${urgencyLabel(brief.urgency)}`,

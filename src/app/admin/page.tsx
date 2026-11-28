@@ -8,6 +8,7 @@ import {
   buildPilotWhatsAppMessage,
   buildWhatsAppLink,
   countryName,
+  serviceName,
 } from "@/lib/brief-text";
 import { formatBidPrice, isTokenShape, pilotSettingsUrl } from "@/lib/bids";
 import { creditBalances } from "@/lib/credits";
@@ -139,8 +140,19 @@ function BriefCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-white">
-            {service?.shortName ?? brief.service_slug} in {brief.job_location_query}
+            {brief.custom_title ?? service?.shortName ?? serviceName(brief.service_slug)} in {brief.job_location_query}
+            {brief.custom_title && (
+              <span className="badge ml-2 border-amber-400/50 bg-amber-400/10 align-middle text-amber-200">Custom</span>
+            )}
           </h3>
+          {brief.custom_title && (
+            <p className="mt-0.5 text-sm text-amber-200/80">
+              Described by the client in their own words.{" "}
+              {service
+                ? `Matched to our service: ${service.shortName}.`
+                : "Not a listed service, so it was shared with every pilot in range."}
+            </p>
+          )}
           <p className="mt-0.5 text-sm text-slate-400">
             {market?.flag ?? "🌍"} {countryName(brief.country_code)} ·{" "}
             {urgencyLabel(brief.urgency)} · {formatDate(brief.created_at)} UTC ·{" "}
@@ -221,7 +233,7 @@ function BriefCard({
               const message = buildPilotWhatsAppMessage(brief, pilot.contact_name, distanceKm);
               const whatsapp = buildWhatsAppLink(pilot.whatsapp_phone, message);
               const mailto = `mailto:${pilot.email}?subject=${encodeURIComponent(
-                `New drone job lead: ${service?.shortName ?? brief.service_slug} in ${brief.job_location_query}`,
+                `New drone job lead: ${brief.custom_title ?? service?.shortName ?? brief.service_slug} in ${brief.job_location_query}`,
               )}&body=${encodeURIComponent(message)}`;
               return (
                 <li
@@ -286,31 +298,35 @@ function BriefCard({
 const CREDIT_JOB_STATUS: Record<string, string> = {
   awaiting_payment: "Waiting for the client to pay",
   paid: "Client paid, credits added",
-  assigned: "Redo asked for",
-  done: "Redo done, credits added",
+  open: "Offered to pilots, waiting for one to take it",
+  assigned: "Pilot is doing it",
+  done: "Done, credits added",
   cancelled: "Cancelled",
 };
 
 /** Job for credits on one brief: start it, or follow it. */
 function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] }) {
   const pilot = pilots.find((p) => p.id === brief.credit_job_pilot_id);
-  if (brief.credit_job_pilot_id && brief.credit_job_status !== "cancelled") {
+  const offeredFree = brief.credit_job_kind === "free" && brief.credit_job_status === "open";
+  if ((brief.credit_job_pilot_id || offeredFree) && brief.credit_job_status !== "cancelled") {
     return (
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
         <p className="text-emerald-100">
-          <strong className="text-white">{brief.credit_job_kind === "redo" ? "Free redo" : "Job for credits"}</strong>
+          <strong className="text-white">
+            {brief.credit_job_kind === "free" ? "Free job for credits" : brief.credit_job_kind === "redo" ? "Free redo" : "Job for credits"}
+          </strong>
           {" · "}
-          {pilot?.business_name ?? "Pilot"} ·{" "}
+          {pilot?.business_name ?? (offeredFree ? "No pilot yet" : "Pilot")} ·{" "}
           {brief.credit_job_amount ? `${formatAmount(brief.credit_job_amount, brief.country_code)} → ` : ""}
           {brief.credit_job_credits ?? 0} credits · {CREDIT_JOB_STATUS[brief.credit_job_status ?? ""] ?? ""}
         </p>
         <div className="flex gap-2">
-          {brief.credit_job_kind === "redo" && brief.credit_job_status === "assigned" && (
+          {(brief.credit_job_kind === "redo" || brief.credit_job_kind === "free") && brief.credit_job_status === "assigned" && (
             <form method="post" action="/api/admin/credit-job">
               <input type="hidden" name="action" value="done" />
               <input type="hidden" name="brief_id" value={brief.id} />
               <button type="submit" className="badge border-emerald-500/40 bg-emerald-500/10 text-emerald-200">
-                Mark redo done
+                Mark done, pay credits
               </button>
             </form>
           )}
@@ -327,9 +343,33 @@ function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] })
       </div>
     );
   }
-  if (pilots.length === 0) return null;
+  const freeOffer = (
+    <form
+      method="post"
+      action="/api/admin/credit-job"
+      className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm"
+    >
+      <input type="hidden" name="action" value="offer_free" />
+      <input type="hidden" name="brief_id" value={brief.id} />
+      <p className="w-full text-emerald-100">
+        <strong className="text-white">Do free for credits?</strong> Offers this job to the{" "}
+        {brief.matched_pilot_ids?.length ?? 0} pilots it went to. The client pays nothing; the first pilot to take
+        it does the job and gets the job value in credits (+25%) when you mark it done.
+      </p>
+      <label className="text-xs text-slate-400">
+        Job value
+        <input name="amount" type="number" min={1} required className="input mt-1 !w-28 !py-1.5 text-sm" />
+      </label>
+      <button type="submit" className="btn-secondary !px-4 !py-2">
+        Offer free for credits
+      </button>
+    </form>
+  );
+  if (pilots.length === 0) return brief.custom_title ? freeOffer : null;
   return (
-    <details className="mt-4 rounded-xl border border-slate-800 p-3 text-sm">
+    <>
+      {brief.custom_title && freeOffer}
+      <details className="mt-4 rounded-xl border border-slate-800 p-3 text-sm">
       <summary className="cursor-pointer font-semibold text-slate-300">Job for credits or free redo</summary>
       <form method="post" action="/api/admin/credit-job" className="mt-3 flex flex-wrap items-end gap-2">
         <input type="hidden" name="action" value="start" />
@@ -363,7 +403,8 @@ function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] })
         The pilot gets the job value in credits plus 25%. &ldquo;Client pays us&rdquo; emails the client a
         Stripe payment link (needs Stripe). A free redo pays the pilot in credits once you mark it done.
       </p>
-    </details>
+      </details>
+    </>
   );
 }
 

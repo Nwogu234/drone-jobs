@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import CreditJobOffer from "@/components/CreditJobOffer";
+import TakeFreeJob from "@/components/TakeFreeJob";
 import JobTicket from "@/components/JobTicket";
 import LeadQuote from "@/components/LeadQuote";
 import {
@@ -68,6 +69,7 @@ export default async function LeadPage({
   const market = getMarket(brief.country_code);
   const service = getService(brief.service_slug);
   const cost = quoteCost(brief.service_slug);
+  const freeJob = brief.credit_job_kind === "free" && brief.credit_job_status !== "cancelled";
   const creditJob = brief.credit_job_pilot_id === pilot.id && brief.credit_job_status !== "cancelled" ? brief : null;
   const balance = await creditBalance(supabase, pilot.id);
   const { data: rule } = await supabase
@@ -91,7 +93,7 @@ export default async function LeadPage({
     <div className="container-page py-8 lg:py-14">
       <p className="eyebrow">New job · posted {age}</p>
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-        {service?.shortName ?? "Drone job"} in {brief.job_location_query}
+        {brief.custom_title || service?.shortName || "Drone job"} in {brief.job_location_query}
       </h1>
       <p className="mt-2 text-sm text-slate-400">
         For {pilot.business_name} · {distanceKm === null ? countryName(brief.country_code) : distanceKm < 1 ? "under 1 km from your base" : `about ${distanceKm} km from your base`}
@@ -102,25 +104,58 @@ export default async function LeadPage({
           <JobTicket
             reference={briefReference(brief.id)}
             fields={[
-              { label: "Service", value: service?.shortName ?? brief.service_slug },
+              { label: "Service", value: brief.custom_title || service?.shortName || "Custom drone job" },
               { label: "When", value: urgencyLabel(brief.urgency) },
               { label: "Site", value: `${brief.job_location_query}, ${countryName(brief.country_code)}` },
               { label: "Quotes in", value: `${bids.length} of ${MAX_QUOTES_PER_JOB}` },
             ]}
           />
+          {brief.credit_job_kind === "free" && brief.credit_job_status === "open" && (
+            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-100">
+              <p className="font-semibold text-white">Free job · earn {brief.credit_job_credits ?? 0} credits</p>
+              <p className="mt-1">
+                Do this job at no charge to the client and we pay you {brief.credit_job_credits ?? 0} credits once
+                it&apos;s done. Taking it costs nothing and shows you the client&apos;s details. The first pilot to
+                take it gets it.
+              </p>
+              <TakeFreeJob code={params.code} credits={brief.credit_job_credits ?? 0} />
+            </div>
+          )}
+          {freeJob && brief.credit_job_status !== "open" && !creditJob && (
+            <div className="rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
+              Another pilot already took this free job.
+            </div>
+          )}
           {creditJob && (
             <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-100">
               <p className="font-semibold text-white">
-                {creditJob.credit_job_kind === "redo" ? "Free redo · paid to you in credits" : "Job for credits"}
+                {creditJob.credit_job_kind === "free"
+                  ? "Your free job · paid to you in credits"
+                  : creditJob.credit_job_kind === "redo"
+                    ? "Free redo · paid to you in credits"
+                    : "Job for credits"}
               </p>
               <p className="mt-1">
-                {creditJob.credit_job_kind === "redo"
+                {creditJob.credit_job_kind === "free"
+                  ? `It's yours. Contact the client, do the job at no charge to them, and you get ${creditJob.credit_job_credits ?? 0} credits once we mark it done${creditJob.credit_job_status === "done" ? " (done, credits added)" : ""}.`
+                  : creditJob.credit_job_kind === "redo"
                   ? `This is a free redo for a client we are making things right with. Do it to your usual standard at no charge to the client, and you get ${creditJob.credit_job_credits ?? 0} credits once it's done.`
                   : `The client pays us ${creditJob.credit_job_amount ? formatAmount(creditJob.credit_job_amount, brief.country_code) : "the agreed price"} for this job and you get ${creditJob.credit_job_credits ?? 0} credits${creditJob.credit_job_paid_at ? " (paid, credits added)" : " as soon as they pay"}. You still do the job as the service provider, so please don't invoice them.`}
               </p>
+              {creditJob.credit_job_kind === "free" && (
+                <p className="mt-3 text-white">
+                  {brief.client_name} · <a className="underline" href={`mailto:${brief.client_email}`}>{brief.client_email}</a>
+                  {brief.client_phone ? (
+                    <>
+                      {" · "}
+                      <a className="underline" href={`tel:${brief.client_phone}`}>{brief.client_phone}</a>
+                    </>
+                  ) : null}
+                </p>
+              )}
             </div>
           )}
-          {mine && !creditJob && market && (
+          {mine && !creditJob && market && !freeJob && (
             <CreditJobOffer
               code={params.code}
               stripeReady={isStripeConfigured()}
@@ -136,6 +171,7 @@ export default async function LeadPage({
             </div>
           )}
 
+          {!freeJob && (
           <LeadQuote
             code={params.code}
             cost={cost}
@@ -168,6 +204,7 @@ export default async function LeadPage({
                 : null
             }
           />
+          )}
         </div>
 
         <aside className="space-y-4">

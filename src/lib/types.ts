@@ -62,12 +62,18 @@ export interface JobBrief {
   matched_pilot_ids: string[] | null;
   /** Job for credits: the pilot who is paid in credits for this job. */
   credit_job_pilot_id?: string | null;
-  /** "collect": the client pays us and the pilot gets credits. "redo": a free redo for an unhappy client. */
-  credit_job_kind?: "collect" | "redo" | null;
-  credit_job_status?: "awaiting_payment" | "paid" | "assigned" | "done" | "cancelled" | null;
+  /** "collect": the client pays us and the pilot gets credits. "redo": a free redo for an unhappy client. "free": offered to pilots free for credits. */
+  credit_job_kind?: "collect" | "redo" | "free" | null;
+  credit_job_status?: "open" | "awaiting_payment" | "paid" | "assigned" | "done" | "cancelled" | null;
   credit_job_amount?: number | null;
   credit_job_credits?: number | null;
   credit_job_paid_at?: string | null;
+  /**
+   * Set when the client described the job in their own words instead of
+   * picking a listed service. service_slug then holds the listed service the
+   * job plainly is, or "custom" when it is not one of ours.
+   */
+  custom_title?: string | null;
 }
 
 /** A pilot's standing quote for one service (see supabase/schema.sql). */

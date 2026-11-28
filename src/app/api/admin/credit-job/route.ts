@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { addCredits } from "@/lib/credits";
 import { jobCreditExpiry } from "@/config/credits";
-import { startCreditJob } from "@/lib/credit-jobs";
+import { offerFreeJob, startCreditJob } from "@/lib/credit-jobs";
 import { isStripeConfigured } from "@/lib/stripe";
 import { getServiceClient } from "@/lib/supabase";
 import type { JobBrief, Pilot } from "@/lib/types";
@@ -15,7 +15,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 /**
  * Admin, Job for credits:
  *   start   collect payment for a pilot's job (needs Stripe), or ask for a free redo
- *   done    a free redo was done: the pilot gets their credits
+ *   offer_free  offer the job to its pilots free for credits; first to take it gets it
+ *   done    a free redo or free job was done: the pilot gets their credits
  *   cancel  stop it (credits already given stay given)
  */
 export async function POST(request: Request) {
@@ -43,7 +44,17 @@ export async function POST(request: Request) {
       if (pilotRow) await startCreditJob(supabase, brief, pilotRow as Pilot, kind, amount);
     }
 
-    if (action === "done" && brief.credit_job_kind === "redo" && brief.credit_job_pilot_id) {
+    if (action === "offer_free") {
+      const amount = Math.round(Number(get("amount")));
+      if (amount > 0) await offerFreeJob(supabase, brief, amount);
+    }
+
+    if (
+      action === "done" &&
+      (brief.credit_job_kind === "redo" || brief.credit_job_kind === "free") &&
+      brief.credit_job_status === "assigned" &&
+      brief.credit_job_pilot_id
+    ) {
       await supabase.from("job_briefs").update({ credit_job_status: "done" }).eq("id", briefId);
       if ((brief.credit_job_credits ?? 0) > 0) {
         await addCredits(supabase, {
@@ -51,8 +62,8 @@ export async function POST(request: Request) {
           delta: brief.credit_job_credits ?? 0,
           reason: "job",
           briefId,
-          externalRef: `redo:${briefId}`,
-          note: "Free redo done",
+          externalRef: `${brief.credit_job_kind}:${briefId}`,
+          note: brief.credit_job_kind === "free" ? "Free job for credits done" : "Free redo done",
           expiresAt: jobCreditExpiry(),
         });
       }

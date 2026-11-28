@@ -20,6 +20,21 @@ import {
   type UrgencyValue,
 } from "@/config/services";
 
+/** A job the client described themselves, written up for pilots. */
+interface CustomDraft {
+  /** The description this draft was written from. */
+  from: string;
+  title: string;
+  /** The listed service this job plainly is, or "custom". */
+  service: ServiceSlug | "custom";
+  /** True when that service's price guide applies to the job. */
+  fits: boolean;
+  /** One thing pilots will want to know that is still missing. */
+  question: string;
+  /** False when the client's own words were used unchanged. */
+  ai: boolean;
+}
+
 interface QuoteWizardProps {
   /** Pre-selected market. On the home page this follows the country switcher. */
   country?: MarketCode;
@@ -121,6 +136,11 @@ export default function QuoteWizard({
   const [location, setLocation] = useState(initialLocation ?? "");
   const [urgency, setUrgency] = useState<UrgencyValue>("this-week");
   const [details, setDetails] = useState("");
+  // "Something else": the client describes a job that is not on the list.
+  const [customMode, setCustomMode] = useState(false);
+  const [customText, setCustomText] = useState("");
+  const [customDraft, setCustomDraft] = useState<CustomDraft | null>(null);
+  const [drafting, setDrafting] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -308,17 +328,21 @@ export default function QuoteWizard({
 
   const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
   const countryInSentence = isOther ? countryLabel : market.nameInSentence;
-  const selectedService = service ? SERVICES[service] : undefined;
+  const selectedService = !customMode && service ? SERVICES[service] : undefined;
+  // The listed service a described job turned out to be, if any.
+  const customService =
+    customMode && customDraft && customDraft.service !== "custom" ? SERVICES[customDraft.service] : undefined;
 
   // One button per service on the "what do you need" step.
   function renderServiceOption(s: Service) {
-    const selected = s.slug === service;
+    const selected = !customMode && s.slug === service;
     return (
       <button
         key={s.slug}
         type="button"
         onClick={() => {
           setService(s.slug);
+          setCustomMode(false);
           setError(null);
         }}
         aria-pressed={selected}
@@ -340,11 +364,64 @@ export default function QuoteWizard({
       </button>
     );
   }
-  const showMoreServices = Boolean(service && !isCoreService(service));
+  const showMoreServices = Boolean(!customMode && service && !isCoreService(service));
+  // A custom job only shows a price guide when a listed service plainly covers it.
+  const pricedService: ServiceSlug | "" = customMode
+    ? customDraft?.fits && customDraft.service !== "custom"
+      ? customDraft.service
+      : ""
+    : service;
   const estimate = useMemo(
-    () => (service && !isOther ? formatPriceRange(service, marketCode) : null),
-    [service, marketCode, isOther],
+    () => (pricedService && !isOther ? formatPriceRange(pricedService, marketCode) : null),
+    [pricedService, marketCode, isOther],
   );
+
+  /** Uses the client's words exactly as typed. Also the fallback when the AI cannot help. */
+  function keepOwnWords(text: string) {
+    const firstLine = text.split(/[\n.!?]/)[0]?.trim() ?? "";
+    setCustomDraft({
+      from: text,
+      title: (firstLine.length > 60 ? `${firstLine.slice(0, 57).trimEnd()}...` : firstLine) || "Custom drone job",
+      service: "custom",
+      fits: false,
+      question: "",
+      ai: false,
+    });
+    setDetails(text);
+  }
+
+  /** Has the AI write the client's description up as a brief pilots can quote from. */
+  async function writeCustomBrief(text: string) {
+    setDrafting(true);
+    try {
+      const response = await fetch("/api/brief-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: text, country: otherCountry ? otherCountry.code : marketCode }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; title?: string; brief?: string; service?: string; fits?: boolean; question?: string; ai?: boolean }
+        | null;
+      if (!response.ok || !data?.ok || !data.title || !data.brief) {
+        keepOwnWords(text);
+        return;
+      }
+      setCustomDraft({
+        from: text,
+        title: data.title,
+        service: data.service && data.service in SERVICES ? (data.service as ServiceSlug) : "custom",
+        fits: Boolean(data.fits),
+        question: data.question ?? "",
+        ai: Boolean(data.ai),
+      });
+      setDetails(data.brief);
+    } catch {
+      // Never a dead end: the brief goes out in the client's own words.
+      keepOwnWords(text);
+    } finally {
+      setDrafting(false);
+    }
+  }
 
   function chooseCountry(code: MarketCode) {
     setIsOther(false);
@@ -359,7 +436,23 @@ export default function QuoteWizard({
       setError("Choose your country from the list.");
       return;
     }
-    if (step === 2 && !service) {
+    if (step === 2 && customMode) {
+      const text = customText.trim();
+      if (text.length < 12) {
+        setError("Tell us a little more about what you need, in your own words.");
+        return;
+      }
+      if (!customDraft || customDraft.from !== text) {
+        // First Continue writes the brief and shows it; the next one moves on.
+        await writeCustomBrief(text);
+        return;
+      }
+      if (customDraft.title.trim().length < 3 || details.trim().length < 12) {
+        setError("Give the job a short title and a description pilots can quote from.");
+        return;
+      }
+    }
+    if (step === 2 && !customMode && !service) {
       setError("Choose the service you need to see a price estimate.");
       return;
     }
@@ -395,9 +488,9 @@ export default function QuoteWizard({
       setError("Choose your country from the list.");
       return;
     }
-    if (!service) {
+    if (customMode ? !customDraft || details.trim().length < 12 : !service) {
       setStep(2);
-      setError("Choose the service you need.");
+      setError(customMode ? "Describe the job you need." : "Choose the service you need.");
       return;
     }
     if (name.trim().length < 2) {
@@ -416,7 +509,9 @@ export default function QuoteWizard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           country_code: otherCountry ? otherCountry.code : marketCode,
-          service_slug: service,
+          service_slug: customMode ? customDraft?.service : service,
+          custom: customMode || undefined,
+          custom_title: customMode ? customDraft?.title.trim() : undefined,
           job_location_query: location,
           // A site the form has already placed is not looked up a second time.
           job_latitude: foundSite?.latitude,
@@ -434,6 +529,7 @@ export default function QuoteWizard({
         | null;
       if (!response.ok || !data?.ok) {
         if (data?.field === "location") setStep(3);
+        if (data?.field === "project_details") setStep(2);
         setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
@@ -453,13 +549,19 @@ export default function QuoteWizard({
   }
 
   const ticketFields = [
-    { label: "Service", value: selectedService?.shortName ?? "" },
+    {
+      label: "Service",
+      value: customMode ? (customDraft?.title.trim() ?? "") : (selectedService?.shortName ?? ""),
+    },
     { label: "When", value: step >= 3 || result ? WHEN_LABELS[urgency] : "" },
     {
       label: "Site",
       value: location.trim() ? `${location.trim()}, ${countryLabel}` : isOther && !otherCountry ? "" : countryLabel,
     },
-    { label: "Estimate", value: estimate ?? (isOther && service ? "Quote on request" : "") },
+    {
+      label: "Estimate",
+      value: estimate ?? ((customMode ? customDraft : isOther && service) ? "Quote on request" : ""),
+    },
   ];
 
   if (result) {
@@ -638,8 +740,106 @@ export default function QuoteWizard({
                 {MORE_SERVICE_LIST.map((s) => renderServiceOption(s))}
               </div>
             </details>
-            <div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCustomMode(true);
+                setError(null);
+              }}
+              aria-pressed={customMode}
+              className={`mt-2 flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                customMode
+                  ? "border-brand-400 bg-brand-500/10"
+                  : "border-slate-700 bg-slate-950/40 hover:border-slate-500"
+              }`}
+            >
+              <span>
+                <span className="block text-sm font-medium text-slate-100">Something else? Describe it</span>
+                <span className="block text-xs text-slate-400">
+                  A wedding, an event, a property video, anything a drone can do.
+                </span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-400">Quote on request</span>
+            </button>
+            {customMode && (
+              <div className="dj-rise mt-3 space-y-3">
+                <div>
+                  <label htmlFor={`${id}-custom`} className="label">
+                    Tell us what you need, in your own words
+                  </label>
+                  <textarea
+                    id={`${id}-custom`}
+                    className="input min-h-[6rem]"
+                    value={customText}
+                    onChange={(e) => {
+                      setCustomText(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="For example: drone video and photos of our outdoor wedding in June, about 80 guests, ceremony and the group shot."
+                    maxLength={1500}
+                    autoFocus
+                  />
+                  {!customDraft && (
+                    <p className="mt-1.5 text-xs text-slate-400">
+                      Press Continue and we will write it up as a clear brief for pilots. You can edit it before it goes out.
+                    </p>
+                  )}
+                </div>
+                {drafting && (
+                  <p className="readout flex items-center gap-2 text-xs text-brand-300" role="status">
+                    <span className="dj-blink h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden="true" />
+                    Writing your brief...
+                  </p>
+                )}
+                {customDraft && !drafting && (
+                  <div className="rounded-xl border border-slate-700 bg-slate-950/50 p-3.5" role="status">
+                    <p className="readout-label !text-brand-300">
+                      {customDraft.ai ? "Your brief, written up for pilots" : "Your brief"}
+                    </p>
+                    <label htmlFor={`${id}-custom-title`} className="label mt-3">
+                      Job title
+                    </label>
+                    <input
+                      id={`${id}-custom-title`}
+                      className="input"
+                      value={customDraft.title}
+                      onChange={(e) => setCustomDraft({ ...customDraft, title: e.target.value })}
+                      maxLength={90}
+                    />
+                    <label htmlFor={`${id}-custom-brief`} className="label mt-3">
+                      What pilots will read
+                    </label>
+                    <textarea
+                      id={`${id}-custom-brief`}
+                      className="input min-h-[6.5rem]"
+                      value={details}
+                      onChange={(e) => setDetails(e.target.value)}
+                      maxLength={2000}
+                    />
+                    {customDraft.question && (
+                      <p className="mt-2 text-xs leading-relaxed text-amber-200">
+                        Pilots will want to know: {customDraft.question} Add it above if you can.
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      {customService
+                        ? `This matches our ${customService.keyword} service, so pilots who offer it near you see it first.`
+                        : "We share this with every pilot near your site, whatever they usually do."}
+                      {estimate && customService ? ` Typical price: ${estimate}.` : ""}
+                    </p>
+                    {customDraft.ai && (
+                      <button
+                        type="button"
+                        onClick={() => keepOwnWords(customText.trim())}
+                        className="mt-2 text-xs font-medium text-brand-300 hover:text-brand-200"
+                      >
+                        Use my own words instead
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {selectedService && (
               <p className="mt-3 text-xs leading-relaxed text-slate-400">
                 {estimate ? "Typical single-site price. " : ""}
@@ -791,7 +991,7 @@ export default function QuoteWizard({
             </fieldset>
             <div>
               <label htmlFor={`${id}-details`} className="label">
-                Project details <span className="text-slate-500">(optional)</span>
+                Project details {!customMode && <span className="text-slate-500">(optional)</span>}
               </label>
               <textarea
                 id={`${id}-details`}
@@ -896,9 +1096,15 @@ export default function QuoteWizard({
             type="button"
             onClick={() => void goNext()}
             className="btn-primary"
-            disabled={step === 3 && siteChecking}
+            disabled={(step === 3 && siteChecking) || drafting}
           >
-            {step === 3 && siteChecking ? "Checking site..." : "Continue"}
+            {step === 3 && siteChecking
+              ? "Checking site..."
+              : drafting
+                ? "Writing your brief..."
+                : step === 2 && customMode && (!customDraft || customDraft.from !== customText.trim())
+                  ? "Write my brief"
+                  : "Continue"}
           </button>
         ) : (
           <button key="submit" type="submit" className="btn-primary" disabled={submitting}>
