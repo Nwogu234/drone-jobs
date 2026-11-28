@@ -11,6 +11,7 @@ import {
 } from "@/lib/brief-text";
 import { formatBidPrice, isTokenShape, pilotSettingsUrl } from "@/lib/bids";
 import { creditBalances } from "@/lib/credits";
+import { formatAmount } from "@/config/credits";
 import { haversineKm } from "@/lib/geo";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Bid, JobBrief, Pilot, PilotBidRule } from "@/lib/types";
@@ -276,7 +277,93 @@ function BriefCard({
           </p>
         )}
       </div>
+      <CreditJobPanel brief={brief} pilots={matched} />
     </article>
+  );
+}
+
+
+const CREDIT_JOB_STATUS: Record<string, string> = {
+  awaiting_payment: "Waiting for the client to pay",
+  paid: "Client paid, credits added",
+  assigned: "Redo asked for",
+  done: "Redo done, credits added",
+  cancelled: "Cancelled",
+};
+
+/** Job for credits on one brief: start it, or follow it. */
+function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] }) {
+  const pilot = pilots.find((p) => p.id === brief.credit_job_pilot_id);
+  if (brief.credit_job_pilot_id && brief.credit_job_status !== "cancelled") {
+    return (
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
+        <p className="text-emerald-100">
+          <strong className="text-white">{brief.credit_job_kind === "redo" ? "Free redo" : "Job for credits"}</strong>
+          {" · "}
+          {pilot?.business_name ?? "Pilot"} ·{" "}
+          {brief.credit_job_amount ? `${formatAmount(brief.credit_job_amount, brief.country_code)} → ` : ""}
+          {brief.credit_job_credits ?? 0} credits · {CREDIT_JOB_STATUS[brief.credit_job_status ?? ""] ?? ""}
+        </p>
+        <div className="flex gap-2">
+          {brief.credit_job_kind === "redo" && brief.credit_job_status === "assigned" && (
+            <form method="post" action="/api/admin/credit-job">
+              <input type="hidden" name="action" value="done" />
+              <input type="hidden" name="brief_id" value={brief.id} />
+              <button type="submit" className="badge border-emerald-500/40 bg-emerald-500/10 text-emerald-200">
+                Mark redo done
+              </button>
+            </form>
+          )}
+          {brief.credit_job_status !== "paid" && brief.credit_job_status !== "done" && (
+            <form method="post" action="/api/admin/credit-job">
+              <input type="hidden" name="action" value="cancel" />
+              <input type="hidden" name="brief_id" value={brief.id} />
+              <button type="submit" className="badge border-slate-700 bg-slate-800 text-slate-300">
+                Cancel
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (pilots.length === 0) return null;
+  return (
+    <details className="mt-4 rounded-xl border border-slate-800 p-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-slate-300">Job for credits or free redo</summary>
+      <form method="post" action="/api/admin/credit-job" className="mt-3 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="action" value="start" />
+        <input type="hidden" name="brief_id" value={brief.id} />
+        <label className="text-xs text-slate-400">
+          Pilot
+          <select name="pilot_id" className="input mt-1 !py-1.5 text-sm">
+            {pilots.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.business_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-slate-400">
+          Type
+          <select name="kind" className="input mt-1 !py-1.5 text-sm">
+            <option value="collect">Client pays us, pilot gets credits</option>
+            <option value="redo">Free redo for unhappy client</option>
+          </select>
+        </label>
+        <label className="text-xs text-slate-400">
+          Job value
+          <input name="amount" type="number" min={1} required className="input mt-1 !w-28 !py-1.5 text-sm" />
+        </label>
+        <button type="submit" className="btn-secondary !px-4 !py-2">
+          Start
+        </button>
+      </form>
+      <p className="mt-2 text-xs text-slate-500">
+        The pilot gets the job value in credits plus 25%. &ldquo;Client pays us&rdquo; emails the client a
+        Stripe payment link (needs Stripe). A free redo pays the pilot in credits once you mark it done.
+      </p>
+    </details>
   );
 }
 
@@ -491,6 +578,18 @@ export default async function AdminPage({
                       <td className="px-4 py-3 text-slate-300">
                         <p className="text-lg font-bold text-white">{balances.get(pilot.id) ?? 0}</p>
                         {pilot.whatsapp_opt_in && <p className="text-xs text-emerald-300">WhatsApp alerts on</p>}
+                        {(() => {
+                          const jobs = briefs.filter(
+                            (b) => b.credit_job_pilot_id === pilot.id && b.credit_job_status !== "cancelled",
+                          );
+                          if (jobs.length === 0) return null;
+                          const settled = jobs.filter((b) => b.credit_job_status === "paid" || b.credit_job_status === "done").length;
+                          return (
+                            <p className="text-xs text-emerald-200">
+                              Credit jobs: {settled} done of {jobs.length}
+                            </p>
+                          );
+                        })()}
                         <form method="post" action="/api/admin/credits" className="mt-1 flex items-center gap-1">
                           <input type="hidden" name="action" value="gift" />
                           <input type="hidden" name="pilot_id" value={pilot.id} />

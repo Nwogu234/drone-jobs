@@ -41,6 +41,39 @@ export async function POST(request: Request) {
   const supabase = getServiceClient();
 
   try {
+    if (
+      event.type === "checkout.session.completed" &&
+      object.metadata?.kind === "job_payment" &&
+      object.payment_status === "paid"
+    ) {
+      // Job for credits: the client paid, so the pilot gets their credits.
+      const briefId = object.metadata.brief_id;
+      if (briefId && UUID.test(briefId)) {
+        const { data } = await supabase
+          .from("job_briefs")
+          .select("credit_job_pilot_id, credit_job_credits, credit_job_status")
+          .eq("id", briefId)
+          .maybeSingle();
+        if (data?.credit_job_pilot_id && data.credit_job_status !== "cancelled") {
+          await supabase
+            .from("job_briefs")
+            .update({ credit_job_status: "paid", credit_job_paid_at: new Date().toISOString() })
+            .eq("id", briefId);
+          if ((data.credit_job_credits ?? 0) > 0) {
+            await addCredits(supabase, {
+              pilotId: data.credit_job_pilot_id as string,
+              delta: data.credit_job_credits as number,
+              reason: "job",
+              briefId,
+              externalRef: `jobpay:${briefId}`,
+              note: "Job for credits: client paid",
+            });
+          }
+        }
+      }
+      return NextResponse.json({ received: true });
+    }
+
     if (event.type === "checkout.session.completed") {
       const pilotId = object.metadata?.pilot_id;
       if (!pilotId || !UUID.test(pilotId)) return NextResponse.json({ received: true });

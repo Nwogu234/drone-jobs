@@ -60,6 +60,14 @@ export interface JobBrief {
   urgency: string;
   project_details: string | null;
   matched_pilot_ids: string[] | null;
+  /** Job for credits: the pilot who is paid in credits for this job. */
+  credit_job_pilot_id?: string | null;
+  /** "collect": the client pays us and the pilot gets credits. "redo": a free redo for an unhappy client. */
+  credit_job_kind?: "collect" | "redo" | null;
+  credit_job_status?: "awaiting_payment" | "paid" | "assigned" | "done" | "cancelled" | null;
+  credit_job_amount?: number | null;
+  credit_job_credits?: number | null;
+  credit_job_paid_at?: string | null;
 }
 
 /** A pilot's standing quote for one service (see supabase/schema.sql). */

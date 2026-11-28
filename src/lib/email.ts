@@ -442,3 +442,85 @@ export function pilotSettingsLinkEmail(
   ].join("\n");
   return { to: pilot.email, subject, html, text };
 }
+
+/**
+ * Job for credits, to the client: the pilot does the work and carries the
+ * liability, and the company collects the fee as the pilot's payment agent.
+ * For a free redo, tells them there is nothing to pay.
+ */
+export function creditJobClientEmail(
+  brief: BriefForEmail,
+  pilotName: string,
+  kind: "collect" | "redo",
+  payment?: { url: string; amount: string } | null,
+): EmailMessage {
+  const service = serviceName(brief.service_slug);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const ref = brief.id ? ` (${briefReference(brief.id)})` : "";
+  const subject =
+    kind === "redo"
+      ? `Your free ${service.toLowerCase()} with ${pilotName}`
+      : `Pay for your ${service.toLowerCase()}${ref}`;
+  const agent = `${pilotName} is your service provider: they do the work and are responsible for it, including their licence and insurance. ${SITE.name} collects the fee on ${pilotName}'s behalf, as their payment agent.`;
+  const body =
+    kind === "redo"
+      ? `<p style="margin:0 0 12px;">We are sorry your last job did not go as it should. As a goodwill gesture, ${escapeHtml(pilotName)} will carry out your ${escapeHtml(service.toLowerCase())} in ${escapeHtml(brief.job_location_query)} free of charge. There is nothing to pay.</p>
+         <p style="margin:0 0 12px;">${escapeHtml(pilotName)} will contact you to arrange a time.</p>`
+      : `<p style="margin:0 0 12px;">For this job, please pay ${escapeHtml(SITE.name)} rather than paying ${escapeHtml(pilotName)} directly.</p>
+         <p style="margin:0 0 12px;">${escapeHtml(agent)}</p>
+         ${
+           payment
+             ? `<p style="margin:0 0 16px;"><a href="${escapeHtml(payment.url)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">Pay ${escapeHtml(payment.amount)} securely</a></p>`
+             : ""
+         }`;
+  const html = layout(subject, `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>${body}`);
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    kind === "redo"
+      ? `As a goodwill gesture, ${pilotName} will carry out your ${service.toLowerCase()} in ${brief.job_location_query} free of charge. There is nothing to pay.`
+      : `For this job, please pay ${SITE.name} rather than ${pilotName} directly. ${agent}`,
+    payment && kind === "collect" ? `Pay ${payment.amount}: ${payment.url}` : "",
+  ].join("\n");
+  return { to: brief.client_email, subject, html, text };
+}
+
+/** Job for credits, to the pilot: what they get and what to do. */
+export function creditJobPilotEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  kind: "collect" | "redo",
+  credits: number,
+): EmailMessage {
+  const service = serviceName(brief.service_slug);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject =
+    kind === "redo" ? `Free redo for ${credits} credits: ${service} in ${brief.job_location_query}` : `Job for credits: ${service} in ${brief.job_location_query}`;
+  const line =
+    kind === "redo"
+      ? `We are asking you to do a free redo for a client we are making things right with. Please do it to your usual standard at no charge to the client. Once it's done, we add ${credits} credits to your account.`
+      : `The client now has a payment link for this job. You get ${credits} credits as soon as they pay. You still do the job as the service provider and carry the liability, so please don't invoice them.`;
+  const html = layout(
+    kind === "redo" ? "A free redo, paid in credits" : "Job for credits",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${table([
+       row("Service", escapeHtml(service)),
+       row("Location", escapeHtml(brief.job_location_query)),
+       row("Client", escapeHtml(brief.client_name)),
+       row("Email", escapeHtml(brief.client_email)),
+       row("Phone", escapeHtml(brief.client_phone ?? "Not provided")),
+       row("Credits", String(credits)),
+     ])}`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    line,
+    "",
+    `Service: ${service}`,
+    `Location: ${brief.job_location_query}`,
+    `Client: ${brief.client_name}, ${brief.client_email}${brief.client_phone ? `, ${brief.client_phone}` : ""}`,
+  ].join("\n");
+  return { to: pilot.email, subject, html, text };
+}

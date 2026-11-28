@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import CreditJobOffer from "@/components/CreditJobOffer";
 import JobTicket from "@/components/JobTicket";
 import LeadQuote from "@/components/LeadQuote";
-import { CREDIT_PACKS, MAX_QUOTES_PER_JOB, formatAmount, marketPricing, quoteCost } from "@/config/credits";
+import {
+  CREDIT_PACKS,
+  JOB_CREDIT_BONUS,
+  MAX_QUOTES_PER_JOB,
+  formatAmount,
+  marketPricing,
+  quoteCost,
+} from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { getPriceRange, getService, isServiceSlug, urgencyLabel } from "@/config/services";
 import { formatBidPrice } from "@/lib/bids";
@@ -60,6 +68,7 @@ export default async function LeadPage({
   const market = getMarket(brief.country_code);
   const service = getService(brief.service_slug);
   const cost = quoteCost(brief.service_slug);
+  const creditJob = brief.credit_job_pilot_id === pilot.id && brief.credit_job_status !== "cancelled" ? brief : null;
   const balance = await creditBalance(supabase, pilot.id);
   const { data: rule } = await supabase
     .from("pilot_bid_rules")
@@ -99,6 +108,27 @@ export default async function LeadPage({
               { label: "Quotes in", value: `${bids.length} of ${MAX_QUOTES_PER_JOB}` },
             ]}
           />
+          {creditJob && (
+            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-100">
+              <p className="font-semibold text-white">
+                {creditJob.credit_job_kind === "redo" ? "Free redo · paid to you in credits" : "Job for credits"}
+              </p>
+              <p className="mt-1">
+                {creditJob.credit_job_kind === "redo"
+                  ? `This is a free redo for a client we are making things right with. Do it to your usual standard at no charge to the client, and you get ${creditJob.credit_job_credits ?? 0} credits once it's done.`
+                  : `The client pays us ${creditJob.credit_job_amount ? formatAmount(creditJob.credit_job_amount, brief.country_code) : "the agreed price"} for this job and you get ${creditJob.credit_job_credits ?? 0} credits${creditJob.credit_job_paid_at ? " (paid, credits added)" : " as soon as they pay"}. You still do the job as the service provider, so please don't invoice them.`}
+              </p>
+            </div>
+          )}
+          {mine && !creditJob && market && (
+            <CreditJobOffer
+              code={params.code}
+              stripeReady={isStripeConfigured()}
+              currency={market.currency}
+              defaultAmount={String(mine.price_from)}
+              creditsPerUnit={(CREDIT_PACKS[0].credits / marketPricing(brief.country_code).packs[0]) * JOB_CREDIT_BONUS}
+            />
+          )}
           {brief.project_details && !mine && (
             <div className="card p-5">
               <p className="readout-label">What the client said</p>

@@ -302,7 +302,7 @@ create table if not exists public.credit_ledger (
   note          text,
   constraint credit_ledger_delta_check check (delta <> 0),
   constraint credit_ledger_reason_check
-    check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin'))
+    check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin', 'job'))
 );
 
 create index if not exists credit_ledger_pilot_idx on public.credit_ledger (pilot_id);
@@ -411,3 +411,37 @@ create policy "Server manages push subscriptions"
 revoke all on public.push_subscriptions from anon, authenticated;
 grant select, insert, update, delete on public.push_subscriptions to anon, authenticated;
 grant all on public.push_subscriptions to service_role;
+
+-- =============================================================================
+-- Job for credits
+--   A pilot can turn a job they won into credits: the client pays the company
+--   for that job (the pilot is still the service provider; the company collects
+--   the fee as their payment agent) and the pilot gets credits for it, with a
+--   bonus. Admin can also ask a pilot for a free redo for an unhappy client,
+--   paid to the pilot in credits once done.
+-- =============================================================================
+alter table public.job_briefs add column if not exists credit_job_pilot_id uuid references public.pilots (id) on delete set null;
+alter table public.job_briefs add column if not exists credit_job_kind text;
+alter table public.job_briefs add column if not exists credit_job_status text;
+alter table public.job_briefs add column if not exists credit_job_amount int4;
+alter table public.job_briefs add column if not exists credit_job_credits int4;
+alter table public.job_briefs add column if not exists credit_job_paid_at timestamptz;
+alter table public.job_briefs drop constraint if exists job_briefs_credit_job_kind_check;
+alter table public.job_briefs add constraint job_briefs_credit_job_kind_check
+  check (credit_job_kind is null or credit_job_kind in ('collect', 'redo'));
+alter table public.job_briefs drop constraint if exists job_briefs_credit_job_status_check;
+alter table public.job_briefs add constraint job_briefs_credit_job_status_check
+  check (credit_job_status is null or credit_job_status in ('awaiting_payment', 'paid', 'assigned', 'done', 'cancelled'));
+
+create index if not exists job_briefs_credit_job_idx on public.job_briefs (credit_job_pilot_id);
+
+alter table public.credit_ledger drop constraint if exists credit_ledger_reason_check;
+alter table public.credit_ledger add constraint credit_ledger_reason_check
+  check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin', 'job'));
+
+drop policy if exists "Server can update job briefs" on public.job_briefs;
+create policy "Server can update job briefs"
+  on public.job_briefs for update to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+grant update (credit_job_pilot_id, credit_job_kind, credit_job_status, credit_job_amount, credit_job_credits, credit_job_paid_at)
+  on public.job_briefs to anon, authenticated;

@@ -81,3 +81,16 @@ export function packPrice(packId: string, marketCode: string): { pack: CreditPac
   if (index < 0) return null;
   return { pack: CREDIT_PACKS[index], amount: marketPricing(marketCode).packs[index] };
 }
+
+/**
+ * Job for credits: a pilot turns a job they won into credits. The client pays
+ * us for that job and the pilot gets credits at the starter pack rate plus
+ * this bonus (25%), so it beats every pack. In the UK a £300 job gives 375 credits.
+ */
+export const JOB_CREDIT_BONUS = 1.25;
+
+export function creditsForJobFee(amount: number, marketCode: string): number {
+  const pricing = marketPricing(marketCode);
+  const perUnit = CREDIT_PACKS[0].credits / pricing.packs[0];
+  return Math.max(1, Math.round(amount * perUnit * JOB_CREDIT_BONUS));
+}

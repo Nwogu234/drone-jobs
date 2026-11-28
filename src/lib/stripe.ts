@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import { SITE } from "@/config/site";
 
 /**
  * Stripe over its REST API (no SDK), the same way email uses Resend.
@@ -74,7 +75,7 @@ export async function createCreditCheckout(input: {
         price_data: {
           currency: input.currency,
           unit_amount: minorUnits(input.amount),
-          product_data: { name: `${input.credits} Drone Jobs credits` },
+          product_data: { name: `${input.credits} ${SITE.name} credits` },
         },
       },
     ],
@@ -106,7 +107,7 @@ export async function createProCheckout(input: {
           currency: input.currency,
           unit_amount: minorUnits(input.amount),
           recurring: { interval: "month" },
-          product_data: { name: "Drone Jobs Pro Verified" },
+          product_data: { name: `${SITE.name} Pro Verified` },
         },
       },
     ],
@@ -142,4 +143,39 @@ export function verifyStripeSignature(payload: string, header: string | null): b
     const given = Buffer.from(sig, "hex");
     return given.length === expected.length && timingSafeEqual(given, expected);
   });
+}
+
+/**
+ * A client pays the company for a Pay with jobs job. The pilot is the
+ * service provider; the company collects the fee as their payment agent.
+ */
+export async function createJobPaymentCheckout(input: {
+  briefId: string;
+  email: string;
+  amount: number;
+  currency: string;
+  description: string;
+  successUrl: string;
+  cancelUrl: string;
+}): Promise<string> {
+  const session = await stripePost<{ url: string }>("checkout/sessions", {
+    mode: "payment",
+    customer_email: input.email,
+    client_reference_id: input.briefId,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: input.currency,
+          unit_amount: minorUnits(input.amount),
+          product_data: { name: input.description.slice(0, 250) },
+        },
+      },
+    ],
+    metadata: { kind: "job_payment", brief_id: input.briefId },
+    payment_intent_data: { metadata: { kind: "job_payment", brief_id: input.briefId } },
+  });
+  return session.url;
 }
