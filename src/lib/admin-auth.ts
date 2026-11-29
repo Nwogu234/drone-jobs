@@ -47,6 +47,10 @@ const PERMISSIONS = {
   domains: ["lord", "management", "worker"],
   /** Add or remove sending domains. */
   manageDomains: ["lord", "management"],
+  /** See the AI agents page, run the agents and resolve their findings. */
+  agents: ["lord", "management"],
+  /** Switch the AI agents on or off. */
+  agentSwitch: ["lord"],
   /** Add, remove and change admins. */
   team: ["lord"],
   /** Money: Stripe, payouts, credit pricing and packs. */

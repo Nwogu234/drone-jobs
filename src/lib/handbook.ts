@@ -98,7 +98,7 @@ Each comment comes back for checking a few times over about a week, then drops o
     summary: "Answer every comment and message on Hire a Drone's own Facebook, Instagram, TikTok, YouTube and Google profile.",
     body: `When we give you access to our pages, check each one for new comments, messages and reviews.
 
-- **Questions about hiring a pilot:** answer, then point them to the free quote form: https://hireadrone.co/post-a-job
+- **Questions about hiring a pilot:** answer, then point them to the free quote form: https://hireadrone.co/#quote
 - **Pilots asking how to join:** send them to https://hireadrone.co/pilots
 - **Google reviews:** thank good reviews by name. For a bad review, say sorry, say we will look into it, and tell a manager the same day. Never argue.
 - **Spam or abuse:** hide or delete it, do not answer.
@@ -266,26 +266,36 @@ If anything is slow, broken, shows an error or looks wrong, take a screenshot an
     sort_order: 80,
     title: "Send your daily report",
     how_often: "At the end of every working day",
-    summary: "A short message to your manager so they can check and pay your work.",
-    body: `Send it on WhatsApp to your manager. Copy this and fill it in:
+    summary: "A short report on the Ask the manager page. The Manager AI checks it straight away.",
+    body: `Open **Ask the manager** in the admin menu and scroll to **Daily report**.
 
-> Date:
-> Radar replies posted:
-> Follow-ups answered:
-> Comments/messages answered on our pages:
-> Posts I added by hand:
-> Groups joined (names):
-> Directory listings done (links):
-> Videos/posts put on our pages:
-> Site check (Mondays):
-> Problems or questions:
+1. Your Job Radar numbers are filled in for you. Check them.
+2. Fill in the rest: comments and messages answered on our pages, posts you added by hand, groups joined (names), directory listings done (links), videos or posts put on our pages, the site check on Mondays, and any problems or questions.
+3. Press **Send report**. The Manager AI compares it with what Job Radar counted and tells you if something looks off. Fix it and send again if needed (sending again replaces the report).
 
-Your replies and follow-ups are also counted on the Job Radar page, so the numbers should match.`,
+Forgot yesterday? Choose **Yesterday (sending late)** at the top.
+
+Your manager sees every report and the Manager AI's notes.`,
   },
 
   // ---------------------------------------------------------------------------
   // Manager jobs. Titles start with MANAGER_PREFIX; workers never see them.
   // ---------------------------------------------------------------------------
+  {
+    kind: "task",
+    sort_order: 195,
+    title: "Manager: read the AI agents page",
+    how_often: "Every day, first thing",
+    summary: "The Manager AI checks the Worker AI and the team every morning and lists what needs a person.",
+    body: `Open **AI agents** in the admin menu.
+
+1. Read **Today's briefing**.
+2. Work through **Needs a person**, most urgent first. Press **Resolved** when you have dealt with one. Problems the AI can see are fixed close by themselves.
+3. Open the workers' daily reports marked **Check** or **Problem** and talk to the worker.
+4. If an agent did not run, press **Run now**. If it still fails, tell the Owner.
+
+The agents never spend money, give credits, delete anything or punish anyone. Those decisions stay with people.`,
+  },
   {
     kind: "task",
     sort_order: 200,
@@ -433,6 +443,21 @@ Never share a pilot's contact details outside the site.`,
   // ---------------------------------------------------------------------------
   // Guides
   // ---------------------------------------------------------------------------
+  {
+    kind: "guide",
+    sort_order: 5,
+    title: "Ask the Manager AI when you are stuck",
+    how_often: null,
+    summary: "An AI manager that knows this whole handbook. Ask it anything about your work, any time of day.",
+    body: `Open **Ask the manager** in the admin menu.
+
+- Type your question in your own words, for example "How do I get the link to my comment?" or "What should I do first today?", and press **Ask**.
+- It knows the handbook, your numbers for today and anything it has asked you to fix.
+- It cannot press buttons for you. It explains what to do.
+- For money, refunds, complaints, a group admin asking us to stop, or a warning from Facebook or Reddit: stop and tell your human manager the same day. The Manager AI will say the same.
+
+The Manager AI also checks the work every morning. If it asks you to fix something, you see it at the top of the **Ask the manager** page.`,
+  },
   {
     kind: "guide",
     sort_order: 10,
