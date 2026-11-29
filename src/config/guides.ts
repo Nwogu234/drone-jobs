@@ -1,4 +1,5 @@
 import { BUSINESS_GUIDES } from "./guides-business";
+import { COUNTRY_BUSINESS_GUIDES } from "./guides-country-business";
 
 /**
  * Long-form guides that answer the questions people type into search.
@@ -403,6 +404,7 @@ export const GUIDES: Guide[] = [
     ],
   },
   ...BUSINESS_GUIDES,
+  ...COUNTRY_BUSINESS_GUIDES,
 ];
 
 export function getGuide(slug: string): Guide | undefined {

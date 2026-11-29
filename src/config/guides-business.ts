@@ -146,16 +146,16 @@ export const BUSINESS_GUIDES: Guide[] = [
       { href: "/ng/drone-regulations#get-certified", label: "Nigeria drone certification, step by step" },
       { href: "/ng/drone-service-prices", label: "Drone service prices in Nigeria" },
       { href: "/ng/drone-pilot-jobs", label: "Drone pilot jobs in Nigeria" },
-      { href: "/guides/how-to-start-a-drone-business", label: "How to start a drone business (all countries)" },
+      { href: "/guides/how-to-start-a-drone-business", label: "How to start a drone business anywhere in the world" },
       { href: "/join?country=ng", label: "List your drone services free" },
     ],
   },
   {
     slug: "how-to-start-a-drone-business",
-    title: "How to Start a Drone Business in 2026: A Step-by-Step Blueprint",
-    heading: "How to start a drone business",
+    title: "How to Start a Drone Business Anywhere in the World (2026 Blueprint)",
+    heading: "How to start a drone business, wherever you live",
     description:
-      "A practical blueprint for starting a drone business: choosing a niche, budgeting for kit, getting certified in your country, finding your first clients, and how Hire a Drone helps you get work.",
+      "A practical blueprint for starting a drone business in any country: choosing a niche, budgeting for kit, getting licensed with your national aviation authority, finding your first clients, and how Hire a Drone helps you get work.",
     audience: "pilots",
     published: "2026-11-28",
     sections: [
@@ -180,23 +180,22 @@ export const BUSINESS_GUIDES: Guide[] = [
       {
         heading: "Step 2: Budget for the real costs",
         paragraphs: [
-          "A capable starter camera drone with spare batteries costs about £1,000 to £2,000 in the UK, or the local equivalent elsewhere. Add accessories, certification, insurance and a cushion for repairs. Specialist thermal or spraying drones cost several times more, so leave them for later.",
-          "Starting in Nigeria? Our guide to starting a drone business with ₦3 million has a full naira budget.",
+          "Wherever you live, a capable starter camera drone with spare batteries costs roughly US$1,000 to US$2,000 at retail, priced in your local currency. Add accessories, licensing, insurance and a cushion for repairs. Specialist thermal or spraying drones cost several times more, so leave them for later.",
+          "We have full local budgets for Nigeria (₦3 million), the UK (£3,000), Canada (C$5,000), Australia (A$5,000), Ireland and Germany (€3,500), South Africa (R60,000) and the UAE (AED 15,000). They are linked at the end of this guide.",
         ],
       },
       {
-        heading: "Step 3: Get certified in your country",
+        heading: "Step 3: Get licensed in your country",
         paragraphs: [
-          "Every country we serve regulates paid drone work, and clients will ask for your paperwork. Each country has its own step-by-step certification checklist on this site, with the regulator, the exams, the typical costs and how long it takes:",
+          "Almost every country regulates paid drone work through its national civil aviation authority, such as the CAA, the FAA, the NCAA or the GCAA. The names differ, but the steps follow the same pattern nearly everywhere:",
+          "We have step-by-step licence guides, with costs and timelines, for the UK, Canada, Australia, Ireland, Germany, South Africa, the UAE and Nigeria. Elsewhere, search for your country's civil aviation authority and its drone or RPAS page, and follow the same five steps.",
         ],
         bullets: [
-          "United Kingdom: Flyer ID, Operator ID, A2 CofC, then a GVC and Operational Authorisation for bigger work.",
-          "Canada: drone registration and the Basic or Advanced Pilot Certificate.",
-          "Australia: registration and operator accreditation for drones up to 2 kg, or a RePL and ReOC for more.",
-          "Ireland and Germany: EU registration, A1/A3 online, then A2 and the Specific category.",
-          "South Africa: Remote Pilot Licence, drone registration and Letter of Approval, flying under an operator certificate.",
-          "United Arab Emirates: commercial work runs through a licensed company with GCAA operator authorisation.",
-          "Nigeria: ONSA certificate, NCAA registration, Remote Pilot Licence and an RPAS Operator Certificate.",
+          "Register yourself and your drone with the aviation authority. Most countries do this online.",
+          "Pass the basic online theory test. In many countries it is free or cheap and takes an afternoon.",
+          "Get the commercial licence or certificate your work needs. Some countries let you start paid work on the basic test alone, while others need a training course and a practical exam.",
+          "Get an operator approval if your country requires one for paid work, or fly for a company that already holds one while you apply.",
+          "Get liability insurance. Most countries require it for paid flying, and clients ask for it anyway.",
         ],
       },
       {
@@ -243,12 +242,17 @@ export const BUSINESS_GUIDES: Guide[] = [
       {
         question: "Do I need a licence to start a drone business?",
         answer:
-          "Yes, in every country we serve you need to register and hold the right certificate to fly for money. Each country page on this site has a step-by-step certification checklist.",
+          "In almost every country, yes. You need to register and hold the right certificate to fly for money. Your national civil aviation authority sets the rules, and we have step-by-step guides for the 8 countries we serve.",
       },
       {
         question: "Can I join Hire a Drone before I am certified?",
         answer:
           "Yes, start as a trainee. Pick \"Not yet (trainee)\" on the sign-up page and we show you the exact steps to get licensed in your country. Your listing goes live once you have your licence details, because clients ask to see them.",
+      },
+      {
+        question: "Can I use my drone licence in another country?",
+        answer:
+          "Usually not on its own. EU certificates work across the EU, but most other countries want their own licence or a special permission for foreign pilots. Check our country pages for the 8 countries we serve.",
       },
       {
         question: "What is the most profitable drone service?",
@@ -258,10 +262,15 @@ export const BUSINESS_GUIDES: Guide[] = [
     ],
     related: [
       { href: "/guides/start-a-drone-business-with-3-million-naira", label: "Start a drone business in Nigeria with ₦3 million" },
+      { href: "/guides/start-a-drone-business-in-the-uk", label: "Start a drone business in the UK with £3,000" },
+      { href: "/guides/start-a-drone-business-in-canada", label: "Start a drone business in Canada with C$5,000" },
+      { href: "/guides/start-a-drone-business-in-australia", label: "Start a drone business in Australia with A$5,000" },
+      { href: "/guides/start-a-drone-business-in-ireland", label: "Start a drone business in Ireland with €3,500" },
+      { href: "/guides/start-a-drone-business-in-germany", label: "Start a drone business in Germany with €3,500" },
+      { href: "/guides/start-a-drone-business-in-south-africa", label: "Start a drone business in South Africa with R60,000" },
+      { href: "/guides/start-a-drone-business-in-the-uae", label: "Start a drone business in the UAE with AED 15,000" },
       { href: "/guides/how-to-become-a-commercial-drone-pilot", label: "How to become a commercial drone pilot" },
-      { href: "/guides/how-to-find-drone-pilot-jobs", label: "How to find drone pilot jobs" },
-      { href: "/uk/drone-regulations#get-certified", label: "UK drone certification, step by step" },
-      { href: "/join", label: "List your drone services free" },
+      { href: "/join", label: "Join Hire a Drone (trainees welcome)" },
     ],
   },
 ];

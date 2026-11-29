@@ -6,6 +6,7 @@ import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import { MARKET_CODES, getMarket, type Market } from "@/config/markets";
 import { COUNTRY_RULES, REGULATIONS_REVIEWED } from "@/config/regulations";
+import { COUNTRY_BUSINESS_GUIDE_SLUGS } from "@/config/business-guide-slugs";
 import { SITE, DEFAULT_OG_IMAGES } from "@/config/site";
 import { pilotJobsPath, pricesPath, regulationsPath } from "@/lib/country-guides";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
@@ -190,8 +191,8 @@ export default function RegulationsPage({ params }: PageProps) {
           <Link href={`/join?country=${market.code}`} className="btn-amber">
             Certified? List your drone services free →
           </Link>
-          <Link href="/guides/how-to-start-a-drone-business" className="btn-secondary">
-            Read the drone business blueprint
+          <Link href={`/guides/${COUNTRY_BUSINESS_GUIDE_SLUGS[market.code]}`} className="btn-secondary">
+            Start a drone business here
           </Link>
         </div>
       </section>
