@@ -5,6 +5,7 @@ import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import ServiceArt from "@/components/ServiceArt";
 import { allPlaces, getNearbyCities, type City, type Market } from "@/config/markets";
+import { FOUNDING_WELCOME_CREDITS } from "@/config/credits";
 import { COUNTRY_RULES } from "@/config/regulations";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
 import { SITE } from "@/config/site";
@@ -34,7 +35,7 @@ function buildFaqs(market: Market, place: string): Faq[] {
     },
     {
       question: `What licence do I need for drone jobs in ${market.nameInSentence}?`,
-      answer: `${rules.commercial} You also need: ${rules.insurance.charAt(0).toLowerCase()}${rules.insurance.slice(1)}`,
+      answer: `${rules.commercial} ${rules.insurance}`,
     },
     {
       question: "How do I get drone jobs without experience?",
@@ -44,11 +45,11 @@ function buildFaqs(market: Market, place: string): Faq[] {
     {
       question: `How do drone jobs on ${SITE.name} work?`,
       answer:
-        "Clients post a brief with the site, the service and the timing. Every brief inside your travel radius is sent to you by email with the client's details. You quote the client directly, agree the job and get paid by them.",
+        `Clients post a brief with the site, the service and the timing. Every brief inside your travel radius is sent to you by email, and seeing it is free. To quote, you spend credits: 4, 6 or 10 depending on the size of the job (bigger jobs cost more). When you quote, you get the client's name, email and phone. You agree the job with them and they pay you directly. Founding Pilots start with ${FOUNDING_WELCOME_CREDITS} free credits.`,
     },
     {
       question: "Is it free to join?",
-      answer: `Yes. Listing is free, and Founding Pilots pay 0% commission. There are ${SITE.foundingSpotsPerCountry} Founding Pilot spots per country.`,
+      answer: `Yes. Listing is free, seeing jobs is free, and Founding Pilots pay no commission for 5 years. Quoting on a job costs credits, and Founding Pilots get ${FOUNDING_WELCOME_CREDITS} free credits to start, enough for about 5 quotes. There are ${SITE.foundingSpotsPerCountry} Founding Pilot spots per country.`,
     },
   ];
 }
@@ -109,7 +110,7 @@ export default function PilotJobsLanding({ market, city }: { market: Market; cit
         <ol className="mt-6 grid gap-4 md:grid-cols-3">
           {[
             ["List your services", "Tell us your base, travel radius, licence and the jobs you fly. It takes two minutes."],
-            ["Get briefs by email", `When a client in ${place} posts a job inside your radius, you get the brief and their contact details.`],
+            ["Get briefs by email", `When a client in ${place} posts a job inside your radius, you get the brief for free. Quote with credits and you get their contact details.`],
             ["Quote and fly", "Reply with your price, agree the job with the client and get paid by them directly."],
           ].map(([heading, body], index) => (
             <li key={heading} className="card p-5">
@@ -184,7 +185,7 @@ export default function PilotJobsLanding({ market, city }: { market: Market; cit
       </section>
 
       <section className="container-page pb-10 pt-4 sm:pb-16">
-        <FoundingBanner countryName={market.name} />
+        <FoundingBanner countryName={market.name} joinHref={`/join?country=${market.code}`} />
       </section>
     </>
   );

@@ -93,7 +93,9 @@ export default function RaiseDisputeForm() {
         {busy ? "Checking…" : "Email me a private link"}
       </button>
       <p className="mt-3 text-xs text-slate-500">
-        We email the link to the address on the job, so only the people involved can open a case.
+        We email the link to the address on the job, so only the people involved can open a case. See our{" "}
+        <a href="/terms#dispute-lab" className="underline">Dispute Lab terms</a> and{" "}
+        <a href="/privacy" className="underline">Privacy Policy</a>.
       </p>
     </form>
   );

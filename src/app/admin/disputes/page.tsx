@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatDay } from "@/components/dispute/CaseParts";
 import { CATEGORY_SHORT, OUTCOME_LABELS } from "@/config/disputes";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { sweepOverdue, type Dispute } from "@/lib/disputes";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -33,7 +33,7 @@ const STATUS_TONE: Record<Dispute["status"], string> = {
 };
 
 export default async function AdminDisputes() {
-  if (!isAdminAuthenticated()) redirect("/admin");
+  if (!(await isDispatchAdmin())) redirect("/admin");
   let loadError: string | null = null;
   let disputes: Dispute[] = [];
   let pendingOpinions = 0;

@@ -51,3 +51,20 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+/**
+ * One form of an email address for matching the same mailbox, so a suspension
+ * cannot be dodged with "name+anything@" or, on Gmail, extra dots.
+ * Used only for comparisons; emails are still sent to the address as typed.
+ */
+export function canonicalEmail(value: string): string {
+  const email = value.trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  if (at < 1) return email;
+  let local = email.slice(0, at);
+  let domain = email.slice(at + 1);
+  local = local.split("+")[0] || local;
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.replace(/\./g, "");
+  return `${local}@${domain}`;
+}

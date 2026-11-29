@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CaseVote from "@/components/dispute/CaseVote";
 import { formatDay } from "@/components/dispute/CaseParts";
-import { CATEGORY_SHORT, OUTCOME_LABELS } from "@/config/disputes";
+import { CATEGORY_SHORT, outcomeHeadline } from "@/config/disputes";
 import { countryName, serviceName } from "@/lib/brief-text";
 import { getPublishedCase } from "@/lib/dispute-gallery";
 
@@ -38,9 +38,9 @@ export default async function PublicCase({ params }: { params: { reference: stri
         <div className="panel-head">Anonymous summary</div>
         <div className="p-5">
           <p className="whitespace-pre-wrap leading-relaxed text-slate-200">{c.public_summary}</p>
-          <p className="mt-4 font-semibold text-emerald-300">Decision: {OUTCOME_LABELS[c.verdict_outcome]}</p>
+          <p className="mt-4 font-semibold text-emerald-300">Decision: {outcomeHeadline(c.verdict_outcome, c.claimant_role)}</p>
           {c.decided_without_reply && <p className="mt-1 text-sm text-slate-400">The other side did not reply in time, so it was decided on the evidence given.</p>}
-          {c.appeal_result && <p className="mt-1 text-sm text-slate-400">This case was appealed. {c.appeal_result.startsWith("Decision upheld") ? "The decision was upheld." : "The decision was changed on appeal."}</p>}
+          {c.appeal_outcome && <p className="mt-1 text-sm text-slate-400">This case was appealed. {c.appeal_outcome === "upheld" ? "The decision was upheld." : "The decision was changed on appeal."}</p>}
           <p className="readout mt-4 text-[11px] text-slate-500">
             {votes ? `${Math.round((c.fair / votes) * 100)}% of ${votes} voter${votes === 1 ? "" : "s"} say fair` : "No votes yet"}
           </p>

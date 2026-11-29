@@ -50,6 +50,10 @@ export async function POST(request: Request) {
     if (!brief || !pilot) return fail("This job is no longer available.", 404);
     const job = brief as JobBrief;
     const me = pilot as Pilot;
+    // A suspended or hidden pilot cannot quote, even from an older job link.
+    if (me.is_verified === false || (pilot as { suspended_at?: string | null }).suspended_at) {
+      return fail("Your listing is paused, so you cannot quote right now. Reply to any of our emails if you think this is wrong.", 403);
+    }
     const market = getMarket(job.country_code);
     const distanceKm =
       job.latitude !== null && job.longitude !== null
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
       insured: Boolean(me.has_commercial_insurance),
       isPro: Boolean(me.is_pro),
     };
-    await sendEmails([bidToClientEmail(job, me, bid), quoteSentPilotEmail(job, me, bid)]);
+    await sendEmails([bidToClientEmail(job, me, bid, false), quoteSentPilotEmail(job, me, bid)]);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof ConfigError) return fail("Quoting is not switched on yet.", 503);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { runFinder } from "@/lib/prospect-finder";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 /** Admin "Run finder now". */
 export async function POST(request: Request) {
-  if (!isAdminAuthenticated()) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  if (!(await isDispatchAdmin())) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const params = new URLSearchParams();
   try {
     const report = await runFinder(getServiceClient());

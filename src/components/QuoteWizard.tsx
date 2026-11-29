@@ -121,7 +121,7 @@ export default function QuoteWizard({
   initialService,
   initialLocation,
   initialStep,
-  heading = "Get 3 quotes in 30 minutes",
+  heading = "Get up to 3 quotes, often in 30 minutes",
   id = "quote",
 }: QuoteWizardProps) {
   const defaultStep: 1 | 2 | 3 | 4 =
@@ -354,7 +354,7 @@ export default function QuoteWizard({
       >
         <span className="flex items-center gap-3">
           <ServiceArt slug={s.slug} className="h-9 w-12 shrink-0 rounded-md" />
-          <span className="text-sm font-medium text-slate-100">{s.name}</span>
+          <span className="text-sm font-medium text-slate-100">{s.shortName}</span>
         </span>
         <span className="shrink-0 text-xs text-slate-400">
           {isOther
@@ -453,7 +453,7 @@ export default function QuoteWizard({
       }
     }
     if (step === 2 && !customMode && !service) {
-      setError("Choose the service you need to see a price estimate.");
+      setError("Choose a service to continue.");
       return;
     }
     if (step === 3) {
@@ -464,8 +464,9 @@ export default function QuoteWizard({
       }
       const check = siteCheck ?? (await checkSite(siteKey, countryKey, siteQuery));
       if (check.status === "missing") {
-        // The reason is shown under the field.
+        // The reason is shown under the field; bring it into view on small screens.
         locationRef.current?.focus();
+        locationRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
         return;
       }
     }
@@ -714,8 +715,8 @@ export default function QuoteWizard({
               </div>
             ) : (
               <p className="mt-3 text-xs text-slate-500">
-                Pilots in {market.nameInSentence} are checked for {market.regulator} credentials
-                and {market.insurance}.
+                Pilots in {market.nameInSentence} give their {market.regulator} details and confirm
+                {" "}{market.insurance} cover when they join. Pro Verified pilots have their documents checked by our team.
               </p>
             )}
           </fieldset>
@@ -781,7 +782,7 @@ export default function QuoteWizard({
                   />
                   {!customDraft && (
                     <p className="mt-1.5 text-xs text-slate-400">
-                      Press Continue and we will write it up as a clear brief for pilots. You can edit it before it goes out.
+                      Press Write my brief and we will write it up as a clear brief for pilots. You can edit it before it goes out.
                     </p>
                   )}
                 </div>
@@ -1067,8 +1068,10 @@ export default function QuoteWizard({
               />
             </div>
             <p className="text-xs leading-relaxed text-slate-500">
-              We share these details only with the pilots matched to your brief so they can quote
-              you.
+              What happens next: your brief goes to licensed pilots near the site straight away, and
+              you get a confirmation email. Your name, email and phone go only to the pilots who
+              quote you, so they can contact you. First replies often come within 30 minutes in
+              working hours.
             </p>
           </div>
         )}

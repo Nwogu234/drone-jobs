@@ -149,7 +149,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     insurance:
       "Public liability insurance is expected for commercial work. AUD $10M is the common standard.",
     foreignPilots: [
-      "A foreign licence does not automatically count in Australia. The simplest route for paid work is CASA\"s free online operator accreditation, which lets you fly a drone up to 2 kg under the standard operating conditions.",
+      "A foreign licence does not automatically count in Australia. The simplest route for paid work is CASA's free online operator accreditation, which lets you fly a drone up to 2 kg under the standard operating conditions.",
       "A drone registered in another country cannot be registered in Australia; you apply to CASA through myCASA for permission to fly it. For bigger work, get an Australian Remote Pilot Licence.",
     ],
     certification: {
@@ -285,7 +285,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     insurance: "Commercial operators must carry third-party liability insurance under Part 101.",
     foreignPilots: [
       "A foreign licence does not let you fly commercially in South Africa on its own. The SACAA can credit foreign theory training and other experience towards a South African Remote Pilot Licence, so you may not have to start from zero.",
-      "You still need the South African licence, a registered drone and an operator certificate, your own or a South African company\"s.",
+      "You still need the South African licence, a registered drone and an operator certificate, your own or a South African company's.",
     ],
     certification: {
       time: "RPL training usually takes 6 to 8 weeks. Your own operator certificate can take many months, so most new pilots start by flying for a company that already has one.",
@@ -371,7 +371,7 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
     insurance: "Insurance covering the drone and third-party risk is required, with proof lodged with the NCAA.",
     foreignPilots: [
       "A licence from another country, including the UK, is not enough to fly for money in Nigeria. Foreign operators need NCAA approval, applied for at least 90 days ahead, plus ONSA security clearance.",
-      "For a short job, the NCAA can give a temporary authorisation of up to 21 days, but it requires an operator certificate from the pilot\"s home country. The quickest practical route is often to fly for a Nigerian company that already holds an NCAA operator certificate.",
+      "For a short job, the NCAA can give a temporary authorisation of up to 21 days, but it requires an operator certificate from the pilot's home country. The quickest practical route is often to fly for a Nigerian company that already holds an NCAA operator certificate.",
     ],
     certification: {
       time: "Registration and pilot training take a few weeks. An operator certificate should be applied for at least 90 days before you plan to start paid work.",

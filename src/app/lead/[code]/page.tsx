@@ -160,7 +160,7 @@ export default async function LeadPage({
               )}
             </div>
           )}
-          {mine && !creditJob && market && !freeJob && (
+          {mine && !creditJob && market && !freeJob && isStripeConfigured() && (
             <CreditJobOffer
               code={params.code}
               stripeReady={isStripeConfigured()}
@@ -187,10 +187,11 @@ export default async function LeadPage({
             paid={searchParams?.paid === "credits" || searchParams?.paid === "pro"}
             stripeReady={isStripeConfigured()}
             defaults={{
-              priceFrom: String(myRule?.price_from || suggested?.from || ""),
-              priceTo: String(myRule?.price_to || suggested?.to || ""),
+              priceFrom: myRule?.price_from ? String(myRule.price_from) : "",
+              priceTo: myRule?.price_to ? String(myRule.price_to) : "",
               message: myRule?.message ?? "",
             }}
+            guide={suggested ? { from: String(suggested.from), to: String(suggested.to) } : undefined}
             packs={CREDIT_PACKS.map((p, i) => ({
               id: p.id,
               credits: p.credits,
@@ -213,7 +214,7 @@ export default async function LeadPage({
         </div>
 
         <aside className="space-y-4">
-          {launchDeadline && (
+          {launchDeadline && isStripeConfigured() && (
             <LaunchOffer
               code={params.code}
               deadline={launchDeadline}

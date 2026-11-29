@@ -1,3 +1,4 @@
+import { selectAll } from "@/lib/select-all";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { blockInInstantly } from "@/lib/instantly";
 import { getServiceClient } from "@/lib/supabase";
@@ -44,9 +45,10 @@ async function forgetJobRescueContact(supabase: SupabaseClient, prospectId: stri
 }
 
 export async function loadSuppressions(supabase: SupabaseClient): Promise<Set<string>> {
-  const { data, error } = await supabase.from("outreach_suppressions").select("value").limit(50000);
-  if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((row: { value: string }) => row.value.toLowerCase()));
+  const rows = await selectAll<{ value: string }>((from, to) =>
+    supabase.from("outreach_suppressions").select("value").order("value").range(from, to),
+  );
+  return new Set(rows.map((row) => row.value.toLowerCase()));
 }
 
 /** Unclaimed drafts are deleted this many days after the first email. */
@@ -73,3 +75,5 @@ export async function purgeStaleProspects(supabase: SupabaseClient): Promise<num
   }
   return stale.length;
 }
+
+export { selectAll };

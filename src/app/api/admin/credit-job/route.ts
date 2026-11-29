@@ -56,7 +56,8 @@ export async function POST(request: Request) {
       brief.credit_job_status === "assigned" &&
       brief.credit_job_pilot_id
     ) {
-      await supabase.from("job_briefs").update({ credit_job_status: "done" }).eq("id", briefId);
+      // Credits first (the reference makes a repeat harmless), then the status, so a failed
+      // credit write leaves the job "assigned" and the owner can press Done again.
       if ((brief.credit_job_credits ?? 0) > 0) {
         await addCredits(supabase, {
           pilotId: brief.credit_job_pilot_id,
@@ -68,6 +69,11 @@ export async function POST(request: Request) {
           expiresAt: jobCreditExpiry(),
         });
       }
+      await supabase
+        .from("job_briefs")
+        .update({ credit_job_status: "done" })
+        .eq("id", briefId)
+        .eq("credit_job_status", "assigned");
     }
 
     if (action === "cancel") {

@@ -69,3 +69,8 @@ export function buildWhatsAppLink(phone: string | null | undefined, message: str
   if (!digits) return null;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
+
+/** "a roof inspection", "an aerial photography & video". */
+export function withArticle(phrase: string): string {
+  return `${/^[aeiou]/i.test(phrase.trim()) ? "an" : "a"} ${phrase}`;
+}

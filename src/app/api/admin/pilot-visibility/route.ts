@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(request: Request) {
   const back = NextResponse.redirect(new URL("/admin#pilots", request.url), 303);
-  if (!isAdminAuthenticated()) return back;
+  if (!(await isDispatchAdmin())) return back;
   const form = await request.formData().catch(() => null);
   const pilotId = String(form?.get("pilot_id") ?? "");
   const visible = String(form?.get("visible") ?? "") === "1";

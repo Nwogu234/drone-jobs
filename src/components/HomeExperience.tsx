@@ -84,17 +84,17 @@ export default function HomeExperience() {
             ) : (
               <>
                 <span className="sm:hidden">
-                  3 quotes from
+                  Up to 3 quotes
                   <br />
-                  licensed, insured
+                  from licensed,
                   <br />
-                  drone pilots
+                  insured drone pilots
                   <br />
-                  <span className="text-brand-400">in 30 minutes</span>
+                  <span className="text-brand-400">often in 30 minutes</span>
                 </span>
                 <span className="hidden sm:inline">
-                  Get 3 Quotes from Licensed, Insured Local Drone Pilots{" "}
-                  <span className="text-brand-400">in 30 Minutes</span>
+                  Get up to 3 Quotes from Licensed, Insured Local Drone Pilots,{" "}
+                  <span className="text-brand-400">Often in 30 Minutes</span>
                 </span>
               </>
             )}
@@ -118,7 +118,7 @@ export default function HomeExperience() {
             )}
           </p>
           <a href="#quote" data-primary-cta className="btn-primary mt-5 w-full !min-h-[56px] lg:hidden">
-            Get my 3 quotes
+            {otherName ? "Request a quote" : "Get my quotes"}
           </a>
         </div>
 
@@ -130,7 +130,7 @@ export default function HomeExperience() {
             onOtherCodeChange={setOtherCode}
             onLocationChange={setLocation}
             onSiteChange={setPin}
-            heading={`Get 3 quotes in ${market.name}`}
+            heading={`Get up to 3 quotes in ${market.name}`}
           />
           <p className="mt-3 text-center text-xs text-slate-500">
             {SITE.name} is a directory. Pilots are independent operators who quote and invoice you

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EvidenceList, RundownView, Statement, StatusTrack, formatDay } from "@/components/dispute/CaseParts";
-import { DISPUTE_RULES, OUTCOME_LABELS, categoryLabel } from "@/config/disputes";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { DISPUTE_RULES, OUTCOME_LABELS, categoryLabel, outcomeHeadline } from "@/config/disputes";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { briefReference, countryName, serviceName } from "@/lib/brief-text";
 import { hasDisputeAi } from "@/lib/dispute-ai";
 import { activeStrikeCount, formatAmount, loadCase, type Strike } from "@/lib/disputes";
@@ -55,7 +55,7 @@ function VerdictFields({
       </select>
       <label className="label mt-4" htmlFor="v-summary">Decision, as both sides will read it</label>
       <textarea id="v-summary" name="summary" className="input min-h-[160px]" defaultValue={summary ?? ""} required minLength={20} />
-      <label className="label mt-4" htmlFor="v-remedy">What should happen now</label>
+      <label className="label mt-4" htmlFor="v-remedy">What should happen now, as both sides will read it</label>
       <textarea id="v-remedy" name="remedy" className="input min-h-[70px]" defaultValue={remedy ?? ""} />
       <div className="mt-4 grid gap-3 sm:grid-cols-[12rem_1fr]">
         <div>
@@ -76,7 +76,7 @@ function VerdictFields({
 }
 
 export default async function AdminDispute({ params, searchParams }: { params: { id: string }; searchParams?: { done?: string } }) {
-  if (!isAdminAuthenticated()) redirect("/admin");
+  if (!(await isDispatchAdmin())) redirect("/admin");
   const bundle = await loadCase(params.id).catch(() => null);
   if (!bundle) {
     return <div className="container-page py-10 text-slate-300">Case not found. <Link href="/admin/disputes" className="text-brand-300 underline">Back</Link></div>;
@@ -143,7 +143,7 @@ export default async function AdminDispute({ params, searchParams }: { params: {
             <span className="text-slate-500">{draft.confidence}% sure</span>
           </div>
           <div className="space-y-3 p-5 text-sm text-slate-200">
-            <p className="text-base font-semibold text-white">{OUTCOME_LABELS[draft.outcome]}</p>
+            <p className="text-base font-semibold text-white">{outcomeHeadline(draft.outcome, d.claimant_role)}</p>
             <p>{draft.reasoning}</p>
             <ul className="space-y-2">
               {draft.findings.map((f, i) => (
@@ -154,6 +154,9 @@ export default async function AdminDispute({ params, searchParams }: { params: {
               ))}
             </ul>
             <p><span className="font-semibold">Remedy: </span>{draft.remedy}</p>
+            {draft.note_for_admin && (
+              <p className="rounded-lg border border-slate-700 p-3"><span className="font-semibold">Note for you only (not sent to either side): </span>{draft.note_for_admin}</p>
+            )}
             <p><span className="font-semibold">Strike: </span>{draft.strike === "none" ? "None" : `${draft.strike}. ${draft.strike_reason}`}</p>
             {draft.red_flags.length > 0 && (
               <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-red-100">

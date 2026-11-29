@@ -265,7 +265,7 @@ export default function DispatchConsole({
               sitePoint.x > size.width / 2 ? "left-3" : "right-3"
             } ${sitePoint.y > size.height / 2 ? "top-3" : "bottom-3"}`}
           >
-            <p className="readout-label">Nearest cover</p>
+            <p className="readout-label">Nearest cities</p>
             <ul className="mt-1 space-y-0.5">
               {linked.map((c) => (
                 <li key={c.slug} className="flex items-baseline justify-between gap-4 text-xs text-slate-200">
@@ -286,7 +286,7 @@ export default function DispatchConsole({
       {/* On phones the nearest cover is listed under the map, not on top of it. */}
       {site && linked.length > 0 && (
         <p className="border-t border-slate-800 px-4 py-2.5 text-xs leading-relaxed text-slate-300 sm:hidden">
-          <span className="text-slate-500">Nearest cover: </span>
+          <span className="text-slate-500">Nearest cities: </span>
           {linked.map((c) => `${c.name} ${Math.round(haversineKm(site, c))} km`).join(" · ")}
         </p>
       )}

@@ -65,13 +65,13 @@ export const BUSINESS_GUIDES: Guide[] = [
           "Accessories: about ₦150,000 to ₦300,000 for memory cards, filters, a hard case, a landing pad, and a power bank or small inverter so you can charge batteries when there is no light.",
           "Registration, training, licensing and insurance: keep ₦500,000 to ₦800,000 aside. NCAA drone registration is ₦5,000 and ONSA certificates are free; remote pilot training is advertised at around ₦150,000. The rest covers your medical, insurance and operator paperwork.",
           "Marketing and your first portfolio: about ₦50,000 to ₦150,000 for transport to sample shoots, data, WhatsApp Business and simple flyers.",
-          "Anything left over is your safety cushion for repairs and slow months. Do not skip it.",
+          "Added up, those ranges come to about ₦2.2 million to ₦3.45 million, so the top of every range does not fit in ₦3 million. To keep a safety cushion for repairs and slow months, aim for a drone at the lower end (about ₦1.5 million to ₦1.8 million) and spend the rest carefully. Do not skip the cushion.",
         ],
       },
       {
         heading: "The honest numbers",
         paragraphs: [
-          "Here is a simple worked example, not a promise. If you won four aerial photography jobs a month at ₦150,000 each, that would be ₦600,000 of income before transport, data, insurance and wear on your kit. Some months will be busier, some slower, and rainy season cuts flying days. The pilots who do best get repeat clients, such as a developer who books a progress flight every month.",
+          "Here is a simple worked example, not a promise. If you won four aerial photography jobs a month at ₦150,000 each, that would be ₦600,000 of income before transport, data, insurance and wear on your kit. Take your own monthly costs off that figure to see what you would actually keep. Some months will be busier, some slower, and rainy season cuts flying days. The pilots who do best get repeat clients, such as a developer who books a progress flight every month.",
           "Expect the first two or three months to go on paperwork, practice and building a portfolio, not income. That is normal.",
         ],
       },
@@ -124,7 +124,7 @@ export const BUSINESS_GUIDES: Guide[] = [
       {
         question: "Can I start a drone business with ₦3 million?",
         answer:
-          "Yes, if you choose your drone carefully. About ₦1.5 million to ₦2.2 million buys a capable camera drone with spare batteries, leaving room for accessories, licensing, insurance and a cushion. Check current dealer prices first, because they change with the exchange rate.",
+          "Yes, if you choose your drone carefully. A capable camera drone with spare batteries costs about ₦1.5 million to ₦2.2 million. To leave room for accessories, licensing, insurance and a cushion inside ₦3 million, aim for the lower end, about ₦1.5 million to ₦1.8 million. Check current dealer prices first, because they change with the exchange rate.",
       },
       {
         question: "Do I need a licence to fly a drone for money in Nigeria?",

@@ -1,3 +1,4 @@
+import { isTestName } from "@/config/test-data";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMarket, isMarketCode } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
@@ -66,6 +67,8 @@ const STREET = /\b(st|street|rd|road|ave|avenue|lane|ln|way|drive|dr|close|court
 const COUNTRY_WORDS =
   /^(uk|u\.k\.|united kingdom|england|scotland|wales|northern ireland|gb|great britain|ireland|canada|australia|germany|deutschland|south africa|nigeria|uae|united arab emirates|usa|us)$/i;
 
+const UNKNOWN_AREA = "your area";
+
 /** The town or city of the job, e.g. "Leeds" from "12 High St, Leeds LS1 4AB, UK". */
 export function jobArea(brief: Pick<JobBrief, "job_location_query">): string {
   const parts = brief.job_location_query
@@ -79,8 +82,10 @@ export function jobArea(brief: Pick<JobBrief, "job_location_query">): string {
         .replace(/\s+([A-Z]{2,3}|\d{1,2})$/, ""),
     )
     .filter((p) => p.length > 3 && /[a-z]/i.test(p) && !COUNTRY_WORDS.test(p));
-  const place = parts.find((p) => !/^\d/.test(p) && !STREET.test(p)) ?? parts[0];
-  return (place || brief.job_location_query).slice(0, 60);
+  // Never fall back to a street line or the raw address: a business that has
+  // not claimed yet only gets the town.
+  const place = parts.find((p) => !/^\d/.test(p) && !STREET.test(p));
+  return (place || UNKNOWN_AREA).slice(0, 60);
 }
 
 const SKIP_HOSTS =
@@ -181,7 +186,16 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
   const { data: briefRow, error } = await supabase.from("job_briefs").select("*").eq("id", briefId).maybeSingle();
   if (error || !briefRow) throw new Error(error?.message ?? "Job not found");
   const brief = briefRow as JobBrief;
+  // Test jobs (outside testers) must never reach real businesses.
+  if (isTestName(brief.client_name)) {
+    report.notes.push("Test job: rescue skipped so no real business is contacted.");
+    return report;
+  }
   const area = jobArea(brief);
+  if (area === UNKNOWN_AREA) {
+    report.notes.push("Could not tell the town from the address, so no businesses were searched.");
+    return report;
+  }
   const market = getMarket(brief.country_code);
 
   const { data: earlier } = await supabase.from("job_rescues").select("business_name, status").eq("brief_id", brief.id);

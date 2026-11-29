@@ -70,7 +70,9 @@ export default function CursorDrone() {
         pos.x = pointer.x + REST_X;
         pos.y = pointer.y + REST_Y;
       }
-      layer.style.opacity = "1";
+      // Step out of the way over text people need to read or type: form fields and job tickets.
+      const target = event.target instanceof Element ? event.target : null;
+      layer.style.opacity = target?.closest("input, textarea, select, .ticket, [data-no-drone]") ? "0" : "1";
       if (!frame) frame = window.requestAnimationFrame(tick);
     };
 

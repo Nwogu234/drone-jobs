@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { absoluteUrl } from "@/config/site";
-import { appealOpen, caseForToken, updateDispute } from "@/lib/disputes";
+import { DISPUTE_RULES } from "@/config/disputes";
+import { appealOpen, caseForToken, grantAccess, notifyParty, partyEmail, updateDispute, type Party } from "@/lib/disputes";
 import { adminNotificationEmail, sendEmails } from "@/lib/email";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { cleanMultiline } from "@/lib/validation";
@@ -27,7 +28,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
     const already = party === "claimant" ? d.claimant_opt_out : d.respondent_opt_out;
     if (already) return fail("You have already asked. We will email you our decision.", 409);
     const reason = cleanMultiline(body?.text, 2000);
-    if (reason.length < 20) return fail("Tell us why it should be taken down (at least 20 characters).");
+    if (reason.length < 20) return fail("Tell us why it should be kept out of the gallery (at least 20 characters).");
     const who = party === "claimant" ? d.claimant_role : d.claimant_role === "client" ? "pilot" : "client";
     const stamp = new Date().toISOString();
     const note = `${d.gallery_request_note ? `${d.gallery_request_note}\n\n` : ""}${stamp.slice(0, 10)}, the ${who}: ${reason}`;
@@ -48,7 +49,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
   if (action === "appeal") {
     if (!appealOpen(d)) return fail("This case can no longer be appealed.", 409);
     const text = cleanMultiline(body?.text, 4000);
-    if (text.length < 40) return fail("Explain why the decision is wrong (at least 40 characters). New evidence helps most.");
+    if (text.length < DISPUTE_RULES.minAppealChars) return fail(`Explain why the decision is wrong (at least ${DISPUTE_RULES.minAppealChars} characters). New evidence helps most.`);
     await updateDispute(d.id, {
       status: "appealed",
       appeal_party: party,
@@ -61,6 +62,21 @@ export async function POST(request: Request, { params }: { params: { token: stri
       absoluteUrl(`/admin/disputes/${d.id}`),
     ]);
     if (note) await sendEmails([note]);
+    const appellant = party === "claimant" ? d.claimant_role : d.claimant_role === "client" ? "pilot" : "client";
+    for (const side of ["claimant", "respondent"] as Party[]) {
+      const token = await grantAccess(d.id, side, partyEmail(bundle, side));
+      await notifyParty(
+        bundle,
+        side,
+        `Appeal on case ${d.reference}`,
+        [
+          side === party ? "We have your appeal. Here is what you sent:" : `The ${appellant} has appealed the decision.`,
+          side === party ? text : "",
+          `A senior admin will look at the whole case again, for both sides. Each case can be appealed once, and the appeal result is final on the platform. We aim to email you the result within ${DISPUTE_RULES.reviewDays} days.`,
+        ].filter(Boolean),
+        { label: "View your case", token },
+      );
+    }
     return NextResponse.json({ ok: true });
   }
 

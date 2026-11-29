@@ -175,7 +175,7 @@ export default function JobAlertsPrompt({ token, code, className = "" }: JobAler
           </p>
           {state === "error" && (
             <p role="alert" className="mt-2 text-xs text-red-300">
-              That didn&apos;t work in this browser. Try again, or use Chrome, Edge or Firefox.
+              That didn&apos;t work in this browser. Try again. On an iPhone or iPad, first add this page to your Home Screen (Share, then Add to Home Screen) and open it from there. On a computer or Android phone, Chrome, Edge or Firefox work best.
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">

@@ -128,8 +128,10 @@ grant execute on function private.is_app_server() to anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Row Level Security
---   pilots:     public insert (signup form); full rows readable by the server only
---   job_briefs: public insert (quote form); readable by the server / admin only
+--   pilots:     inserted by the server only (the signup form posts to our API);
+--               full rows readable by the server only
+--   job_briefs: inserted by the server only (the quote form posts to our API);
+--               readable by the server / admin only
 --   pilot_directory: public view of verified pilots without contact details
 -- -----------------------------------------------------------------------------
 alter table public.pilots enable row level security;
@@ -140,7 +142,9 @@ create policy "Public can register as a pilot"
   on public.pilots
   for insert
   to anon, authenticated
-  with check (coalesce(is_pro, false) = false);
+  -- Only our server (which sends the app secret header) may insert. The public
+  -- key alone must not be able to create a pilot with paid fields filled in.
+  with check ((select private.is_app_server()));
 
 drop policy if exists "Public can read verified pilots" on public.pilots;
 drop policy if exists "Server can read pilots" on public.pilots;
@@ -155,7 +159,7 @@ create policy "Public can submit a job brief"
   on public.job_briefs
   for insert
   to anon, authenticated
-  with check (matched_pilot_ids is null or private.is_app_server());
+  with check ((select private.is_app_server()));
 
 drop policy if exists "Server can read job briefs" on public.job_briefs;
 create policy "Server can read job briefs"
@@ -195,7 +199,9 @@ create or replace view public.pilot_directory as
     is_verified,
     is_pro
   from public.pilots
-  where is_verified = true;
+  where is_verified = true
+    -- Outside testers' pilots (src/config/test-data.ts) never show to the public.
+    and upper(btrim(business_name)) not like 'TEST MANUS%';
 
 revoke all on public.pilot_directory from anon, authenticated;
 grant select on public.pilot_directory to anon, authenticated, service_role;
@@ -433,16 +439,16 @@ alter table public.job_briefs add column if not exists credit_job_credits int4;
 alter table public.job_briefs add column if not exists credit_job_paid_at timestamptz;
 alter table public.job_briefs drop constraint if exists job_briefs_credit_job_kind_check;
 alter table public.job_briefs add constraint job_briefs_credit_job_kind_check
-  check (credit_job_kind is null or credit_job_kind in ('collect', 'redo'));
+  check (credit_job_kind is null or credit_job_kind in ('collect', 'redo', 'free'));
 alter table public.job_briefs drop constraint if exists job_briefs_credit_job_status_check;
 alter table public.job_briefs add constraint job_briefs_credit_job_status_check
-  check (credit_job_status is null or credit_job_status in ('awaiting_payment', 'paid', 'assigned', 'done', 'cancelled'));
+  check (credit_job_status is null or credit_job_status in ('open', 'awaiting_payment', 'paid', 'assigned', 'done', 'cancelled'));
 
 create index if not exists job_briefs_credit_job_idx on public.job_briefs (credit_job_pilot_id);
 
 alter table public.credit_ledger drop constraint if exists credit_ledger_reason_check;
 alter table public.credit_ledger add constraint credit_ledger_reason_check
-  check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin', 'job'));
+  check (reason in ('welcome', 'purchase', 'pro_monthly', 'quote', 'refund', 'admin', 'job', 'expired'));
 
 drop policy if exists "Server can update job briefs" on public.job_briefs;
 create policy "Server can update job briefs"

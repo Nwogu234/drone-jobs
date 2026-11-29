@@ -65,7 +65,9 @@ export default async function PilotsPage({
             <span className="hidden sm:inline">Licensed, insured commercial drone pilots</span>
           </h1>
           <p className="mt-3 text-base text-slate-300 sm:hidden">
-            Pick a pilot below, or tap for 3 free quotes.
+            {pilots.length > 0
+              ? "Pick a pilot below, or tap for free quotes."
+              : "Our first pilots are joining now. Send a brief and we will find you one."}
           </p>
           <p className="mt-3 hidden max-w-2xl text-base text-slate-300 sm:block">
             Filter by country, service and status. Every pilot lists their licence tier, drone
@@ -78,7 +80,7 @@ export default async function PilotsPage({
             data-primary-cta
             className="btn-primary !min-h-[56px] sm:hidden"
           >
-            Get my 3 quotes
+            Get my quotes
           </Link>
           <Link href="/join" className="tap justify-center text-sm font-medium text-amber-300 sm:hidden">
             Pilot? List your business free →

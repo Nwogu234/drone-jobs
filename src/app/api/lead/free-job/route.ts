@@ -26,6 +26,10 @@ export async function POST(request: Request) {
     ]);
     if (!briefRow || !pilotRow) return fail("This job is no longer available.", 404);
     const brief = briefRow as JobBrief;
+    const paused = (pilotRow as { is_verified?: boolean | null; suspended_at?: string | null });
+    if (paused.is_verified === false || paused.suspended_at) {
+      return fail("Your listing is paused, so you cannot take jobs right now.", 403);
+    }
     if (brief.credit_job_kind !== "free" || brief.credit_job_status !== "open") {
       return fail("Another pilot already took this job.", 409);
     }

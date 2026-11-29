@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { DISPUTE_CATEGORIES, DISPUTE_RULES, categoryLabel } from "@/config/disputes";
+import { SITE } from "@/config/site";
 import {
   canSubmit,
   caseForToken,
@@ -50,7 +51,17 @@ export async function POST(request: Request, { params }: { params: { token: stri
     if (amount != null && (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000)) return fail("Check the amount.");
     const currency = CURRENCIES.includes(cleanString(body?.currency, 3).toUpperCase()) ? cleanString(body?.currency, 3).toUpperCase() : "GBP";
 
+    try {
+      try {
     await confirmEvidence(d.id, party, ids);
+  } catch (error) {
+    console.error("[disputes] evidence check failed", error);
+    return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
+  }
+    } catch (error) {
+      console.error("[disputes] evidence check failed", error);
+      return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
+    }
     const now = new Date();
     const due = new Date(now.getTime() + DISPUTE_RULES.responseDays * 86400000);
     // Move the case on first, guarded on its status, so a double click cannot file it twice.
@@ -77,16 +88,29 @@ export async function POST(request: Request, { params }: { params: { token: stri
       const respondentToken = await grantAccess(d.id, "respondent", partyEmail(fresh, "respondent"));
       const otherRole = fresh.dispute.claimant_role === "client" ? "pilot" : "client";
       const amountText = formatAmount(fresh.dispute);
+      const dueText = due.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
       await notifyParty(
         fresh,
         "respondent",
-        `A dispute has been raised against you: case ${fresh.dispute.reference}`,
+        `A dispute has been raised about your job: case ${fresh.dispute.reference}`,
         [
-          `The ${fresh.dispute.claimant_role} on this job says you broke our platform standards. Their complaint: ${categoryLabel(category)}${amountText ? ` (${amountText})` : ""}.`,
+          `The ${fresh.dispute.claimant_role} on this job has raised a case in our Dispute Lab. Their complaint: ${categoryLabel(category)}${amountText ? ` (${amountText})` : ""}.`,
           `As the ${otherRole}, you can read what they say and their evidence, then give your side and upload your own proof.`,
-          `Please reply by ${due.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. If you do not reply in ${DISPUTE_RULES.responseDays} days, the case is decided on the evidence we have.`,
+          `Please reply by ${dueText}. If you do not reply in ${DISPUTE_RULES.responseDays} days, the case is decided on the evidence we have.`,
+          `What is at stake: this is a platform decision, not a legal process, and ${SITE.name} cannot make anyone pay. If the evidence clearly shows a serious breach of our standards, the side at fault can get a strike. ${DISPUTE_RULES.strikesToSuspend} strikes within ${DISPUTE_RULES.strikeMonths} months suspends an account.`,
         ],
-        { label: "Defend yourself", token: respondentToken },
+        { label: "Give your side", token: respondentToken },
+      );
+      const claimantToken = await grantAccess(d.id, "claimant", partyEmail(fresh, "claimant"));
+      await notifyParty(
+        fresh,
+        "claimant",
+        `Your complaint has been sent: case ${fresh.dispute.reference}`,
+        [
+          `We have sent your complaint to the ${otherRole} and asked for their side. They have until ${dueText} to reply.`,
+          `If they do not reply in time, the case is decided on your evidence. Our AI recommends a decision and a member of our team checks it. We aim to email you the decision within ${DISPUTE_RULES.reviewDays} days after that.`,
+        ],
+        { label: "View your case", token: claimantToken },
       );
     }
     return NextResponse.json({ ok: true });
@@ -114,7 +138,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
         "The other side has given their side of the story and their evidence.",
         result === "asked"
           ? "Our AI has weighed both sides and needs a little more information before it can recommend a decision. If any questions are for you, we have sent them in a separate email."
-          : "Our AI has weighed both sides and a member of our team is now checking its recommendation. We will email you the decision.",
+          : `Our AI has weighed both sides and a member of our team is now checking its recommendation. We aim to email you the decision within ${DISPUTE_RULES.reviewDays} days.`,
       ],
       { label: "View your case", token: claimantToken },
     );

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import { useRouter } from "next/navigation";
 import LicencePreview from "@/components/LicencePreview";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { COUNTRY_RULES } from "@/config/regulations";
@@ -32,6 +32,7 @@ export default function JoinForm({
   initialCountry?: MarketCode;
   claim?: ClaimPrefill;
 }) {
+  const router = useRouter();
   const [country, setCountry] = useState<MarketCode>(initialCountry);
   const market = MARKETS[country];
 
@@ -39,7 +40,8 @@ export default function JoinForm({
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState(claim?.email ?? "");
   const [whatsapp, setWhatsapp] = useState("");
-  const [whatsappAlerts, setWhatsappAlerts] = useState(true);
+  // Unticked by default: a pre-ticked box is not valid consent under UK GDPR and PECR.
+  const [whatsappAlerts, setWhatsappAlerts] = useState(false);
   const [city, setCity] = useState(claim?.city ?? "");
   const [postalCode, setPostalCode] = useState("");
   const [radius, setRadius] = useState(50);
@@ -56,13 +58,16 @@ export default function JoinForm({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{
     located?: string;
-    settingsUrl?: string;
     credits?: number;
     whatsappOptIn?: boolean;
   } | null>(null);
 
   function changeCountry(code: MarketCode) {
     setCountry(code);
+    // Keep the URL in step so the rest of the page (the Pro price, in local money) follows the country.
+    const params = new URLSearchParams(window.location.search);
+    params.set("country", code);
+    router.replace(`/join?${params.toString()}`, { scroll: false });
     // Certification options are market specific, so clear the old choice.
     setCertification("");
     setError(null);
@@ -118,7 +123,7 @@ export default function JoinForm({
         }),
       });
       const data = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; located?: string; settingsUrl?: string; credits?: number; whatsappOptIn?: boolean }
+        | { ok?: boolean; error?: string; located?: string; credits?: number; whatsappOptIn?: boolean }
         | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? "That did not go through. Try again.");
@@ -126,7 +131,6 @@ export default function JoinForm({
       }
       setDone({
         located: data.located,
-        settingsUrl: data.settingsUrl,
         credits: data.credits,
         whatsappOptIn: data.whatsappOptIn,
       });
@@ -191,24 +195,17 @@ export default function JoinForm({
             <span className="btn shrink-0 !bg-emerald-500 !px-4 !py-2 text-slate-950">Open WhatsApp</span>
           </a>
         )}
-        {done.settingsUrl && (
-          <JobAlertsPrompt token={done.settingsUrl.split("/").pop()} className="mt-5" />
-        )}
         {licenceCard("Issued", "mt-5")}
-        {done.settingsUrl && (
-          <div className="mt-5 rounded-xl border border-brand-500/40 bg-brand-500/10 p-4">
-            <p className="text-sm font-semibold text-white">Quote first with automatic bids</p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-300">
-              Set your usual price per service and clients see your quote the moment they send a
-              matching brief. This is your private link, so bookmark it. We have emailed it to you too.
-            </p>
-            <a href={done.settingsUrl} className="btn-primary mt-3">
-              Set up automatic bids
-            </a>
-          </div>
-        )}
+        <div className="mt-5 rounded-xl border border-brand-500/40 bg-brand-500/10 p-4">
+          <p className="text-sm font-semibold text-white">Check your inbox for your pilot desk</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-300">
+            We have emailed your private pilot desk link to <span className="text-white">{email}</span>. Open it to
+            turn on instant job alerts and set up automatic bids, so clients see your quote the moment they send a
+            matching brief. Bookmark it once it arrives.
+          </p>
+        </div>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/pilots" className={done.settingsUrl ? "btn-secondary" : "btn-primary"}>
+          <Link href="/pilots" className="btn-secondary">
             See the pilot directory
           </Link>
           <Link href="#pro" className="btn-secondary">
@@ -267,6 +264,14 @@ export default function JoinForm({
               </button>
             </div>
           </fieldset>
+        )}
+        {!claim && !trainee && (
+          <p className="mt-2 text-xs text-slate-400">
+            Licensed in another country? That licence usually does not cover paid work in {market.nameInSentence}.{" "}
+            <Link href={`/${country}/drone-regulations#foreign-licence`} className="text-brand-300 underline">
+              What visiting pilots need in {market.name}
+            </Link>
+          </p>
         )}
       </div>
 
@@ -552,7 +557,7 @@ export default function JoinForm({
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-slate-300">
           Free listing. 0% commission. Clients pay you directly. By joining you agree to our{" "}
           <Link href="/terms#pilots" className="underline">Terms</Link>, including the licence and insurance promises, and our{" "}
           <Link href="/privacy" className="underline">Privacy Policy</Link>.
@@ -575,7 +580,7 @@ function TraineeRoute({ country }: { country: MarketCode }) {
     <div className="space-y-4 border-t border-dashed border-slate-800 pt-5">
       <p className="readout-label !text-amber-300">Trainee route · {market.name}</p>
       <p className="text-sm leading-relaxed text-slate-300">
-        No problem. You need a licence before you can take paid jobs, so here is how to get one in{" "}
+        No problem. You need the right paperwork before you can take paid jobs, so here is how to get it in{" "}
         {market.nameInSentence}. {cert.time}
       </p>
       <ol className="space-y-2 text-sm text-slate-200">

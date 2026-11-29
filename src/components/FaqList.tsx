@@ -8,7 +8,7 @@ export default function FaqList({ faqs }: { faqs: Faq[] }) {
         <details key={faq.question} className="card group px-4 py-3 sm:p-5">
           <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 font-semibold text-white">
             {faq.question}
-            <span className="text-brand-300 transition group-open:rotate-45" aria-hidden="true">
+            <span className="inline-block shrink-0 text-xl leading-none text-brand-300 transition group-open:rotate-45" aria-hidden="true">
               +
             </span>
           </summary>

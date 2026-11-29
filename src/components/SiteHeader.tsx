@@ -1,5 +1,6 @@
 import Link from "next/link";
 import MobileMenu from "@/components/MobileMenu";
+import QuoteLink from "@/components/QuoteLink";
 import { MARKET_LIST, totalCityCount } from "@/config/markets";
 import { SITE } from "@/config/site";
 
@@ -54,9 +55,7 @@ export default function SiteHeader() {
           >
             For Pilots
           </Link>
-          <Link href="/#quote" className="btn-primary !px-4 !py-2">
-            Get Quotes
-          </Link>
+          <QuoteLink className="btn-primary !px-4 !py-2">Get Quotes</QuoteLink>
         </nav>
       </div>
     </header>

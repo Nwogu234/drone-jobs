@@ -11,6 +11,13 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
-  const decided = await sweepOverdue(5);
+  // Work through every overdue case in small batches, stopping well inside the time limit.
+  const started = Date.now();
+  let decided = 0;
+  for (;;) {
+    const batch = await sweepOverdue(5);
+    decided += batch;
+    if (batch < 5 || Date.now() - started > 200_000) break;
+  }
   return NextResponse.json({ ok: true, decided });
 }

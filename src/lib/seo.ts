@@ -2,6 +2,7 @@ import type { City, Market } from "@/config/markets";
 import { SERVICE_LIST, formatPriceRange, isCoreService, type Service } from "@/config/services";
 import { serviceFaqs } from "@/config/service-content";
 import { SITE, absoluteUrl } from "@/config/site";
+import { withArticle } from "@/lib/brief-text";
 
 export interface Faq {
   question: string;
@@ -66,7 +67,7 @@ export function landingTitle(context: LandingContext): string {
     return `${capitalize(service.keyword)} in ${market.nameInSentence} | Compare ${market.regulatorShort} Licensed Pilots`;
   }
   if (city) {
-    return `Drone Pilots in ${city.name} | Licensed & Insured, 3 Quotes in 30 Minutes`;
+    return `Drone Pilots in ${city.name} | Licensed & Insured, Up to 3 Quotes`;
   }
   return `Commercial Drone Pilots in ${market.nameInSentence} | ${market.regulatorShort} Licensed & Insured`;
 }
@@ -74,13 +75,13 @@ export function landingTitle(context: LandingContext): string {
 export function landingDescription(context: LandingContext): string {
   const { market, city, service } = context;
   if (city && service) {
-    return `Get 3 quotes for ${service.keyword} in ${city.name} from ${market.regulatorShort} licensed, insured pilots. Typical price ${formatPriceRange(service.slug, market.code)}. Free to request, 0% commission.`;
+    return `Get up to 3 quotes for ${service.keyword} in ${city.name} from ${market.regulatorShort} licensed, insured pilots. Typical price ${formatPriceRange(service.slug, market.code)}. Free to request, 0% commission.`;
   }
   if (service) {
     return `Compare quotes for ${service.keyword} anywhere in ${market.nameInSentence} from ${market.regulatorShort} licensed, insured pilots in ${market.cities.length} cities. Typical price ${formatPriceRange(service.slug, market.code)}. Free to request.`;
   }
   if (city) {
-    return `Hire a licensed, insured drone pilot in ${city.name}, ${market.name}. Roof inspections from ${formatPriceRange("roof-inspection", market.code).split(" to ")[0]}, thermal surveys, construction mapping, aerial media and LiDAR. Get 3 quotes in 30 minutes.`;
+    return `Hire a licensed, insured drone pilot in ${city.name}, ${market.name}. Roof inspections from ${formatPriceRange("roof-inspection", market.code).split(" to ")[0]}, thermal surveys, construction mapping, aerial media and LiDAR. Get up to 3 quotes, often within 30 minutes.`;
   }
   return `Find ${market.regulator} drone pilots across ${market.nameInSentence}. Compare quotes for roof inspections, thermal and solar surveys, construction monitoring, aerial media and LiDAR in ${market.cities.length} cities.`;
 }
@@ -100,11 +101,11 @@ export function buildFaqs(context: LandingContext): Faq[] {
 
   if (service) {
     faqs.push({
-      question: `How much does a ${service.keyword} cost in ${place}?`,
+      question: `How much does ${withArticle(service.keyword)} cost in ${place}?`,
       answer: `A typical single-site ${service.shortName.toLowerCase()} in ${place} costs ${formatPriceRange(service.slug, market.code)}. The final price depends on the size and height of the site, access, airspace restrictions and the outputs you need. Post a brief to get exact quotes from local pilots.`,
     });
     faqs.push({
-      question: `What do I receive after a ${service.shortName.toLowerCase()}?`,
+      question: `What do I receive after ${withArticle(service.shortName.toLowerCase())}?`,
       answer: `Standard deliverables are: ${service.deliverables.join("; ")}. ${service.typicalTurnaround}.`,
     });
     faqs.push(...serviceFaqs(service.slug, place));

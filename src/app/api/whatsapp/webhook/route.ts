@@ -23,7 +23,8 @@ export async function GET(request: Request) {
 
 function validSignature(payload: string, header: string | null): boolean {
   const secret = process.env.WHATSAPP_APP_SECRET;
-  if (!secret) return true; // Signature checks start once the app secret is set.
+  // Without the app secret nothing can be verified, so nothing is accepted.
+  if (!secret) return false;
   if (!header?.startsWith("sha256=")) return false;
   const given = Buffer.from(header.slice(7), "hex");
   const expected = createHmac("sha256", secret).update(payload).digest();
@@ -55,16 +56,19 @@ export async function POST(request: Request) {
       const start = START_WORDS.test(text);
       if (!stop && !start) continue;
       const from = whatsappDigits(message.from);
-      const pilot = pilots.find((p) => whatsappDigits(p.whatsapp_phone) === from);
-      if (!pilot) continue;
-      await supabase
+      // STOP or START applies to every listing that uses this number.
+      const ids = pilots.filter((p) => whatsappDigits(p.whatsapp_phone) === from).map((p) => p.id);
+      if (ids.length === 0) continue;
+      const { error } = await supabase
         .from("pilots")
         .update({ whatsapp_opt_in: start, whatsapp_opt_in_at: start ? new Date().toISOString() : null })
-        .eq("id", pilot.id);
+        .in("id", ids);
+      if (error) throw new Error(error.message);
     }
   } catch (error) {
+    // A STOP that was not saved must be retried, so tell Meta to send it again.
     console.error("[whatsapp] webhook failed", error);
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
-  // Always 200, or Meta keeps retrying.
   return NextResponse.json({ ok: true });
 }

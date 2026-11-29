@@ -58,22 +58,22 @@ export default function DisputeLabPage() {
                   platform decision, not a legal ruling.
                 </li>
                 <li>
-                  The winning side gets a case report with our findings, which they can use as evidence, for
-                  example in the small claims court.
+                  Both sides get a case report with the decision and our findings. The winning side can use it as
+                  evidence, for example in the small claims court.
                 </li>
                 {STRIKE_POLICY.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
                 <li>
                   If the other side does not reply within {DISPUTE_RULES.responseDays} days, the case is decided on the
-                  evidence we have. Either side can appeal once within {DISPUTE_RULES.appealDays} days.
+                  evidence we have. Each case can be appealed once, by either side, within {DISPUTE_RULES.appealDays} days, and the appeal looks at the whole case again.
                 </li>
                 <li>
                   Evidence is stored privately. Only the two sides and our team can open it.
                 </li>
                 <li>
-                  We may publish an anonymous summary of any decided case in the case gallery. Either side can ask us to take it
-                  down, and the final decision is ours. See our <Link href="/terms#dispute-lab" className="text-brand-300 underline">terms</Link>.
+                  We may publish an anonymous summary of any decided case in the case gallery. Either side can ask us to keep it
+                  out, and the final decision is ours. See our <Link href="/terms#dispute-lab" className="text-brand-300 underline">terms</Link>.
                 </li>
               </ul>
             </div>
@@ -84,7 +84,7 @@ export default function DisputeLabPage() {
             <Link href="/dispute-lab/cases" className="card mt-4 block p-5 hover:border-brand-400/50">
               <p className="font-semibold text-white">See how we decide</p>
               <p className="mt-1 text-sm text-slate-400">
-                Read anonymous summaries of past cases and vote on whether each decision was fair.
+                How we decide, and anonymous summaries of decided cases as we publish them, where you can vote on whether each decision was fair.
               </p>
             </Link>
           </div>
