@@ -18,7 +18,7 @@ const STEPS: { key: string; label: string }[] = [
 ];
 
 export function StatusTrack({ status }: { status: Dispute["status"] }) {
-  const current = status === "appealed" ? 3 : STEPS.findIndex((s) => s.key === status);
+  const current = status === "appealed" ? 3 : status === "awaiting_info" ? 2 : STEPS.findIndex((s) => s.key === status);
   return (
     <ol className="grid grid-cols-4 gap-1.5" aria-label="Case progress">
       {STEPS.map((step, i) => {

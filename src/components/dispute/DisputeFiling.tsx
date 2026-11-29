@@ -24,13 +24,30 @@ interface Props {
   bucket: string;
   accept: string;
   existing: UploadedFile[];
+  /** When set, this form answers follow-up questions instead of sending a statement. */
+  questions?: { id: string; question: string }[];
+  dueDate?: string;
+  maxAnswerChars?: number;
 }
 
 function sizeText(bytes: number): string {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export default function DisputeFiling({ token, party, categories, maxFiles, maxBytes, bucket, accept, existing }: Props) {
+export default function DisputeFiling({
+  token,
+  party,
+  categories,
+  maxFiles,
+  maxBytes,
+  bucket,
+  accept,
+  existing,
+  questions,
+  dueDate,
+  maxAnswerChars = 3000,
+}: Props) {
+  const answering = Boolean(questions?.length);
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<UploadedFile[]>(existing);
@@ -103,35 +120,71 @@ export default function DisputeFiling({ token, party, categories, maxFiles, maxB
     setError(null);
     const form = new FormData(event.currentTarget);
     try {
-      const res = await fetch(`/api/disputes/${token}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          statement: form.get("statement"),
-          category: form.get("category"),
-          amount: form.get("amount"),
-          currency: form.get("currency"),
-          evidence_ids: files.map((f) => f.id),
-        }),
-      });
+      const res = answering
+        ? await fetch(`/api/disputes/${token}/answer`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              answers: Object.fromEntries((questions ?? []).map((q) => [q.id, form.get(`answer-${q.id}`)])),
+              evidence_ids: files.map((f) => f.id),
+            }),
+          })
+        : await fetch(`/api/disputes/${token}/submit`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              statement: form.get("statement"),
+              category: form.get("category"),
+              amount: form.get("amount"),
+              currency: form.get("currency"),
+              evidence_ids: files.map((f) => f.id),
+            }),
+          });
       const result = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; error?: string };
       if (!result.ok) {
-        setError(result.error ?? "Your side was not sent. Try again.");
+        setError(result.error ?? (answering ? "Your answers were not sent. Try again." : "Your side was not sent. Try again."));
         setBusy(false);
         return;
       }
       router.refresh();
     } catch {
-      setError("Your side was not sent. Check your connection and try again.");
+      setError(`Your ${answering ? "answers were" : "side was"} not sent. Check your connection and try again.`);
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} className="card overflow-hidden">
-      <div className="panel-head">{party === "claimant" ? "Your complaint" : "Your defence"}</div>
+    <form onSubmit={onSubmit} className={`card overflow-hidden ${answering ? "border-amber-400/40" : ""}`}>
+      <div className="panel-head">{answering ? "Questions for you" : party === "claimant" ? "Your complaint" : "Your defence"}</div>
       <div className="p-5 sm:p-6">
-        {party === "claimant" && (
+        {answering && (
+          <>
+            <p className="text-sm text-slate-300">
+              Before we decide, we need a little more information from you.{dueDate ? <> Please answer by <strong>{dueDate}</strong>.</> : null} If you
+              do not, the case is decided on the evidence we have.
+            </p>
+            <ol className="mt-4 space-y-4">
+              {(questions ?? []).map((q, i) => (
+                <li key={q.id}>
+                  <label htmlFor={`dl-answer-${q.id}`} className="label">
+                    {i + 1}. {q.question}
+                  </label>
+                  <textarea
+                    id={`dl-answer-${q.id}`}
+                    name={`answer-${q.id}`}
+                    className="input min-h-[110px]"
+                    required
+                    minLength={2}
+                    maxLength={maxAnswerChars}
+                    placeholder="Your answer. If you have proof, add it below."
+                  />
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+
+        {!answering && party === "claimant" && (
           <>
             <label htmlFor="dl-category" className="label">What is the problem?</label>
             <select id="dl-category" name="category" className="input" required defaultValue="">
@@ -158,6 +211,8 @@ export default function DisputeFiling({ token, party, categories, maxFiles, maxB
           </>
         )}
 
+        {!answering && (
+        <>
         <label htmlFor="dl-statement" className={`label ${party === "claimant" ? "mt-4" : ""}`}>
           {party === "claimant" ? "What happened?" : "Your side of the story"}
         </label>
@@ -174,9 +229,11 @@ export default function DisputeFiling({ token, party, categories, maxFiles, maxB
               : "Answer each point. Say what was agreed, what you did, and point to your evidence."
           }
         />
+        </>
+        )}
         <p className="mt-1 text-xs text-slate-500">Stick to facts and dates. Do not include bank details or passwords.</p>
 
-        <p className="label mt-5">Evidence</p>
+        <p className="label mt-5">{answering ? "More evidence (optional)" : "Evidence"}</p>
         <p className="text-sm text-slate-400">
           Screenshots of messages, the quote or invoice, payment receipts, photos and videos of the work. Up to {maxFiles} files, {Math.round(maxBytes / 1024 / 1024)} MB each.
           Our AI reads photos and PDFs. Videos are watched by our team.
@@ -207,10 +264,18 @@ export default function DisputeFiling({ token, party, categories, maxFiles, maxB
         )}
 
         <button type="submit" className="btn-primary mt-6 w-full" disabled={busy || Boolean(uploading)}>
-          {busy ? "The lab is reading your evidence. This can take a minute…" : party === "claimant" ? "Send my complaint" : "Send my defence"}
+          {busy
+            ? "The lab is reading your evidence. This can take a minute…"
+            : answering
+              ? "Send my answers"
+              : party === "claimant"
+                ? "Send my complaint"
+                : "Send my defence"}
         </button>
         <p className="mt-3 text-xs text-slate-500">
-          {party === "claimant"
+          {answering
+            ? "Once sent, you cannot change your answers."
+            : party === "claimant"
             ? "Once sent, you cannot change it. The other side will see your statement and evidence."
             : "Once sent, you cannot change it. The person who raised the case sees your side after the decision."} By sending, you agree to our{" "}
           <a href="/terms#dispute-lab" className="underline">Dispute Lab terms</a>.

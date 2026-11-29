@@ -257,7 +257,9 @@ export default function TermsPage() {
             Refusing a reasonable remedy may lead to a strike.
           </li>
           <li>
-            The other side has {DISPUTE_RULES.responseDays} days to respond. If they do not, we may decide on the evidence we have. Either side
+            The other side has {DISPUTE_RULES.responseDays} days to respond. Before deciding, we (or our AI) may ask either side follow-up
+            questions or for more evidence, in up to {DISPUTE_RULES.maxInfoRounds} rounds, with {DISPUTE_RULES.infoDays} days to answer each
+            round. If a side does not respond or answer in time, we may decide on the evidence we have. Either side
             may appeal once within {DISPUTE_RULES.appealDays} days. The appeal decision is final on the platform.
           </li>
           <li>

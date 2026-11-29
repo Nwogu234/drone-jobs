@@ -10,9 +10,14 @@ import {
   canSeeEvidence,
   canSubmit,
   caseForToken,
+  fileLimit,
   formatAmount,
+  isOverdue,
+  openQuestions,
   partyRole,
   sweepOverdue,
+  type Party,
+  type Question,
 } from "@/lib/disputes";
 
 export const dynamic = "force-dynamic";
@@ -39,8 +44,8 @@ function Missing() {
 export default async function CasePage({ params }: { params: { token: string } }) {
   const first = await caseForToken(params.token).catch(() => null);
   if (!first) return <Missing />;
-  // A case past its reply deadline is decided on the evidence we have.
-  if (first.bundle.dispute.status === "awaiting_response" && first.bundle.dispute.response_due_at && new Date(first.bundle.dispute.response_due_at) < new Date()) {
+  // A case past a deadline is decided on the evidence we have.
+  if (isOverdue(first.bundle.dispute)) {
     await sweepOverdue(1).catch(() => 0);
   }
   const ctx = (await caseForToken(params.token).catch(() => null)) ?? first;
@@ -53,6 +58,12 @@ export default async function CasePage({ params }: { params: { token: string } }
   const href = (id: string) => `/api/disputes/${params.token}/evidence/${id}`;
   const claimantFiles = evidence.filter((e) => e.party === "claimant" && canSeeEvidence(d, party, e) && (e.submitted || party === "claimant"));
   const respondentFiles = evidence.filter((e) => e.party === "respondent" && e.submitted && canSeeEvidence(d, party, e));
+  const myOpen = openQuestions(bundle, party);
+  const mySubmitted = evidence.filter((e) => e.party === party && e.submitted).length;
+  // Each side sees its own questions; the other side's once it is allowed to see their evidence.
+  const visibleQuestions = bundle.questions.filter(
+    (q) => !myOpen.some((o) => o.id === q.id) && canSeeEvidence(d, party, { party: q.party, submitted: true }),
+  );
   const appealDeadline = d.decided_at ? formatDay(new Date(new Date(d.decided_at).getTime() + DISPUTE_RULES.appealDays * 86400000).toISOString()) : null;
 
   return (
@@ -116,6 +127,18 @@ export default async function CasePage({ params }: { params: { token: string } }
           </div>
         )}
 
+        {d.status === "awaiting_info" && myOpen.length === 0 && (
+          <div className="card p-5">
+            <p className="font-semibold text-white">More information requested</p>
+            <p className="mt-1 text-sm text-slate-400">
+              {bundle.questions.some((q) => q.round === d.info_round && q.party === party)
+                ? "Thank you for your answers. "
+                : `Our AI needs a little more information from the ${other} before it can recommend a decision. `}
+              {`We are waiting for the rest of the answers, until ${formatDay(d.info_due_at)} at the latest. Then the case goes to our team.`}
+            </p>
+          </div>
+        )}
+
         {d.status === "awaiting_response" && party === "claimant" && (
           <div className="card p-5">
             <p className="font-semibold text-white">Case sent</p>
@@ -159,6 +182,24 @@ export default async function CasePage({ params }: { params: { token: string } }
           </>
         )}
 
+        {visibleQuestions.length > 0 && <FollowUps questions={visibleQuestions} viewer={party} me={me} other={other} />}
+
+        {myOpen.length > 0 && (
+          <DisputeFiling
+            token={params.token}
+            party={party}
+            categories={[]}
+            maxFiles={Math.max(0, fileLimit(d) - mySubmitted)}
+            maxBytes={DISPUTE_RULES.maxFileBytes}
+            bucket={EVIDENCE_BUCKET}
+            accept={EVIDENCE_MIME_TYPES.join(",")}
+            existing={evidence.filter((e) => e.party === party && !e.submitted).map((e) => ({ id: e.id, name: e.file_name, size: e.size_bytes }))}
+            questions={myOpen.map((q) => ({ id: q.id, question: q.question }))}
+            dueDate={formatDay(d.info_due_at)}
+            maxAnswerChars={DISPUTE_RULES.maxAnswerChars}
+          />
+        )}
+
         {canSubmit(d, party) && (
           <DisputeFiling
             token={params.token}
@@ -177,12 +218,32 @@ export default async function CasePage({ params }: { params: { token: string } }
             token={params.token}
             canAppeal={appealOpen(d)}
             appealDeadline={appealDeadline}
-            canWithdraw={party === "claimant" && ["awaiting_response", "awaiting_review"].includes(d.status)}
+            canWithdraw={party === "claimant" && ["awaiting_response", "awaiting_info", "awaiting_review"].includes(d.status)}
             requested={party === "claimant" ? d.claimant_opt_out : d.respondent_opt_out}
             showPrivacy
           />
         )}
       </div>
+    </div>
+  );
+}
+
+function FollowUps({ questions, viewer, me, other }: { questions: Question[]; viewer: Party; me: string; other: string }) {
+  return (
+    <div className="card overflow-hidden">
+      <div className="panel-head">Follow-up questions</div>
+      <ol className="divide-y divide-slate-800">
+        {questions.map((q) => (
+          <li key={q.id} className="p-5 text-sm">
+            <p className="readout-label">
+              Round {q.round} · to {q.party === viewer ? "you" : `the ${other}`}
+              {q.party === viewer ? ` (the ${me})` : ""}
+            </p>
+            <p className="mt-1 font-medium text-white">{q.question}</p>
+            <p className="mt-2 whitespace-pre-wrap text-slate-300">{q.answer ?? "No answer was given by the deadline."}</p>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

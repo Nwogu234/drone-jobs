@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       .select("id, claimant_role, status")
       .eq("brief_id", brief.id)
       .eq("pilot_id", pilot.id)
-      .in("status", ["draft", "awaiting_response", "awaiting_review", "decided", "appealed"])
+      .in("status", ["draft", "awaiting_response", "awaiting_info", "awaiting_review", "decided", "appealed"])
       .order("created_at", { ascending: false })
       .limit(1);
 

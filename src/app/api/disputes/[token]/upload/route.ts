@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { DISPUTE_RULES, EVIDENCE_BUCKET, EVIDENCE_MIME_TYPES } from "@/config/disputes";
-import { canSubmit, caseForToken } from "@/lib/disputes";
+import { canAnswer, canSubmit, caseForToken, fileLimit } from "@/lib/disputes";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getServiceClient } from "@/lib/supabase";
 import { cleanString } from "@/lib/validation";
@@ -28,7 +28,8 @@ export async function POST(request: Request, { params }: { params: { token: stri
   const ctx = await caseForToken(params.token).catch(() => null);
   if (!ctx) return fail("This link is not valid.", 404);
   const { bundle, party } = ctx;
-  if (!canSubmit(bundle.dispute, party)) return fail("Evidence can no longer be added to this case.", 409);
+  const answering = canAnswer(bundle, party);
+  if (!canSubmit(bundle.dispute, party) && !answering) return fail("Evidence can no longer be added to this case.", 409);
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const fileName = cleanString(body?.file_name, 160) || "evidence";
@@ -40,7 +41,10 @@ export async function POST(request: Request, { params }: { params: { token: stri
   if (!Number.isFinite(size) || size <= 0) return fail("That file is empty.");
   if (size > DISPUTE_RULES.maxFileBytes) return fail("Each file can be up to 50 MB. Trim long videos to the part that matters.");
   const own = bundle.evidence.filter((e) => e.party === party);
-  if (own.length >= DISPUTE_RULES.maxFilesPerSide) return fail(`You can add up to ${DISPUTE_RULES.maxFilesPerSide} files.`);
+  const limit = fileLimit(bundle.dispute);
+  if (own.length >= limit) {
+    return fail(answering ? `You can add up to ${DISPUTE_RULES.maxFilesPerRound} more files with your answers.` : `You can add up to ${limit} files.`);
+  }
 
   const supabase = getServiceClient();
   const path = `${bundle.dispute.id}/${party}/${randomUUID()}.${extensionFor(mimeType, fileName)}`;
@@ -51,7 +55,15 @@ export async function POST(request: Request, { params }: { params: { token: stri
   }
   const { data: row, error } = await supabase
     .from("dispute_evidence")
-    .insert({ dispute_id: bundle.dispute.id, party, storage_path: path, file_name: fileName, mime_type: mimeType, size_bytes: size })
+    .insert({
+      dispute_id: bundle.dispute.id,
+      party,
+      storage_path: path,
+      file_name: fileName,
+      mime_type: mimeType,
+      size_bytes: size,
+      ...(answering ? { round: bundle.dispute.info_round } : {}),
+    })
     .select("id")
     .single();
   if (error || !row) return fail("Could not save the file details.", 500);
@@ -64,7 +76,7 @@ export async function DELETE(request: Request, { params }: { params: { token: st
   if (!ctx) return fail("This link is not valid.", 404);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const file = ctx.bundle.evidence.find((e) => e.id === body?.id && e.party === ctx.party && !e.submitted);
-  if (!file || !canSubmit(ctx.bundle.dispute, ctx.party)) return fail("That file cannot be removed.", 409);
+  if (!file || (!canSubmit(ctx.bundle.dispute, ctx.party) && !canAnswer(ctx.bundle, ctx.party))) return fail("That file cannot be removed.", 409);
   const supabase = getServiceClient();
   await supabase.storage.from(EVIDENCE_BUCKET).remove([file.storage_path]);
   await supabase.from("dispute_evidence").delete().eq("id", file.id);

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { DISPUTE_CATEGORIES, DISPUTE_RULES, EVIDENCE_BUCKET, categoryLabel } from "@/config/disputes";
+import { DISPUTE_CATEGORIES, DISPUTE_RULES, categoryLabel } from "@/config/disputes";
 import {
   canSubmit,
   caseForToken,
+  confirmEvidence,
   formatAmount,
   grantAccess,
   loadCase,
@@ -25,27 +26,6 @@ function fail(message: string, status = 400) {
 }
 
 const CURRENCIES = ["GBP", "EUR", "USD", "CAD", "AUD", "AED", "ZAR", "NGN"];
-
-/** Marks this side's uploaded files as sent, dropping any upload that never finished. */
-async function confirmEvidence(disputeId: string, party: string, ids: string[]) {
-  const supabase = getServiceClient();
-  const { data: rows } = await supabase
-    .from("dispute_evidence")
-    .select("id, storage_path, submitted")
-    .eq("dispute_id", disputeId)
-    .eq("party", party)
-    .eq("submitted", false);
-  const { data: stored } = await supabase.storage.from(EVIDENCE_BUCKET).list(`${disputeId}/${party}`, { limit: 100 });
-  const present = new Set((stored ?? []).map((o) => `${disputeId}/${party}/${o.name}`));
-  for (const row of rows ?? []) {
-    if (ids.includes(row.id as string) && present.has(row.storage_path as string)) {
-      await supabase.from("dispute_evidence").update({ submitted: true }).eq("id", row.id);
-    } else {
-      await supabase.storage.from(EVIDENCE_BUCKET).remove([row.storage_path as string]);
-      await supabase.from("dispute_evidence").delete().eq("id", row.id);
-    }
-  }
-}
 
 export async function POST(request: Request, { params }: { params: { token: string } }) {
   if (!rateLimit(`dispute-submit:${clientIp(request)}`, 10, 60 * 60 * 1000)) return fail("Too many attempts. Try again later.", 429);
@@ -124,7 +104,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
 
   const fresh = await loadCase(d.id);
   if (fresh) {
-    await runDeliberation(fresh);
+    const result = await runDeliberation(fresh);
     const claimantToken = await grantAccess(d.id, "claimant", partyEmail(fresh, "claimant"));
     await notifyParty(
       fresh,
@@ -132,7 +112,9 @@ export async function POST(request: Request, { params }: { params: { token: stri
       `The other side has replied: case ${fresh.dispute.reference}`,
       [
         "The other side has given their side of the story and their evidence.",
-        "Our AI has weighed both sides and a member of our team is now checking its recommendation. We will email you the decision.",
+        result === "asked"
+          ? "Our AI has weighed both sides and needs a little more information before it can recommend a decision. If any questions are for you, we have sent them in a separate email."
+          : "Our AI has weighed both sides and a member of our team is now checking its recommendation. We will email you the decision.",
       ],
       { label: "View your case", token: claimantToken },
     );

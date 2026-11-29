@@ -26,6 +26,9 @@ const FLASH: Record<string, string> = {
   missing: "Not saved. Fill in the outcome, a summary of at least 20 characters, and any note asked for.",
   closed: "Case closed.",
   strike_removed: "Strike removed.",
+  asked: "Questions sent. The case waits for the answers, then the AI reads it again.",
+  info_closed: "Stopped waiting. The AI has read the case again with the answers so far.",
+  no_question: "Not sent. Write at least one question.",
 };
 
 function VerdictFields({
@@ -95,6 +98,7 @@ export default async function AdminDispute({ params, searchParams }: { params: {
   const videos = submitted.filter((e) => e.mime_type.startsWith("video/"));
   const action = `/api/admin/disputes/${d.id}`;
   const flash = searchParams?.done ? FLASH[searchParams.done] : null;
+  const roles = { claimant: d.claimant_role, respondent: other } as const;
 
   return (
     <div className="container-page max-w-4xl py-10">
@@ -174,6 +178,36 @@ export default async function AdminDispute({ params, searchParams }: { params: {
           </button>
           {!hasDisputeAi() && <span className="ml-3 text-sm text-slate-500">Add ANTHROPIC_API_KEY in Vercel to switch the AI on.</span>}
         </form>
+      )}
+
+      {d.status === "awaiting_info" && (
+        <div className="card mt-6 border-brand-400/40 p-5 text-sm">
+          <p className="font-semibold text-white">Waiting for answers to follow-up questions (round {d.info_round})</p>
+          <p className="mt-1 text-slate-400">
+            The sides have until {formatDay(d.info_due_at)}. When every question is answered, or the deadline passes, the AI reads the case again.
+          </p>
+          <form method="post" action={action} className="mt-3">
+            <input type="hidden" name="action" value="info_close" />
+            <button className="btn-secondary !px-4 !py-2">Stop waiting and send it to the AI now</button>
+          </form>
+        </div>
+      )}
+
+      {d.status === "awaiting_review" && (
+        <details className="card mt-6 p-5 text-sm">
+          <summary className="cursor-pointer font-semibold text-white">Ask the sides a question first</summary>
+          <form method="post" action={action} className="mt-3">
+            <input type="hidden" name="action" value="ask" />
+            <p className="text-slate-400">
+              Each side gets {DISPUTE_RULES.infoDays} days to answer and can upload more evidence. Leave a box empty to ask that side nothing.
+            </p>
+            <label className="label mt-3" htmlFor="q-claimant">Question for the {d.claimant_role} (who raised it)</label>
+            <textarea id="q-claimant" name="q_claimant" className="input min-h-[70px]" maxLength={600} />
+            <label className="label mt-3" htmlFor="q-respondent">Question for the {other}</label>
+            <textarea id="q-respondent" name="q_respondent" className="input min-h-[70px]" maxLength={600} />
+            <button className="btn-secondary mt-4 !px-4 !py-2">Send the questions</button>
+          </form>
+        </details>
       )}
 
       {/* Approve */}
@@ -282,6 +316,26 @@ export default async function AdminDispute({ params, searchParams }: { params: {
           </p>
         )}
       </div>
+
+      {bundle.questions.length > 0 && (
+        <div className="card mt-8 overflow-hidden">
+          <div className="panel-head">Follow-up questions</div>
+          <ol className="divide-y divide-slate-800">
+            {bundle.questions.map((q) => (
+              <li key={q.id} className="p-4 text-sm">
+                <p className="readout-label">
+                  Round {q.round} · {q.asked_by === "ai" ? "AI" : "Admin"} asked the {roles[q.party]} · {formatDay(q.created_at)}
+                </p>
+                <p className="mt-1 font-medium text-white">{q.question}</p>
+                <p className="mt-2 whitespace-pre-wrap text-slate-300">
+                  {q.answer ?? (d.status === "awaiting_info" && q.round === d.info_round ? "Not answered yet." : "Not answered by the deadline.")}
+                </p>
+                {q.answered_at && <p className="mt-1 text-xs text-slate-500">Answered {formatDay(q.answered_at)}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {strikes.length > 0 && (
         <div className="mt-8">

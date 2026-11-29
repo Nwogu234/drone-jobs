@@ -19,6 +19,7 @@ export type Party = "claimant" | "respondent";
 export type DisputeStatus =
   | "draft"
   | "awaiting_response"
+  | "awaiting_info"
   | "awaiting_review"
   | "decided"
   | "appealed"
@@ -66,6 +67,9 @@ export interface Dispute {
   gallery_request_at: string | null;
   public_summary: string | null;
   published_at: string | null;
+  /** How many rounds of follow-up questions have been asked so far. */
+  info_round: number;
+  info_due_at: string | null;
 }
 
 export interface Evidence {
@@ -78,6 +82,20 @@ export interface Evidence {
   mime_type: string;
   size_bytes: number;
   submitted: boolean;
+  /** 0 for files sent with the statement; the question round otherwise. */
+  round: number;
+}
+
+export interface Question {
+  id: string;
+  created_at: string;
+  dispute_id: string;
+  round: number;
+  party: Party;
+  asked_by: "ai" | "admin";
+  question: string;
+  answer: string | null;
+  answered_at: string | null;
 }
 
 export interface CaseBundle {
@@ -85,6 +103,7 @@ export interface CaseBundle {
   brief: JobBrief;
   pilot: Pilot;
   evidence: Evidence[];
+  questions: Question[];
 }
 
 // ---------------------------------------------------------------------------
@@ -146,17 +165,20 @@ export async function loadCase(disputeId: string): Promise<CaseBundle | null> {
   const { data: dispute, error } = await supabase.from("disputes").select("*").eq("id", disputeId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!dispute) return null;
-  const [briefRes, pilotRes, evidenceRes] = await Promise.all([
+  const [briefRes, pilotRes, evidenceRes, questionsRes] = await Promise.all([
     supabase.from("job_briefs").select("*").eq("id", dispute.brief_id).maybeSingle(),
     supabase.from("pilots").select("*").eq("id", dispute.pilot_id).maybeSingle(),
     supabase.from("dispute_evidence").select("*").eq("dispute_id", disputeId).order("created_at"),
+    // Missing until the follow-up questions SQL has been run; then the case simply has none.
+    supabase.from("dispute_questions").select("*").eq("dispute_id", disputeId).order("round").order("created_at"),
   ]);
   if (!briefRes.data || !pilotRes.data) return null;
   return {
-    dispute: dispute as Dispute,
+    dispute: { info_round: 0, info_due_at: null, ...dispute } as Dispute,
     brief: briefRes.data as JobBrief,
     pilot: pilotRes.data as Pilot,
-    evidence: ((evidenceRes.data ?? []) as Evidence[]),
+    evidence: ((evidenceRes.data ?? []) as Evidence[]).map((e) => ({ ...e, round: e.round ?? 0 })),
+    questions: questionsRes.error ? [] : ((questionsRes.data ?? []) as Question[]),
   };
 }
 
@@ -214,7 +236,7 @@ async function evidenceForAi(evidence: Evidence[]): Promise<EvidenceForAi[]> {
   let images = 0;
   const out: EvidenceForAi[] = [];
   for (const file of evidence.filter((e) => e.submitted)) {
-    const item: EvidenceForAi = { party: file.party, fileName: file.file_name, mimeType: file.mime_type };
+    const item: EvidenceForAi = { party: file.party, round: file.round, fileName: file.file_name, mimeType: file.mime_type };
     const readable =
       (IMAGE_TYPES.has(file.mime_type) && file.size_bytes <= MAX_IMAGE_BYTES && images < MAX_IMAGES) ||
       (file.mime_type === "application/pdf" && file.size_bytes <= MAX_PDF_BYTES);
@@ -231,7 +253,7 @@ async function evidenceForAi(evidence: Evidence[]): Promise<EvidenceForAi[]> {
   return out;
 }
 
-function caseForAi(bundle: CaseBundle): CaseForAi {
+function caseForAi(bundle: CaseBundle, roundsLeft = 0): CaseForAi {
   const d = bundle.dispute;
   return {
     reference: d.reference,
@@ -246,6 +268,8 @@ function caseForAi(bundle: CaseBundle): CaseForAi {
     claimantStatement: d.claimant_statement ?? "",
     respondentStatement: d.respondent_statement,
     decidedWithoutReply: d.decided_without_reply,
+    followUps: bundle.questions.map((q) => ({ round: q.round, party: q.party, question: q.question, answer: q.answer })),
+    roundsLeft,
   };
 }
 
@@ -268,16 +292,31 @@ export async function runRundown(bundle: CaseBundle, party: Party): Promise<Rund
   }
 }
 
-/** Writes the recommended decision and hands the case to an admin. Never throws. */
-export async function runDeliberation(bundle: CaseBundle): Promise<void> {
+/**
+ * Weighs the case. If the AI needs more information and rounds are left, it
+ * asks the sides follow-up questions and the case waits for their answers.
+ * Otherwise it writes the recommended decision and hands the case to an admin.
+ * Never throws.
+ */
+export async function runDeliberation(bundle: CaseBundle, options: { allowQuestions?: boolean } = {}): Promise<"asked" | "review"> {
   let patch: Partial<Dispute> = { status: "awaiting_review" };
   if (!hasDisputeAi()) {
     patch.ai_error = "The AI is not switched on (ANTHROPIC_API_KEY is missing). Decide this case by hand.";
   } else {
     try {
       const files = await evidenceForAi(bundle.evidence);
-      const draft = await draftVerdict(caseForAi(bundle), files);
-      patch = { ...patch, ai_draft: draft, ai_error: null, public_summary: draft.public_summary };
+      const roundsLeft = options.allowQuestions === false ? 0 : Math.max(0, DISPUTE_RULES.maxInfoRounds - bundle.dispute.info_round);
+      const result = await draftVerdict(caseForAi(bundle, roundsLeft), files);
+      if (result.kind === "ask") {
+        const asked = await startQuestionRound(bundle, result.questions, "ai").then(() => true).catch((error) => {
+          console.error(`[disputes] could not ask questions on ${bundle.dispute.reference}:`, error);
+          return false;
+        });
+        if (asked) return "asked";
+        patch.ai_error = "The AI wanted to ask the sides more questions but they could not be sent. Re-run the AI or decide by hand.";
+      } else {
+        patch = { ...patch, ai_draft: result.draft, ai_error: null, public_summary: result.draft.public_summary };
+      }
     } catch (error) {
       console.error(`[disputes] deliberation failed for ${bundle.dispute.reference}:`, error);
       patch.ai_error = `Decision: ${errorText(error)}`;
@@ -290,19 +329,129 @@ export async function runDeliberation(bundle: CaseBundle): Promise<void> {
     absoluteUrl(`/admin/disputes/${bundle.dispute.id}`),
   ]);
   if (note) await sendEmails([note]);
+  return "review";
+}
+
+function dayText(date: Date): string {
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** Asks one or both sides follow-up questions and emails them. Used by the AI and by admins. */
+export async function startQuestionRound(
+  bundle: CaseBundle,
+  questions: { to: Party; question: string }[],
+  askedBy: "ai" | "admin",
+): Promise<void> {
+  if (!questions.length) return;
+  const d = bundle.dispute;
+  const round = d.info_round + 1;
+  const due = new Date(Date.now() + DISPUTE_RULES.infoDays * 86400000);
+  const supabase = getServiceClient();
+  const { error } = await supabase.from("dispute_questions").insert(
+    questions.map((q) => ({ dispute_id: d.id, round, party: q.to, asked_by: askedBy, question: q.question })),
+  );
+  if (error) throw new Error(error.message);
+  await updateDispute(d.id, { status: "awaiting_info", info_round: round, info_due_at: due.toISOString() });
+  for (const party of ["claimant", "respondent"] as Party[]) {
+    const mine = questions.filter((q) => q.to === party);
+    if (!mine.length) continue;
+    const token = await grantAccess(d.id, party, partyEmail(bundle, party));
+    await notifyParty(
+      bundle,
+      party,
+      `We need a little more information: case ${d.reference}`,
+      [
+        `Before we decide this case, we need you to answer ${mine.length === 1 ? "a question" : `${mine.length} questions`}:`,
+        ...mine.map((q, i) => `${i + 1}. ${q.question}`),
+        `You can also upload more evidence with your answers. Please answer by ${dayText(due)}. If you do not, the case is decided on the evidence we have.`,
+      ],
+      { label: "Answer the questions", token },
+    );
+  }
+}
+
+/** The questions this side still has to answer in the current round. */
+export function openQuestions(bundle: CaseBundle, party: Party): Question[] {
+  if (bundle.dispute.status !== "awaiting_info") return [];
+  return bundle.questions.filter((q) => q.round === bundle.dispute.info_round && q.party === party && !q.answered_at);
+}
+
+/** Whether this side may answer follow-up questions right now. */
+export function canAnswer(bundle: CaseBundle, party: Party): boolean {
+  return openQuestions(bundle, party).length > 0;
+}
+
+/** How many evidence files this side may have in total at this stage. */
+export function fileLimit(d: Dispute): number {
+  return DISPUTE_RULES.maxFilesPerSide + d.info_round * DISPUTE_RULES.maxFilesPerRound;
 }
 
 /**
- * Cases where the other side missed the deadline go to the AI on the evidence it has.
+ * When every question in the round is answered, or its deadline has passed,
+ * the case goes back to the AI. Guarded so it only happens once.
+ */
+export async function closeQuestionRound(disputeId: string, round: number): Promise<boolean> {
+  const { data: claimed } = await getServiceClient()
+    .from("disputes")
+    .update({ status: "awaiting_review", info_due_at: null, updated_at: new Date().toISOString() })
+    .eq("id", disputeId)
+    .eq("status", "awaiting_info")
+    .eq("info_round", round)
+    .select("id");
+  if (!claimed?.length) return false;
+  const bundle = await loadCase(disputeId);
+  if (!bundle) return false;
+  const result = await runDeliberation(bundle);
+  if (result === "review") {
+    // Tell both sides the case is now with our team.
+    for (const party of ["claimant", "respondent"] as Party[]) {
+      const token = await grantAccess(disputeId, party, partyEmail(bundle, party)).catch(() => null);
+      if (!token) continue;
+      await notifyParty(
+        bundle,
+        party,
+        `Your case is being decided: ${bundle.dispute.reference}`,
+        ["Thank you. We have everything we need. A member of our team is now checking the AI's recommendation, and we will email you the decision."],
+        { label: "View your case", token },
+      ).catch(() => {});
+    }
+  }
+  return true;
+}
+
+/** Marks this side's uploaded files as sent, dropping any upload that never finished. */
+export async function confirmEvidence(disputeId: string, party: Party, ids: string[]): Promise<void> {
+  const supabase = getServiceClient();
+  const { data: rows } = await supabase
+    .from("dispute_evidence")
+    .select("id, storage_path, submitted")
+    .eq("dispute_id", disputeId)
+    .eq("party", party)
+    .eq("submitted", false);
+  const { data: stored } = await supabase.storage.from(EVIDENCE_BUCKET).list(`${disputeId}/${party}`, { limit: 200 });
+  const present = new Set((stored ?? []).map((o) => `${disputeId}/${party}/${o.name}`));
+  for (const row of rows ?? []) {
+    if (ids.includes(row.id as string) && present.has(row.storage_path as string)) {
+      await supabase.from("dispute_evidence").update({ submitted: true }).eq("id", row.id);
+    } else {
+      await supabase.storage.from(EVIDENCE_BUCKET).remove([row.storage_path as string]);
+      await supabase.from("dispute_evidence").delete().eq("id", row.id);
+    }
+  }
+}
+
+/**
+ * Cases where a side missed a deadline go to the AI on the evidence it has.
  * Runs when the admin page or a case page opens, and from /api/cron/disputes.
  */
 export async function sweepOverdue(limit = 2): Promise<number> {
   const supabase = getServiceClient();
+  const now = new Date().toISOString();
   const { data } = await supabase
     .from("disputes")
     .select("id")
     .eq("status", "awaiting_response")
-    .lt("response_due_at", new Date().toISOString())
+    .lt("response_due_at", now)
     .limit(limit);
   let done = 0;
   for (const row of data ?? []) {
@@ -320,7 +469,25 @@ export async function sweepOverdue(limit = 2): Promise<number> {
       done += 1;
     }
   }
+  // Follow-up questions past their deadline.
+  const { data: waiting, error } = await supabase
+    .from("disputes")
+    .select("id, info_round")
+    .eq("status", "awaiting_info")
+    .lt("info_due_at", now)
+    .limit(limit);
+  if (!error) {
+    for (const row of waiting ?? []) {
+      if (await closeQuestionRound(row.id as string, Number(row.info_round))) done += 1;
+    }
+  }
   return done;
+}
+
+/** True when this case has a deadline that has passed and should be swept. */
+export function isOverdue(d: Dispute): boolean {
+  const due = d.status === "awaiting_response" ? d.response_due_at : d.status === "awaiting_info" ? d.info_due_at : null;
+  return Boolean(due && new Date(due) < new Date());
 }
 
 // ---------------------------------------------------------------------------
@@ -453,7 +620,7 @@ export async function caseForToken(token: string): Promise<{ party: Party; email
   return { party: access.party, email: access.email, bundle };
 }
 
-/** Whether this side may add evidence and send their statement right now. */
+/** Whether this side may add evidence and send their statement right now. (Answers to questions: see canAnswer.) */
 export function canSubmit(d: Dispute, party: Party): boolean {
   return (party === "claimant" && d.status === "draft") || (party === "respondent" && d.status === "awaiting_response");
 }
