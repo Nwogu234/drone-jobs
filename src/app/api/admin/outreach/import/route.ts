@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { IMPORT_COLUMNS, parseCsv, rowToProspect, type ProspectInput } from "@/lib/outreach";
-import { loadSuppressions } from "@/lib/outreach-db";
+import { loadSuppressions, selectAll } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ function back(request: Request, params: Record<string, string | number>) {
 
 /** Imports pre-built profiles from a CSV (see /api/admin/outreach/template). */
 export async function POST(request: Request) {
-  if (!isAdminAuthenticated()) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  if (!(await isDispatchAdmin())) return NextResponse.redirect(new URL("/admin", request.url), 303);
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
@@ -35,17 +35,20 @@ export async function POST(request: Request) {
     const supabase = getServiceClient();
     const [suppressed, existing, pilots] = await Promise.all([
       loadSuppressions(supabase),
-      supabase.from("prospects").select("business_email, website_domain, country_code").limit(50000),
-      supabase.from("pilots").select("email").limit(50000),
+      selectAll<{ id: string; business_email: string | null; website_domain: string | null; country_code: string }>((from, to) =>
+        supabase.from("prospects").select("id, business_email, website_domain, country_code").order("id").range(from, to),
+      ),
+      selectAll<{ id: string; email: string | null }>((from, to) =>
+        supabase.from("pilots").select("id, email").order("id").range(from, to),
+      ),
     ]);
-    if (existing.error) throw new Error(existing.error.message);
     const seenEmails = new Set<string>(
-      [...(existing.data ?? []).map((p) => p.business_email), ...(pilots.data ?? []).map((p) => p.email)]
-        .filter(Boolean)
-        .map((e: string) => e.toLowerCase()),
+      [...existing.map((p) => p.business_email), ...pilots.map((p) => p.email)]
+        .filter((e): e is string => Boolean(e))
+        .map((e) => e.toLowerCase()),
     );
     const seenDomains = new Set<string>(
-      (existing.data ?? []).filter((p) => p.website_domain).map((p) => `${p.country_code}:${p.website_domain}`),
+      existing.filter((p) => p.website_domain).map((p) => `${p.country_code}:${p.website_domain}`),
     );
 
     const toInsert: ProspectInput[] = [];

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { IMPORT_COLUMNS, toCsv } from "@/lib/outreach";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!isAdminAuthenticated()) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  if (!(await isDispatchAdmin())) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const csv = toCsv(
     [...IMPORT_COLUMNS],
     [

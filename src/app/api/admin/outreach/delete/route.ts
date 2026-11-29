@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import type { Prospect } from "@/lib/outreach";
 import { deleteProspect } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Admin "Delete": for removal requests that arrive by reply or phone. */
 export async function POST(request: Request) {
-  if (!isAdminAuthenticated()) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  if (!(await isDispatchAdmin())) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const form = await request.formData().catch(() => null);
   const id = String(form?.get("id") ?? "");
   const supabase = getServiceClient();

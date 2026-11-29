@@ -40,7 +40,7 @@ export default async function PublicCase({ params }: { params: { reference: stri
           <p className="whitespace-pre-wrap leading-relaxed text-slate-200">{c.public_summary}</p>
           <p className="mt-4 font-semibold text-emerald-300">Decision: {outcomeHeadline(c.verdict_outcome, c.claimant_role)}</p>
           {c.decided_without_reply && <p className="mt-1 text-sm text-slate-400">The other side did not reply in time, so it was decided on the evidence given.</p>}
-          {c.appeal_result && <p className="mt-1 text-sm text-slate-400">This case was appealed. {c.appeal_result.startsWith("Decision upheld") ? "The decision was upheld." : "The decision was changed on appeal."}</p>}
+          {c.appeal_outcome && <p className="mt-1 text-sm text-slate-400">This case was appealed. {c.appeal_outcome === "upheld" ? "The decision was upheld." : "The decision was changed on appeal."}</p>}
           <p className="readout mt-4 text-[11px] text-slate-500">
             {votes ? `${Math.round((c.fair / votes) * 100)}% of ${votes} voter${votes === 1 ? "" : "s"} say fair` : "No votes yet"}
           </p>

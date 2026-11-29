@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { issuePilotLink } from "@/lib/bids";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -15,7 +15,7 @@ const ADMIN_PILOT_LINK_COOKIE = "dj_admin_pilot_link";
  */
 export async function POST(request: Request) {
   const back = NextResponse.redirect(new URL("/admin#pilots", request.url), 303);
-  if (!isAdminAuthenticated()) return back;
+  if (!(await isDispatchAdmin())) return back;
   const form = await request.formData().catch(() => null);
   const pilotId = String(form?.get("pilot_id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(pilotId)) return back;

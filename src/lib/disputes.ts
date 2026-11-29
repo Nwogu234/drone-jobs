@@ -3,6 +3,7 @@ import { DISPUTE_RULES, EVIDENCE_BUCKET, OUTCOME_LABELS, categoryLabel } from "@
 import { absoluteUrl } from "@/config/site";
 import { formatBidPrice } from "@/lib/bids";
 import { briefReference, serviceName } from "@/lib/brief-text";
+import { canonicalEmail } from "@/lib/validation";
 import {
   draftVerdict,
   hasDisputeAi,
@@ -197,6 +198,22 @@ export async function updateDispute(id: string, patch: Partial<Dispute>): Promis
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Moves a case on only if it is still in `from`. Returns false when another
+ * admin (or a double click) already moved it, so strikes and emails are not
+ * sent twice.
+ */
+export async function transitionDispute(id: string, from: Dispute["status"], patch: Partial<Dispute>): Promise<boolean> {
+  const { data, error } = await getServiceClient()
+    .from("disputes")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", from)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
 }
 
 /** A link to one evidence file that works for 10 minutes. */
@@ -437,18 +454,27 @@ export async function closeQuestionRound(disputeId: string, round: number): Prom
 /** Marks this side's uploaded files as sent, dropping any upload that never finished. */
 export async function confirmEvidence(disputeId: string, party: Party, ids: string[]): Promise<void> {
   const supabase = getServiceClient();
-  const { data: rows } = await supabase
+  const { data: rows, error: rowsError } = await supabase
     .from("dispute_evidence")
     .select("id, storage_path, submitted")
     .eq("dispute_id", disputeId)
     .eq("party", party)
     .eq("submitted", false);
-  const { data: stored } = await supabase.storage.from(EVIDENCE_BUCKET).list(`${disputeId}/${party}`, { limit: 200 });
-  const present = new Set((stored ?? []).map((o) => `${disputeId}/${party}/${o.name}`));
+  if (rowsError) throw new Error(`Could not read the evidence list: ${rowsError.message}`);
+  const { data: stored, error: listError } = await supabase.storage
+    .from(EVIDENCE_BUCKET)
+    .list(`${disputeId}/${party}`, { limit: 200 });
+  // A storage hiccup must never be read as "no files": stop, keep everything, and let the side try again.
+  if (listError || !stored) throw new Error(`Could not check the uploaded files: ${listError?.message ?? "no answer"}`);
+  const present = new Set(stored.map((o) => `${disputeId}/${party}/${o.name}`));
+  const missing = (rows ?? []).filter((row) => ids.includes(row.id as string) && !present.has(row.storage_path as string));
+  if (missing.length > 0) throw new Error(`${missing.length} chosen file(s) did not finish uploading`);
   for (const row of rows ?? []) {
-    if (ids.includes(row.id as string) && present.has(row.storage_path as string)) {
-      await supabase.from("dispute_evidence").update({ submitted: true }).eq("id", row.id);
+    if (ids.includes(row.id as string)) {
+      const { error } = await supabase.from("dispute_evidence").update({ submitted: true }).eq("id", row.id);
+      if (error) throw new Error(`Could not save a file: ${error.message}`);
     } else {
+      // Only files the side removed before sending are deleted.
       await supabase.storage.from(EVIDENCE_BUCKET).remove([row.storage_path as string]);
       await supabase.from("dispute_evidence").delete().eq("id", row.id);
     }
@@ -528,7 +554,13 @@ export async function activeStrikeCount(target: { pilotId?: string; clientEmail?
     .select("id", { count: "exact", head: true })
     .is("revoked_at", null)
     .gt("expires_at", new Date().toISOString());
-  query = target.pilotId ? query.eq("pilot_id", target.pilotId) : query.eq("client_email", (target.clientEmail ?? "").toLowerCase());
+  if (target.pilotId) {
+    query = query.eq("pilot_id", target.pilotId);
+  } else {
+    // Strikes are stored by canonical address; older rows hold the lowercased address.
+    const raw = (target.clientEmail ?? "").trim().toLowerCase();
+    query = query.in("client_email", Array.from(new Set([raw, canonicalEmail(raw)])));
+  }
   const { count } = await query;
   return count ?? 0;
 }
@@ -565,7 +597,7 @@ export async function applyStrike(bundle: CaseBundle, party: "pilot" | "client",
       dispute_id: bundle.dispute.id,
       party_type: party,
       pilot_id: party === "pilot" ? bundle.pilot.id : null,
-      client_email: party === "client" ? bundle.brief.client_email.toLowerCase() : null,
+      client_email: party === "client" ? canonicalEmail(bundle.brief.client_email) : null,
       reason,
       expires_at: expires.toISOString(),
     });
@@ -637,7 +669,11 @@ export async function caseForToken(token: string): Promise<{ party: Party; email
 
 /** Whether this side may add evidence and send their statement right now. (Answers to questions: see canAnswer.) */
 export function canSubmit(d: Dispute, party: Party): boolean {
-  return (party === "claimant" && d.status === "draft") || (party === "respondent" && d.status === "awaiting_response");
+  if (party === "claimant") return d.status === "draft";
+  // The reply window closes at the deadline, even before the daily sweep has moved the case on.
+  return (
+    d.status === "awaiting_response" && (!d.response_due_at || Date.now() <= new Date(d.response_due_at).getTime())
+  );
 }
 
 /** Whether this side may open a file. Each side sees its own files; the other side's once it is their turn or the case is decided. */

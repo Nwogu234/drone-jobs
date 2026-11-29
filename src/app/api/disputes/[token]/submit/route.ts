@@ -51,7 +51,17 @@ export async function POST(request: Request, { params }: { params: { token: stri
     if (amount != null && (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000)) return fail("Check the amount.");
     const currency = CURRENCIES.includes(cleanString(body?.currency, 3).toUpperCase()) ? cleanString(body?.currency, 3).toUpperCase() : "GBP";
 
+    try {
+      try {
     await confirmEvidence(d.id, party, ids);
+  } catch (error) {
+    console.error("[disputes] evidence check failed", error);
+    return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
+  }
+    } catch (error) {
+      console.error("[disputes] evidence check failed", error);
+      return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
+    }
     const now = new Date();
     const due = new Date(now.getTime() + DISPUTE_RULES.responseDays * 86400000);
     // Move the case on first, guarded on its status, so a double click cannot file it twice.

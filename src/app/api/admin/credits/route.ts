@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated, isLordAdmin } from "@/lib/admin-auth";
+import { isDispatchAdmin, isLordAdmin } from "@/lib/admin-auth";
 import { addCredits, refundBrief } from "@/lib/credits";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const action = String(form?.get("action") ?? "");
   const anchor = action === "refund" ? "#briefs" : "#pilots";
   const back = NextResponse.redirect(new URL(`/admin${anchor}`, request.url), 303);
-  if (!isAdminAuthenticated()) return back;
+  if (!(await isDispatchAdmin())) return back;
   try {
     const supabase = getServiceClient();
     if (action === "refund") {

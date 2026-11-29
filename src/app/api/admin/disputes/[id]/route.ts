@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DISPUTE_RULES, OUTCOME_LABELS, outcomeForParty, outcomeHeadline, partyWon } from "@/config/disputes";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import {
   applyStrike,
   evidenceLink,
@@ -11,6 +11,7 @@ import {
   revokeStrike,
   closeQuestionRound,
   revokeStrikesFor,
+  transitionDispute,
   runDeliberation,
   startQuestionRound,
   updateDispute,
@@ -33,7 +34,7 @@ function back(request: Request, id: string, flash?: string) {
 
 /** Admins open evidence files through here. */
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  if (!isAdminAuthenticated()) return new NextResponse("Not found", { status: 404 });
+  if (!(await isDispatchAdmin())) return new NextResponse("Not found", { status: 404 });
   const evidenceId = new URL(request.url).searchParams.get("evidence");
   const { data } = await getServiceClient()
     .from("dispute_evidence")
@@ -91,7 +92,7 @@ function decisionParagraphs(
 }
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  if (!isAdminAuthenticated()) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  if (!(await isDispatchAdmin())) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const form = await request.formData().catch(() => null);
   if (!form) return back(request, params.id);
   const action = cleanString(form.get("action"), 40);
@@ -130,7 +131,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (d.status !== "awaiting_review") return back(request, d.id);
       const v = readVerdict(form);
       if (!v.outcome || v.summary.length < 20) return back(request, d.id, "missing");
-      await updateDispute(d.id, {
+      const moved = await transitionDispute(d.id, "awaiting_review", {
         status: "decided",
         verdict_outcome: v.outcome,
         verdict_summary: v.summary,
@@ -140,6 +141,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         decided_by: "Admin",
         public_summary: v.publicSummary || d.public_summary,
       });
+      if (!moved) return back(request, d.id);
       let strikeText: string | null = null;
       if (v.strike) {
         const count = await applyStrike(bundle, v.strike, v.strikeReason || `Dispute ${d.reference}`);
@@ -155,7 +157,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
       if (d.status !== "appealed") return back(request, d.id);
       const note = cleanMultiline(form.get("appeal_note"), 2000);
       if (note.length < 10) return back(request, d.id, "missing");
-      await updateDispute(d.id, { status: "decided", appeal_result: `Decision upheld. ${note}`, appeal_decided_at: new Date().toISOString() });
+      const moved = await transitionDispute(d.id, "appealed", { status: "decided", appeal_result: `Decision upheld. ${note}`, appeal_decided_at: new Date().toISOString() });
+      if (!moved) return back(request, d.id);
       await tellBothSides(bundle, `Appeal result on case ${d.reference}`, () => [
         "We reviewed the appeal. The original decision stands.",
         note,
@@ -169,8 +172,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       const v = readVerdict(form);
       const note = cleanMultiline(form.get("appeal_note"), 2000);
       if (!v.outcome || v.summary.length < 20 || note.length < 10) return back(request, d.id, "missing");
-      await revokeStrikesFor(d.id, "Changed on appeal");
-      await updateDispute(d.id, {
+      const moved = await transitionDispute(d.id, "appealed", {
         status: "decided",
         verdict_outcome: v.outcome,
         verdict_summary: v.summary,
@@ -179,6 +181,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
         appeal_result: `Decision changed. ${note}`,
         appeal_decided_at: new Date().toISOString(),
       });
+      if (!moved) return back(request, d.id);
+      await revokeStrikesFor(d.id, "Changed on appeal");
       let strikeText: string | null = null;
       if (v.strike) {
         const count = await applyStrike(bundle, v.strike, v.strikeReason || `Dispute ${d.reference} (on appeal)`);

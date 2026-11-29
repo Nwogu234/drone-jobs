@@ -41,7 +41,12 @@ export async function POST(request: Request, { params }: { params: { token: stri
       .is("answered_at", null);
     if (error) return fail("Your answers were not saved. Try again.", 500);
   }
-  await confirmEvidence(bundle.dispute.id, party, ids);
+  try {
+    await confirmEvidence(bundle.dispute.id, party, ids);
+  } catch (error) {
+    console.error("[disputes] evidence check failed", error);
+    return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
+  }
 
   // When every question in this round is answered, the AI reads the case again.
   const round = bundle.dispute.info_round;

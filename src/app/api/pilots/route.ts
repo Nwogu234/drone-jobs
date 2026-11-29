@@ -118,14 +118,26 @@ export async function POST(request: Request) {
   try {
     const supabase = getServiceClient();
     // Founding Pilots are the first spots in each country.
-    const { count: existing } = await supabase
+    const { count: existing, error: countError } = await supabase
       .from("pilots")
       .select("id", { count: "exact", head: true })
       .eq("country_code", market.code)
       .not("business_name", "ilike", `${TEST_PREFIX}%`);
-    // A pilot who claims a pre-built profile always gets the founder offer.
-    const prospectId = verifyProspectToken(body.claim_token);
-    const isFounding = Boolean(prospectId) || (existing ?? 0) < SITE.foundingSpotsPerCountry;
+    // A pilot who claims a pre-built profile gets the founder offer, once per
+    // profile: a claim link that was already used (or whose draft was deleted)
+    // counts as an ordinary signup.
+    const signedProspectId = verifyProspectToken(body.claim_token);
+    let prospectId: string | null = null;
+    if (signedProspectId) {
+      const { data: prospectRow } = await supabase
+        .from("prospects")
+        .select("id, status")
+        .eq("id", signedProspectId)
+        .maybeSingle();
+      if (prospectRow && prospectRow.status !== "claimed") prospectId = signedProspectId;
+    }
+    // A failed count must not hand out a founding place.
+    const isFounding = Boolean(prospectId) || (!countError && existing !== null && existing < SITE.foundingSpotsPerCountry);
     const pilot = {
       id: randomUUID(),
       country_code: market.code,
@@ -163,7 +175,8 @@ export async function POST(request: Request) {
       const { error: claimError } = await supabase
         .from("prospects")
         .update({ status: "claimed", claimed_at: new Date().toISOString(), claimed_pilot_id: pilot.id })
-        .eq("id", prospectId);
+        .eq("id", prospectId)
+        .neq("status", "claimed");
       if (claimError) console.error(`[pilots] could not mark prospect ${prospectId} claimed: ${claimError.message}`);
       const { data: claimedProspect } = await supabase
         .from("prospects")
@@ -192,7 +205,8 @@ export async function POST(request: Request) {
         pilotId: pilot.id,
         delta: freeCredits,
         reason: "welcome",
-        externalRef: `welcome:${pilot.id}`,
+        // Keyed on the claimed profile too, so one profile can never pay out twice.
+        externalRef: prospectId ? `welcome:claim:${prospectId}` : `welcome:${pilot.id}`,
         note: isFounding ? "Founding Pilot welcome credits" : "Welcome credits",
       });
       if (added) creditsGiven = freeCredits;
@@ -244,7 +258,8 @@ export async function POST(request: Request) {
     if (adminCopy) messages.push(adminCopy);
     await sendEmails(messages);
 
-    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, settingsUrl, credits: creditsGiven, whatsappOptIn });
+    // The private desk link goes by email only, so only the owner of that mailbox can control the listing.
+    return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, credits: creditsGiven, whatsappOptIn });
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`[pilots] ${error.message}`);

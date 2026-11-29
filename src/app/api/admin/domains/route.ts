@@ -55,15 +55,26 @@ export async function POST(request: Request) {
     case "confirm_listed": {
       const evidence = text(form, "evidence", 500);
       if (!evidence) return back(request, "?error=evidence", anchor);
-      await supabase
+      if (row.status === "retired") return back(request, "?error=form", anchor);
+      const { error } = await supabase
         .from("sending_domains")
         .update({ status: "listed", listed_evidence: evidence, handled_by: who })
-        .eq("id", id);
+        .eq("id", id)
+        .neq("status", "retired");
+      if (error) return back(request, "?error=save", anchor);
       return back(request, "?done=listed", anchor);
     }
     case "clear": {
+      // Un-blacklisting a listed domain puts it back into sending, so only managers may do it.
+      // Workers may still clear a domain that was only on watch.
+      if (row.status === "listed" && !can(session, "manageDomains")) return back(request, "?error=role", anchor);
       if (row.status === "retired") return back(request, "?error=form", anchor);
-      await supabase.from("sending_domains").update({ status: "active", listed_evidence: null, handled_by: who }).eq("id", id);
+      const { error } = await supabase
+        .from("sending_domains")
+        .update({ status: "active", listed_evidence: null, handled_by: who })
+        .eq("id", id)
+        .neq("status", "retired");
+      if (error) return back(request, "?error=save", anchor);
       return back(request, "?done=cleared", anchor);
     }
     case "retire": {

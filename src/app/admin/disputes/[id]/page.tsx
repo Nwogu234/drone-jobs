@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EvidenceList, RundownView, Statement, StatusTrack, formatDay } from "@/components/dispute/CaseParts";
 import { DISPUTE_RULES, OUTCOME_LABELS, categoryLabel, outcomeHeadline } from "@/config/disputes";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { briefReference, countryName, serviceName } from "@/lib/brief-text";
 import { hasDisputeAi } from "@/lib/dispute-ai";
 import { activeStrikeCount, formatAmount, loadCase, type Strike } from "@/lib/disputes";
@@ -76,7 +76,7 @@ function VerdictFields({
 }
 
 export default async function AdminDispute({ params, searchParams }: { params: { id: string }; searchParams?: { done?: string } }) {
-  if (!isAdminAuthenticated()) redirect("/admin");
+  if (!(await isDispatchAdmin())) redirect("/admin");
   const bundle = await loadCase(params.id).catch(() => null);
   if (!bundle) {
     return <div className="container-page py-10 text-slate-300">Case not found. <Link href="/admin/disputes" className="text-brand-300 underline">Back</Link></div>;

@@ -256,7 +256,7 @@ export default async function DomainsPage({ searchParams }: { searchParams?: { d
                     </div>
                   </form>
                 )}
-                {d.status === "listed" && (
+                {d.status === "listed" && manager && (
                   <form method="post" action="/api/admin/domains" className="mt-2">
                     <input type="hidden" name="action" value="clear" />
                     <input type="hidden" name="id" value={d.id} />

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { absoluteUrl } from "@/config/site";
 import { MAX_QUOTES_PER_JOB } from "@/config/credits";
+import { selectAll } from "@/lib/select-all";
 
 // ---------------------------------------------------------------------------
 // Balances
@@ -9,17 +10,19 @@ import { MAX_QUOTES_PER_JOB } from "@/config/credits";
 
 export async function creditBalance(supabase: SupabaseClient, pilotId: string): Promise<number> {
   await expireCredits(supabase, pilotId).catch((e) => console.error("[credits] expiry failed", e));
-  const { data, error } = await supabase.from("credit_ledger").select("delta").eq("pilot_id", pilotId);
-  if (error) throw new Error(error.message);
-  return (data ?? []).reduce((sum, row) => sum + (row.delta as number), 0);
+  const rows = await selectAll<{ delta: number }>((from, to) =>
+    supabase.from("credit_ledger").select("id, delta").eq("pilot_id", pilotId).order("id").range(from, to),
+  );
+  return rows.reduce((sum, row) => sum + row.delta, 0);
 }
 
 /** Balances for many pilots at once, for /admin. */
 export async function creditBalances(supabase: SupabaseClient): Promise<Map<string, number>> {
-  const { data, error } = await supabase.from("credit_ledger").select("pilot_id, delta").limit(100000);
-  if (error) throw new Error(error.message);
+  const rows = await selectAll<{ pilot_id: string; delta: number }>((from, to) =>
+    supabase.from("credit_ledger").select("id, pilot_id, delta").order("id").range(from, to),
+  );
   const balances = new Map<string, number>();
-  for (const row of data ?? []) {
+  for (const row of rows) {
     balances.set(row.pilot_id as string, (balances.get(row.pilot_id as string) ?? 0) + (row.delta as number));
   }
   return balances;
@@ -92,12 +95,14 @@ export function computeExpiry(rows: LedgerRow[], now: Date = new Date()): Credit
 }
 
 async function ledgerRows(supabase: SupabaseClient, pilotId: string): Promise<LedgerRow[]> {
-  const { data, error } = await supabase
-    .from("credit_ledger")
-    .select("id, created_at, delta, reason, expires_at, external_ref")
-    .eq("pilot_id", pilotId);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as LedgerRow[];
+  return selectAll<LedgerRow>((from, to) =>
+    supabase
+      .from("credit_ledger")
+      .select("id, created_at, delta, reason, expires_at, external_ref")
+      .eq("pilot_id", pilotId)
+      .order("id")
+      .range(from, to),
+  );
 }
 
 /** Writes 'expired' rows for any of this pilot's credits that ran out unused. Returns the state. */
@@ -169,7 +174,8 @@ export async function placeQuote(
   },
 ): Promise<PlaceQuoteResult> {
   // Remove expired credits first, so the balance check only counts live ones.
-  await expireCredits(supabase, quote.pilotId).catch((e) => console.error("[credits] expiry failed", e));
+  // If that fails, stop: spending against credits that should have expired could leave a negative balance.
+  await expireCredits(supabase, quote.pilotId);
   const { data, error } = await supabase.rpc("place_quote", {
     p_brief: quote.briefId,
     p_pilot: quote.pilotId,

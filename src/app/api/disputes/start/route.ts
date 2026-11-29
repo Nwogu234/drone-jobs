@@ -5,6 +5,7 @@ import { caseUrl, grantAccess, newReference, referencePrefix } from "@/lib/dispu
 import { disputeEmail, sendEmails } from "@/lib/email";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { JobBrief, Pilot } from "@/lib/types";
 import { cleanString, isEmail } from "@/lib/validation";
 
@@ -16,6 +17,26 @@ const SENT = {
   message:
     "If those details match a job, we have emailed you a private link to the Dispute Lab. It can take a few minutes. Nothing after 10 minutes? Check the job reference, the pilot or client name as it appears on the job, and use the same email address you used for the job.",
 };
+
+/**
+ * Which of these pilots have a recorded link to the job: matched to it,
+ * quoted on it, given it as a paid or free job, or invited to it by job rescue.
+ */
+async function linkedPilotIds(supabase: SupabaseClient, brief: JobBrief, pilotIds: string[]): Promise<Set<string>> {
+  const linked = new Set<string>();
+  if (pilotIds.length === 0) return linked;
+  for (const id of pilotIds) {
+    if (brief.matched_pilot_ids?.includes(id)) linked.add(id);
+    if ((brief as JobBrief & { credit_job_pilot_id?: string | null }).credit_job_pilot_id === id) linked.add(id);
+  }
+  const [bids, rescues] = await Promise.all([
+    supabase.from("bids").select("pilot_id").eq("brief_id", brief.id).in("pilot_id", pilotIds),
+    supabase.from("job_rescues").select("claimed_pilot_id").eq("brief_id", brief.id).in("claimed_pilot_id", pilotIds),
+  ]);
+  for (const row of bids.data ?? []) linked.add(row.pilot_id as string);
+  for (const row of rescues.data ?? []) if (row.claimed_pilot_id) linked.add(row.claimed_pilot_id as string);
+  return linked;
+}
 
 function fail(message: string, status = 400) {
   return NextResponse.json({ ok: false, error: message }, { status });
@@ -62,11 +83,15 @@ export async function POST(request: Request) {
         : supabase.from("pilots").select("*").ilike("business_name", other.replace(/[%_]/g, ""));
       const { data: pilots } = await query.limit(10);
       const list = (pilots ?? []) as Pilot[];
-      const matched = list.filter((p) => brief.matched_pilot_ids?.includes(p.id));
-      pilot = matched.length === 1 ? matched[0] : list.length === 1 ? list[0] : undefined;
+      // Only a pilot the job actually reached can be named.
+      const linked = await linkedPilotIds(supabase, brief, list.map((p) => p.id));
+      const matched = list.filter((p) => linked.has(p.id));
+      pilot = matched.length === 1 ? matched[0] : undefined;
     } else {
       const { data } = await supabase.from("pilots").select("*").eq("email", email).maybeSingle();
-      pilot = (data ?? undefined) as Pilot | undefined;
+      const candidate = (data ?? undefined) as Pilot | undefined;
+      // A pilot can only raise a case about a job they were sent, quoted on or were given.
+      if (candidate && (await linkedPilotIds(supabase, brief, [candidate.id])).has(candidate.id)) pilot = candidate;
     }
     if (!pilot) return NextResponse.json(SENT);
 

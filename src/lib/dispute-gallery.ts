@@ -8,7 +8,8 @@ export interface PublishedCase {
   public_summary: string;
   published_at: string;
   decided_without_reply: boolean;
-  appeal_result: string | null;
+  /** Only whether an appeal upheld or changed the decision; the admin's note stays private. */
+  appeal_outcome: "upheld" | "changed" | null;
   service_slug: string;
   country_code: string;
   fair: number;
@@ -39,7 +40,9 @@ async function enrich(rows: Record<string, unknown>[]): Promise<(PublishedCase &
       public_summary: r.public_summary as string,
       published_at: r.published_at as string,
       decided_without_reply: Boolean(r.decided_without_reply),
-      appeal_result: (r.appeal_result as string | null) ?? null,
+      appeal_outcome: r.appeal_result
+        ? (String(r.appeal_result).startsWith("Decision upheld") ? "upheld" : "changed")
+        : null,
       service_slug: (b?.service_slug as string) ?? "",
       country_code: (b?.country_code as string) ?? "",
       fair: v.filter((x) => x.fair).length,

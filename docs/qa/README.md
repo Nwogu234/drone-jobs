@@ -25,3 +25,4 @@ Rules:
 | Date | Tool | What | Commit(s) tested | Findings | Fixed | File |
 |---|---|---|---|---|---|---|
 | 2026-11-29 | Manus | Live site, 6 personas, desktop and phone | `f728c07` to `600e5ce` | 57 | 39 fixed, 2 not a bug, 16 open | [2026-11-29-manus.md](2026-11-29-manus.md) |
+| 2026-11-29 | ChatGPT | Code review (security), plus Gemini's 8 earlier findings | `ad79722` (code export) | 40 + 8 | 14 fixed, 4 partly fixed, 1 not a bug, 21 open; Gemini: 6 fixed, 1 partly, 1 open | [2026-11-29-chatgpt-security.md](2026-11-29-chatgpt-security.md) |

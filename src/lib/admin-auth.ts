@@ -216,13 +216,11 @@ export async function requireAdmin(permission: AdminPermission): Promise<AdminSe
 }
 
 /**
- * Quick synchronous check for dispatch access (Lord or Management), from the
- * signed cookie only. Kept for older routes. Prefer `requireAdmin("dispatch")`,
- * which also notices a removed team member immediately.
+ * Dispatch access (Lord or Management), checked against the database on every
+ * call, so a removed, demoted or reset team member loses access straight away.
  */
-export function isAdminAuthenticated(): boolean {
-  const payload = readCookie();
-  return Boolean(payload && can({ role: payload.r }, "dispatch"));
+export async function isDispatchAdmin(): Promise<boolean> {
+  return Boolean(await requireAdmin("dispatch"));
 }
 
 /** Synchronous check that the owner (Lord admin) is signed in. Use for money and settings. */

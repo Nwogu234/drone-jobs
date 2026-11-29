@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { addLeadToCampaign, isInstantlyConfigured } from "@/lib/instantly";
 import {
   FOUNDER_OFFER,
@@ -57,7 +57,7 @@ function variables(p: Prospect): Record<(typeof COLUMNS)[number], string> {
  * Instantly runs the follow-ups and stops on reply, claim or opt-out.
  */
 export async function POST(request: Request) {
-  if (!isAdminAuthenticated()) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  if (!(await isDispatchAdmin())) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const form = await request.formData().catch(() => null);
   const country = String(form?.get("country") ?? "");
   const limit = Math.min(Math.max(Number(form?.get("limit")) || 50, 1), 500);

@@ -50,6 +50,10 @@ export async function POST(request: Request) {
     if (!brief || !pilot) return fail("This job is no longer available.", 404);
     const job = brief as JobBrief;
     const me = pilot as Pilot;
+    // A suspended or hidden pilot cannot quote, even from an older job link.
+    if (me.is_verified === false || (pilot as { suspended_at?: string | null }).suspended_at) {
+      return fail("Your listing is paused, so you cannot quote right now. Reply to any of our emails if you think this is wrong.", 403);
+    }
     const market = getMarket(job.country_code);
     const distanceKm =
       job.latitude !== null && job.longitude !== null

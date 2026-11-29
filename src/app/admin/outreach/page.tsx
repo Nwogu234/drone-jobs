@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MARKET_LIST, getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isDispatchAdmin } from "@/lib/admin-auth";
 import { isInstantlyConfigured } from "@/lib/instantly";
 import { OUTREACH_RULES, emailEligibility, type Prospect } from "@/lib/outreach";
 import { DRAFT_RETENTION_DAYS, loadSuppressions, purgeStaleProspects } from "@/lib/outreach-db";
@@ -69,7 +69,7 @@ function Notice({ searchParams }: { searchParams: Search }) {
 }
 
 export default async function OutreachPage({ searchParams = {} }: { searchParams?: Search }) {
-  if (!isAdminAuthenticated()) redirect("/admin");
+  if (!(await isDispatchAdmin())) redirect("/admin");
   const { prospects, suppressed, finderCounts, error } = await load();
   const instantly = isInstantlyConfigured();
 
