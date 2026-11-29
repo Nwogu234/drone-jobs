@@ -65,7 +65,7 @@ export async function POST(request: Request, { params }: { params: { token: stri
   }
 
   if (action === "withdraw") {
-    if (party !== "claimant" || !["draft", "awaiting_response", "awaiting_review"].includes(d.status)) {
+    if (party !== "claimant" || !["draft", "awaiting_response", "awaiting_info", "awaiting_review"].includes(d.status)) {
       return fail("This case can no longer be withdrawn.", 409);
     }
     await updateDispute(d.id, { status: "withdrawn" });

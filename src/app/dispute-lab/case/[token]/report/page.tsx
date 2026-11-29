@@ -111,6 +111,22 @@ export default async function CaseReport({ params }: { params: { token: string }
         <h3 className="mt-4 font-semibold">{respondentName}</h3>
         <p className="mt-1 whitespace-pre-wrap">{d.respondent_statement || "No reply was given."}</p>
 
+        {ctx.bundle.questions.length > 0 && (
+          <>
+            <h2 className="mt-8 text-lg font-bold">Follow-up questions</h2>
+            <ol className="mt-2 space-y-3">
+              {ctx.bundle.questions.map((q) => (
+                <li key={q.id}>
+                  <p className="font-semibold">
+                    To {q.party === "claimant" ? claimantName : respondentName}, {formatDay(q.created_at)}: {q.question}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap">{q.answer ?? "No answer was given by the deadline."}</p>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+
         <h2 className="mt-8 text-lg font-bold">Evidence on file</h2>
         {files.length ? (
           <ul className="mt-2 list-disc pl-5">

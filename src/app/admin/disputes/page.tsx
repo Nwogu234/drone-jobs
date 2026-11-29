@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Dispute Lab · Admin", robots: { ind
 const STATUS_LABELS: Record<Dispute["status"], string> = {
   draft: "Being written",
   awaiting_response: "Waiting for defence",
+  awaiting_info: "Waiting for answers",
   awaiting_review: "Needs your decision",
   appealed: "Appeal to review",
   decided: "Decided",
@@ -24,6 +25,7 @@ const STATUS_LABELS: Record<Dispute["status"], string> = {
 const STATUS_TONE: Record<Dispute["status"], string> = {
   draft: "border-slate-700 text-slate-400",
   awaiting_response: "border-brand-400/40 text-brand-200",
+  awaiting_info: "border-brand-400/40 text-brand-200",
   awaiting_review: "border-amber-400/50 bg-amber-400/10 text-amber-200",
   appealed: "border-amber-400/50 bg-amber-400/10 text-amber-200",
   decided: "border-emerald-500/40 text-emerald-200",
@@ -49,7 +51,7 @@ export default async function AdminDisputes() {
     loadError = error instanceof Error ? error.message : "Could not load disputes.";
   }
 
-  const order: Dispute["status"][] = ["appealed", "awaiting_review", "awaiting_response", "draft", "decided", "withdrawn"];
+  const order: Dispute["status"][] = ["appealed", "awaiting_review", "awaiting_info", "awaiting_response", "draft", "decided", "withdrawn"];
   disputes.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const needs = disputes.filter((d) => d.status === "awaiting_review" || d.status === "appealed").length;
 
@@ -90,6 +92,7 @@ export default async function AdminDisputes() {
                   <p className="text-sm text-slate-400">
                     Updated {formatDay(d.updated_at)}
                     {d.status === "awaiting_response" && d.response_due_at ? ` · reply due ${formatDay(d.response_due_at)}` : ""}
+                    {d.status === "awaiting_info" && d.info_due_at ? ` · answers due ${formatDay(d.info_due_at)}` : ""}
                     {d.ai_draft && d.status === "awaiting_review" ? ` · AI recommends: ${OUTCOME_LABELS[d.ai_draft.outcome]}` : ""}
                     {d.published_at ? " · in public gallery" : ""}
                   </p>

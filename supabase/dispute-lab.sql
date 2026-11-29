@@ -193,3 +193,37 @@ create policy "Dispute evidence: server only"
   to anon, authenticated
   using (bucket_id = 'dispute-evidence' and private.is_app_server())
   with check (bucket_id = 'dispute-evidence' and private.is_app_server());
+
+-- -----------------------------------------------------------------------------
+-- Follow-up questions: before it recommends a decision, the AI (or an admin)
+-- can ask either side questions or for more evidence, in rounds, each with a
+-- deadline.
+-- -----------------------------------------------------------------------------
+alter table public.disputes drop constraint if exists disputes_status_check;
+alter table public.disputes add constraint disputes_status_check check (status in (
+  'draft', 'awaiting_response', 'awaiting_info', 'awaiting_review', 'decided', 'appealed', 'withdrawn'));
+alter table public.disputes add column if not exists info_round integer not null default 0;
+alter table public.disputes add column if not exists info_due_at timestamptz;
+alter table public.dispute_evidence add column if not exists round integer not null default 0;
+
+create table if not exists public.dispute_questions (
+  id           uuid primary key default gen_random_uuid(),
+  created_at   timestamptz not null default now(),
+  dispute_id   uuid not null references public.disputes (id) on delete cascade,
+  round        integer not null,
+  party        text not null check (party in ('claimant', 'respondent')),
+  asked_by     text not null default 'ai' check (asked_by in ('ai', 'admin')),
+  question     text not null,
+  answer       text,
+  answered_at  timestamptz
+);
+
+create index if not exists dispute_questions_dispute_idx on public.dispute_questions (dispute_id, round);
+
+alter table public.dispute_questions enable row level security;
+drop policy if exists "Server only" on public.dispute_questions;
+create policy "Server only" on public.dispute_questions for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+revoke all on public.dispute_questions from anon, authenticated;
+grant select, insert, update, delete on public.dispute_questions to anon, authenticated;
+grant all on public.dispute_questions to service_role;

@@ -9,8 +9,10 @@ import {
   notifyParty,
   partyEmail,
   revokeStrike,
+  closeQuestionRound,
   revokeStrikesFor,
   runDeliberation,
+  startQuestionRound,
   updateDispute,
   type CaseBundle,
   type Dispute,
@@ -103,9 +105,26 @@ export async function POST(request: Request, { params }: { params: { id: string 
     case "rerun": {
       if (!["awaiting_review", "appealed"].includes(d.status)) return back(request, d.id);
       const keep = d.status;
-      await runDeliberation(bundle);
+      // On appeal the AI may not ask new questions; it advises on what is there.
+      await runDeliberation(bundle, { allowQuestions: keep !== "appealed" });
       if (keep === "appealed") await updateDispute(d.id, { status: "appealed" });
       return back(request, d.id, "rerun");
+    }
+
+    case "ask": {
+      if (d.status !== "awaiting_review") return back(request, d.id);
+      const questions = (["claimant", "respondent"] as Party[])
+        .map((to) => ({ to, question: cleanMultiline(form.get(`q_${to}`), 600) }))
+        .filter((q) => q.question.length > 5);
+      if (!questions.length) return back(request, d.id, "no_question");
+      await startQuestionRound(bundle, questions, "admin");
+      return back(request, d.id, "asked");
+    }
+
+    case "info_close": {
+      if (d.status !== "awaiting_info") return back(request, d.id);
+      await closeQuestionRound(d.id, d.info_round);
+      return back(request, d.id, "info_closed");
     }
 
     case "approve": {

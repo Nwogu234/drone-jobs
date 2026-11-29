@@ -15,6 +15,13 @@ export const DISPUTE_RULES = {
   maxFilesPerSide: 10,
   maxFileBytes: 50 * 1024 * 1024,
   maxStatementChars: 6000,
+  /** Days a side has to answer the AI's follow-up questions. */
+  infoDays: 5,
+  /** Rounds of follow-up questions the AI may ask before it must recommend a decision. */
+  maxInfoRounds: 4,
+  /** Extra files each side may add with each round of answers. */
+  maxFilesPerRound: 5,
+  maxAnswerChars: 3000,
 } as const;
 
 export const DISPUTE_CATEGORIES = [

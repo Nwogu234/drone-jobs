@@ -15,7 +15,7 @@ const STEPS = [
   { title: "File", body: "Tell us what happened and upload your proof: messages, invoices, payment receipts, photos and videos." },
   { title: "Rundown", body: "Our AI separates what your evidence shows from what is only said, and writes a neutral rundown." },
   { title: "Defence", body: `The other side is asked to defend themselves, with ${DISPUTE_RULES.responseDays} days to reply with their side and evidence.` },
-  { title: "Decision", body: "The AI weighs both sides and recommends a decision. A senior member of our team checks it before it is final." },
+  { title: "Decision", body: `The AI weighs both sides. If anything is unclear, it asks either side follow-up questions or for more proof (${DISPUTE_RULES.infoDays} days to answer each round), then recommends a decision. A senior member of our team checks it before it is final.` },
 ];
 
 export default function DisputeLabPage() {
