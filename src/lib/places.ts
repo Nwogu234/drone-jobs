@@ -1,4 +1,4 @@
-import { fetchJson } from "@/lib/geo";
+import { fetchJson, ukPostcodeExists } from "@/lib/geo";
 
 /** An address the quote form can offer while the visitor types. */
 export interface PlaceSuggestion {
@@ -91,13 +91,22 @@ function unique(list: PlaceSuggestion[], limit: number): PlaceSuggestion[] {
   return out;
 }
 
-/** Streets that share a full UK postcode, then the postcode on its own. */
-async function ukPostcodeStreets(outcode: string, incode: string): Promise<PlaceSuggestion[]> {
+/**
+ * Streets that share a full UK postcode, then the postcode on its own.
+ * Null when the postcode does not exist, so nothing is suggested for it.
+ */
+async function ukPostcodeStreets(outcode: string, incode: string): Promise<PlaceSuggestion[] | null> {
   const postcode = `${outcode} ${incode}`.toUpperCase();
-  const found = features(
-    await fetchJson(`${PHOTON_URL}/api/?q=${encodeURIComponent(postcode)}&limit=3&lang=en&countrycode=GB`),
+  const compact = postcode.replace(" ", "");
+  const [found, exists] = await Promise.all([
+    fetchJson(`${PHOTON_URL}/api/?q=${encodeURIComponent(postcode)}&limit=3&lang=en&countrycode=GB`).then(features),
+    ukPostcodeExists(postcode),
+  ]);
+  if (exists === false) return null;
+  // Only trust a search hit that is this exact postcode; a fuzzy match can be miles away.
+  const hit = found.find(
+    (f) => f.properties?.osm_value === "postcode" && (f.properties?.name ?? "").replace(/\s+/g, "").toUpperCase() === compact,
   );
-  const hit = found.find((f) => f.properties?.osm_value === "postcode") ?? found[0];
   let point = hit ? coords(hit) : null;
   let area = hit?.properties?.city ?? hit?.properties?.district ?? "";
   if (!point) {
@@ -144,6 +153,7 @@ export async function suggestPlaces(isoCode: string, query: string): Promise<Pla
     const full = q.match(UK_FULL_POSTCODE);
     if (full) {
       const streets = await ukPostcodeStreets(full[1], full[2]);
+      if (streets === null) return [];
       if (streets.length > 0) return streets;
     } else if (UK_PART_POSTCODE.test(q)) {
       const data = (await fetchJson(

@@ -58,7 +58,11 @@ export default function GuidePage({ params }: PageProps) {
     { name: "Guides", path: "/guides" },
     { name: guide.heading, path },
   ];
-  const others = GUIDES.filter((g) => g.slug !== guide.slug && g.audience === guide.audience);
+  // Skip guides the related links already list, so "Read next" never shows one twice.
+  const others = GUIDES.filter(
+    (g) => g.slug !== guide.slug && g.audience === guide.audience && !guide.related.some((l) => l.href === `/guides/${g.slug}`),
+  );
+  const joinHref = guide.related.find((l) => l.href.startsWith("/join?"))?.href;
 
   return (
     <>
@@ -124,7 +128,7 @@ export default function GuidePage({ params }: PageProps) {
                   Send one brief and get up to 3 quotes from licensed, insured pilots near your site.
                 </p>
                 <Link href="/#quote" className="btn-primary mt-4">
-                  Get my 3 quotes
+                  Get my quotes
                 </Link>
               </>
             )}
@@ -160,7 +164,7 @@ export default function GuidePage({ params }: PageProps) {
 
       {pilots && (
         <section className="container-page pb-10 pt-4 sm:pb-16">
-          <FoundingBanner />
+          <FoundingBanner joinHref={joinHref} />
         </section>
       )}
     </>

@@ -11,6 +11,7 @@ import { SERVICE_LIST, SERVICE_SLUGS, formatPriceRange, getService, type Service
 import { SITE, absoluteUrl, DEFAULT_OG_IMAGES } from "@/config/site";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import { capitalize, hasServicePage, type Crumb, type Faq } from "@/lib/seo";
+import { withArticle } from "@/lib/brief-text";
 
 export const dynamicParams = false;
 
@@ -54,7 +55,7 @@ export default function ServiceHubPage({ params }: PageProps) {
       answer: content.explainer,
     },
     {
-      question: `What do I receive after a ${service.shortName.toLowerCase()}?`,
+      question: `What do I receive after ${withArticle(service.shortName.toLowerCase())}?`,
       answer: `Standard deliverables are: ${service.deliverables.join("; ")}. ${service.typicalTurnaround}.`,
     },
     ...content.faqs.map((faq) => ({

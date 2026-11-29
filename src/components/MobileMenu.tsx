@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { quoteHref } from "@/components/QuoteLink";
 
 const LINKS = [
-  { href: "/#quote", label: "Get 3 quotes", match: "/" },
+  { href: "/#quote", label: "Get quotes", match: "/" },
   { href: "/pilots", label: "Find pilots", match: "/pilots" },
   { href: "/join", label: "For pilots: claim a free spot", match: "/join" },
 ];
@@ -54,8 +55,17 @@ export default function MobileMenu() {
               return (
                 <li key={link.href} className="border-t border-slate-800/80">
                   <Link
-                    href={link.href}
-                    onClick={() => setOpen(false)}
+                    href={link.href === "/#quote" ? quoteHref(pathname) : link.href}
+                    onClick={(event) => {
+                      // A page with its own quote form keeps its country, city and service filled in.
+                      const form = link.href === "/#quote" ? document.getElementById("quote") : null;
+                      if (form) {
+                        event.preventDefault();
+                        form.scrollIntoView({ behavior: "smooth", block: "start" });
+                        history.replaceState(null, "", "#quote");
+                      }
+                      setOpen(false);
+                    }}
                     aria-current={current ? "page" : undefined}
                     className={`flex min-h-[52px] items-center justify-between text-base font-medium ${
                       current ? "text-brand-300" : "text-slate-100"

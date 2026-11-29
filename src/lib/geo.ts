@@ -53,6 +53,20 @@ interface PostcodesIoResponse {
   } | null;
 }
 
+const UK_FULL_POSTCODE_ONLY = /^\s*([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\s*$/i;
+
+/**
+ * Whether a full UK postcode really exists: true, false, or null when
+ * postcodes.io could not be reached (then nobody is blocked).
+ */
+export async function ukPostcodeExists(postcode: string): Promise<boolean | null> {
+  const compact = postcode.replace(/\s+/g, "").toUpperCase();
+  const data = (await fetchJson(`https://api.postcodes.io/postcodes/${encodeURIComponent(compact)}/validate`)) as
+    | { result?: unknown }
+    | null;
+  return typeof data?.result === "boolean" ? data.result : null;
+}
+
 /** UK postcode lookup through postcodes.io. Accepts full postcodes and outcodes. */
 async function geocodeUkPostcode(query: string): Promise<GeocodeResult | null> {
   const full = query.match(UK_POSTCODE);
@@ -150,6 +164,8 @@ export async function geocode(
     .filter((q, index, all) => q.length > 0 && all.indexOf(q) === index);
 
   if (countryCode === "uk") {
+    // A made-up postcode (for example "QQ9 9QQ") must not be matched to some other place by a fuzzy search.
+    if (UK_FULL_POSTCODE_ONLY.test(query) && (await ukPostcodeExists(query)) === false) return null;
     for (const q of queries) {
       const hit = await geocodeUkPostcode(q);
       if (hit) return hit;

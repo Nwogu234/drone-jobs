@@ -22,6 +22,10 @@ export const DISPUTE_RULES = {
   /** Extra files each side may add with each round of answers. */
   maxFilesPerRound: 5,
   maxAnswerChars: 3000,
+  /** Days we aim to take to approve a decision, or answer an appeal, once the case is with our team. */
+  reviewDays: 5,
+  /** Shortest appeal we accept, so the reviewer has something to go on. */
+  minAppealChars: 40,
 } as const;
 
 export const DISPUTE_CATEGORIES = [
@@ -51,12 +55,39 @@ export const CATEGORY_SHORT: Record<string, string> = {
   other: "Other",
 };
 
+/** Neutral labels for the AI prompt and the admin pages, which know who "claimant" and "respondent" are. */
 export const OUTCOME_LABELS: Record<string, string> = {
   claimant: "In favour of the person who raised it",
   respondent: "In favour of the other side",
   split: "Both sides partly at fault",
   insufficient: "Not enough evidence to decide",
 };
+
+/**
+ * The decision as the two sides and the public read it. It names the winner
+ * by role ("the pilot"), never "the other side", which reads as the opposite
+ * to whoever is looking at it.
+ */
+export function outcomeHeadline(outcome: string, claimantRole: "client" | "pilot"): string {
+  const respondentRole = claimantRole === "client" ? "pilot" : "client";
+  if (outcome === "claimant") return `In favour of the ${claimantRole}, who raised the case`;
+  if (outcome === "respondent") return `In favour of the ${respondentRole}, who the case was raised against`;
+  return OUTCOME_LABELS[outcome] ?? outcome;
+}
+
+/** Whether this side won: true, false, or null when nobody won outright. */
+export function partyWon(outcome: string | null, party: "claimant" | "respondent"): boolean | null {
+  if (outcome === "claimant" || outcome === "respondent") return outcome === party;
+  return null;
+}
+
+/** One plain line telling this side where they stand. */
+export function outcomeForParty(outcome: string, party: "claimant" | "respondent"): string {
+  const won = partyWon(outcome, party);
+  if (won === true) return "You won this case.";
+  if (won === false) return "The other side won this case.";
+  return outcome === "split" ? "Nobody won outright: both sides were partly at fault." : "Nobody won: there was not enough evidence to decide.";
+}
 
 export const EVIDENCE_MIME_TYPES = [
   "image/jpeg",

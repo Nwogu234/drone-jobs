@@ -303,7 +303,7 @@ export function pilotWelcomeEmail(
      <p style="margin:0 0 8px;font-weight:bold;">How it works</p>
      <ul style="margin:0 0 12px;padding-left:20px;">
        <li>When a client posts a job inside your travel radius, we alert you straight away.</li>
-       <li>Quote with credits: the client gets your price instantly and you get their contact details. Up to 5 pilots quote per job.</li>
+       <li>Seeing a job is free. Quoting costs 4, 6 or 10 credits, depending on the size of the job; the job alert tells you which. The client gets your price instantly and you get their contact details. Up to 5 pilots quote per job.</li>
        <li>0% commission. The client pays you, not us.</li>
      </ul>
      ${settingsUrl ? `<p style="margin:0 0 8px;font-weight:bold;">Quote instantly with automatic bids</p>
@@ -323,7 +323,8 @@ export function pilotWelcomeEmail(
     `${pilot.business_name} is now listed in the ${country} directory, covering ${pilot.travel_radius_km ?? 50} km around ${pilot.city}.`,
     "",
     "When a client posts a job inside your travel radius, we alert you straight away.",
-    "Quote with credits and you get the client's contact details. 0% commission, the client pays you.",
+    freeCredits > 0 ? `${freeCredits} free credits are in your account, enough to quote on your first jobs.` : "",
+    "Seeing a job is free. Quoting costs 4, 6 or 10 credits depending on the size of the job, and you get the client's contact details. 0% commission, the client pays you.",
     "",
     settingsUrl ? `Set up automatic bids (private link, keep it safe): ${settingsUrl}` : `Directory: ${absoluteUrl("/pilots")}`,
   ].join("\n");
@@ -397,6 +398,8 @@ export function bidToClientEmail(
   brief: BriefForEmail,
   pilot: Pick<Pilot, "email">,
   bid: PublicBid,
+  /** True for an automatic quote sent the moment the brief arrived; false for one the pilot wrote. */
+  automatic = true,
 ): EmailMessage {
   const service = briefServiceLabel(brief);
   const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
@@ -412,7 +415,7 @@ export function bidToClientEmail(
   const html = layout(
     `Quote for your ${service.toLowerCase()}`,
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
-     <p style="margin:0 0 12px;">${escapeHtml(bid.pilotName)} quoted for your job in ${escapeHtml(brief.job_location_query)} as soon as you sent it.</p>
+     <p style="margin:0 0 12px;">${escapeHtml(bid.pilotName)} quoted for your job in ${escapeHtml(brief.job_location_query)}${automatic ? " as soon as you sent it, using their standard price" : ""}.</p>
      ${table(rows)}
      <p style="margin:0 0 12px;">Reply to this email to talk to ${escapeHtml(bid.pilotName)} directly. The final price depends on the site, so confirm the details with them before you book.</p>
      <p style="margin:0;color:#64748b;">Free for clients. You pay your chosen pilot directly.</p>`,
@@ -420,7 +423,7 @@ export function bidToClientEmail(
   const text = [
     `Hi ${firstName},`,
     "",
-    `${bid.pilotName} quoted for your job in ${brief.job_location_query} as soon as you sent it.`,
+    `${bid.pilotName} quoted for your job in ${brief.job_location_query}${automatic ? " as soon as you sent it, using their standard price" : ""}.`,
     "",
     `Quote: ${bid.price}`,
     `Based in: ${bid.city}`,

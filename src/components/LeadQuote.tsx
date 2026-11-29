@@ -14,6 +14,8 @@ interface LeadQuoteProps {
   paid: boolean;
   stripeReady: boolean;
   defaults: { priceFrom: string; priceTo: string; message: string };
+  /** The typical local range, shown as a hint only so it is never sent by accident. */
+  guide?: { from: string; to: string };
   packs: PackOption[];
   unlocked: {
     price: string;
@@ -26,7 +28,7 @@ interface LeadQuoteProps {
 }
 
 export default function LeadQuote(props: LeadQuoteProps) {
-  const { code, cost, balance, currency, quotesIn, maxQuotes, paid, stripeReady, defaults, packs, unlocked } = props;
+  const { code, cost, balance, currency, quotesIn, maxQuotes, paid, stripeReady, defaults, guide, packs, unlocked } = props;
   const router = useRouter();
   const [priceFrom, setPriceFrom] = useState(defaults.priceFrom);
   const [priceTo, setPriceTo] = useState(defaults.priceTo);
@@ -148,13 +150,13 @@ export default function LeadQuote(props: LeadQuoteProps) {
               <label htmlFor="lead-from" className="label">
                 Your price ({currency})
               </label>
-              <input id="lead-from" className="input" inputMode="numeric" value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} />
+              <input id="lead-from" className="input" inputMode="numeric" value={priceFrom} placeholder={guide?.from ? `e.g. ${guide.from}` : undefined} onChange={(e) => setPriceFrom(e.target.value)} />
             </div>
             <div>
               <label htmlFor="lead-to" className="label">
                 Up to <span className="text-slate-500">(optional)</span>
               </label>
-              <input id="lead-to" className="input" inputMode="numeric" value={priceTo} onChange={(e) => setPriceTo(e.target.value)} />
+              <input id="lead-to" className="input" inputMode="numeric" value={priceTo} placeholder={guide?.to ? `e.g. ${guide.to}` : undefined} onChange={(e) => setPriceTo(e.target.value)} />
             </div>
           </div>
           <div>
@@ -178,7 +180,10 @@ export default function LeadQuote(props: LeadQuoteProps) {
           <button type="submit" className="btn-primary w-full sm:w-auto" disabled={sending}>
             {sending ? "Sending..." : `Send quote · ${cost} credits`}
           </button>
-          <p className="text-xs text-slate-500">You get the client&apos;s name, email and phone the moment you send.</p>
+          <p className="text-xs text-slate-500">
+            You get the client&apos;s name, email and phone the moment you send. See our{" "}
+            <a href="/terms#credits" className="underline">Terms</a> and <a href="/privacy" className="underline">Privacy Policy</a>.
+          </p>
         </form>
       ) : (
         <div className="mt-4">

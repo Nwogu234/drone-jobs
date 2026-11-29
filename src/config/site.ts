@@ -13,7 +13,7 @@ function resolveSiteUrl(): string {
 export const SITE = {
   name: "Hire a Drone",
   legalName: "Hire a Drone",
-  tagline: "Get 3 Quotes from Licensed, Insured Local Drone Pilots in 30 Minutes",
+  tagline: "Get up to 3 Quotes from Licensed, Insured Local Drone Pilots, Often in 30 Minutes",
   description:
     "Commercial B2B drone inspection and aerial capture directory. Post one brief and get quotes from licensed, insured local drone pilots for roof inspections, thermal and solar surveys, construction mapping, aerial media and LiDAR.",
   url: resolveSiteUrl(),

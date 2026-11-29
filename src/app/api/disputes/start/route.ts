@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 const SENT = {
   ok: true,
   message:
-    "If those details match a job, we have emailed you a private link to the Dispute Lab. It can take a few minutes. Nothing after 10 minutes? Check the job reference and use the same email address you used for the job.",
+    "If those details match a job, we have emailed you a private link to the Dispute Lab. It can take a few minutes. Nothing after 10 minutes? Check the job reference, the pilot or client name as it appears on the job, and use the same email address you used for the job.",
 };
 
 function fail(message: string, status = 400) {

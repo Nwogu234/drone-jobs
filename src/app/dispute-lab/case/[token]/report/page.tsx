@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PrintButton from "@/components/dispute/PrintButton";
 import { formatDay } from "@/components/dispute/CaseParts";
-import { OUTCOME_LABELS, categoryLabel } from "@/config/disputes";
+import { categoryLabel } from "@/config/disputes";
 import { SITE } from "@/config/site";
 import { briefReference, countryName, serviceName } from "@/lib/brief-text";
 import { caseForToken, formatAmount } from "@/lib/disputes";
@@ -39,6 +39,7 @@ export default async function CaseReport({ params }: { params: { token: string }
   const draft = d.ai_draft;
   const claimantName = d.claimant_role === "client" ? brief.client_name : pilot.business_name;
   const respondentName = d.claimant_role === "client" ? pilot.business_name : brief.client_name;
+  const respondentRole = d.claimant_role === "client" ? "pilot" : "client";
   const files = evidence.filter((e) => e.submitted);
 
   return (
@@ -85,7 +86,15 @@ export default async function CaseReport({ params }: { params: { token: string }
         </table>
 
         <h2 className="mt-8 text-lg font-bold">Decision</h2>
-        <p className="mt-2 font-semibold">{OUTCOME_LABELS[d.verdict_outcome]}</p>
+        <p className="mt-2 font-semibold">
+          {d.verdict_outcome === "claimant"
+            ? `In favour of ${claimantName} (the ${d.claimant_role}, who raised the case)`
+            : d.verdict_outcome === "respondent"
+              ? `In favour of ${respondentName} (the ${respondentRole}, who the case was raised against)`
+              : d.verdict_outcome === "split"
+                ? "Both sides partly at fault"
+                : "Not enough evidence to decide"}
+        </p>
         <p className="mt-2 whitespace-pre-wrap">{d.verdict_summary}</p>
         {d.verdict_remedy && <p className="mt-2"><strong>What should happen now:</strong> {d.verdict_remedy}</p>}
         {d.strike_party && <p className="mt-2">The {d.strike_party} received a strike on the platform.</p>}

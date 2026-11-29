@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import LicencePreview from "@/components/LicencePreview";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
@@ -32,6 +33,7 @@ export default function JoinForm({
   initialCountry?: MarketCode;
   claim?: ClaimPrefill;
 }) {
+  const router = useRouter();
   const [country, setCountry] = useState<MarketCode>(initialCountry);
   const market = MARKETS[country];
 
@@ -39,7 +41,8 @@ export default function JoinForm({
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState(claim?.email ?? "");
   const [whatsapp, setWhatsapp] = useState("");
-  const [whatsappAlerts, setWhatsappAlerts] = useState(true);
+  // Unticked by default: a pre-ticked box is not valid consent under UK GDPR and PECR.
+  const [whatsappAlerts, setWhatsappAlerts] = useState(false);
   const [city, setCity] = useState(claim?.city ?? "");
   const [postalCode, setPostalCode] = useState("");
   const [radius, setRadius] = useState(50);
@@ -63,6 +66,10 @@ export default function JoinForm({
 
   function changeCountry(code: MarketCode) {
     setCountry(code);
+    // Keep the URL in step so the rest of the page (the Pro price, in local money) follows the country.
+    const params = new URLSearchParams(window.location.search);
+    params.set("country", code);
+    router.replace(`/join?${params.toString()}`, { scroll: false });
     // Certification options are market specific, so clear the old choice.
     setCertification("");
     setError(null);
@@ -267,6 +274,14 @@ export default function JoinForm({
               </button>
             </div>
           </fieldset>
+        )}
+        {!claim && !trainee && (
+          <p className="mt-2 text-xs text-slate-400">
+            Licensed in another country? That licence usually does not cover paid work in {market.nameInSentence}.{" "}
+            <Link href={`/${country}/drone-regulations#foreign-licence`} className="text-brand-300 underline">
+              What visiting pilots need in {market.name}
+            </Link>
+          </p>
         )}
       </div>
 
@@ -552,7 +567,7 @@ export default function JoinForm({
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-slate-300">
           Free listing. 0% commission. Clients pay you directly. By joining you agree to our{" "}
           <Link href="/terms#pilots" className="underline">Terms</Link>, including the licence and insurance promises, and our{" "}
           <Link href="/privacy" className="underline">Privacy Policy</Link>.
@@ -575,7 +590,7 @@ function TraineeRoute({ country }: { country: MarketCode }) {
     <div className="space-y-4 border-t border-dashed border-slate-800 pt-5">
       <p className="readout-label !text-amber-300">Trainee route · {market.name}</p>
       <p className="text-sm leading-relaxed text-slate-300">
-        No problem. You need a licence before you can take paid jobs, so here is how to get one in{" "}
+        No problem. You need the right paperwork before you can take paid jobs, so here is how to get it in{" "}
         {market.nameInSentence}. {cert.time}
       </p>
       <ol className="space-y-2 text-sm text-slate-200">

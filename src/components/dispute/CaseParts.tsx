@@ -83,7 +83,7 @@ export function EvidenceList({ files, hrefFor, empty }: { files: Evidence[]; hre
           >
             <span className="min-w-0 truncate text-brand-200">{f.file_name}</span>
             <span className="readout shrink-0 text-[11px] text-slate-500">
-              {f.mime_type.split("/")[0]} · {sizeText(f.size_bytes)}
+              {f.mime_type === "application/pdf" ? "PDF" : f.mime_type.split("/")[0]} · {sizeText(f.size_bytes)}
             </span>
           </a>
         </li>

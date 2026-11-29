@@ -64,15 +64,15 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
               <span className="hidden sm:inline">{landingHeading(context)}</span>
             </h1>
             <p className="mt-4 text-base leading-relaxed text-slate-300 sm:hidden">
-              3 quotes from {market.regulatorShort} licensed, insured pilots. Free to request.
+              Up to 3 quotes from {market.regulatorShort} licensed, insured pilots. Free to request.
             </p>
             <p className="mt-4 hidden max-w-xl text-base leading-relaxed text-slate-300 sm:block">
               {service
-                ? `${service.summary} Get 3 quotes from licensed, insured pilots covering ${place} in about 30 minutes.`
+                ? `${service.summary} Get up to 3 quotes from licensed, insured pilots covering ${place}, often within 30 minutes.`
                 : landingDescription(context)}
             </p>
             <a href="#quote" data-primary-cta className="btn-primary mt-5 w-full !min-h-[56px] lg:hidden">
-              Get my 3 quotes
+              Get my quotes
             </a>
           </div>
 
@@ -83,8 +83,8 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
               initialLocation={city?.name}
               heading={
                 service
-                  ? `Get 3 ${service.shortName.toLowerCase()} quotes in ${city ? city.name : market.nameInSentence}`
-                  : `Get 3 drone quotes in ${city ? city.name : market.nameInSentence}`
+                  ? `Get up to 3 ${service.shortName.toLowerCase()} quotes in ${city ? city.name : market.nameInSentence}`
+                  : `Get up to 3 drone quotes in ${city ? city.name : market.nameInSentence}`
               }
             />
           </div>
@@ -529,7 +529,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
       </section>
 
       <section className="container-page pb-10 pt-4 sm:pb-16">
-        <FoundingBanner countryName={market.name} />
+        <FoundingBanner countryName={market.name} joinHref={`/join?country=${market.code}`} />
       </section>
     </>
   );

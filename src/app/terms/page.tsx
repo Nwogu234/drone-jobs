@@ -105,7 +105,7 @@ export default function TermsPage() {
         <ul>
           <li>Posting a job is free. Describe the job, location and timing honestly. Do not post fake jobs or jobs only to collect quotes for resale.</li>
           <li>
-            When you post a job we share it, with your contact details, with pilots who may quote. Pilots may contact you about that job only.
+            When you post a job we send the job details (not your contact details) to pilots near the site. Your name, email and phone go only to the pilots who send you a quote. Pilots may contact you about that job only.
           </li>
           <li>
             Before booking, ask the pilot for their licence or operator details from the aviation regulator where the work happens (in the
@@ -259,8 +259,9 @@ export default function TermsPage() {
           <li>
             The other side has {DISPUTE_RULES.responseDays} days to respond. Before deciding, we (or our AI) may ask either side follow-up
             questions or for more evidence, in up to {DISPUTE_RULES.maxInfoRounds} rounds, with {DISPUTE_RULES.infoDays} days to answer each
-            round. If a side does not respond or answer in time, we may decide on the evidence we have. Either side
-            may appeal once within {DISPUTE_RULES.appealDays} days. The appeal decision is final on the platform.
+            round. If a side does not respond or answer in time, we may decide on the evidence we have. Each case may be appealed
+            once, by either side, within {DISPUTE_RULES.appealDays} days. An appeal reviews the whole case again for both sides, and
+            the appeal decision is final on the platform.
           </li>
           <li>
             We may give a <strong>strike</strong> to a pilot or a client who breaks our standards. {DISPUTE_RULES.strikesToSuspend} strikes

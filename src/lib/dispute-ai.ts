@@ -49,6 +49,8 @@ export interface CaseForAi {
   claimantStatement: string;
   respondentStatement: string | null;
   decidedWithoutReply: boolean;
+  /** Quotes this pilot sent the client through the site, from our own records. */
+  quotes: { price: string; message: string | null; sentAt: string; automatic: boolean }[];
   /** Follow-up questions already asked, with the answers (null when not answered by the deadline). */
   followUps: { round: number; party: "claimant" | "respondent"; question: string; answer: string | null }[];
   /** How many more rounds of questions may be asked. 0 means the AI must decide now. */
@@ -74,6 +76,8 @@ export interface AiDraft {
   findings: { question: string; finding: string }[];
   reasoning: string;
   remedy: string;
+  /** For the admin only, never shown to the two sides. Missing on older drafts. */
+  note_for_admin?: string;
   strike: "pilot" | "client" | "none";
   strike_reason: string;
   red_flags: string[];
@@ -132,6 +136,7 @@ const DRAFT_SCHEMA = {
     },
     reasoning: { type: "string" },
     remedy: { type: "string" },
+    note_for_admin: { type: "string" },
     strike: { type: "string", enum: ["pilot", "client", "none"] },
     strike_reason: { type: "string" },
     red_flags: { type: "array", items: { type: "string" } },
@@ -146,6 +151,7 @@ const DRAFT_SCHEMA = {
     "findings",
     "reasoning",
     "remedy",
+    "note_for_admin",
     "strike",
     "strike_reason",
     "red_flags",
@@ -176,6 +182,14 @@ function jobBlock(c: CaseForAi): string {
     c.pilotNotMatched
       ? "Note: the site did not send this job to this pilot. They may have been found another way (directory, word of mouth)."
       : "The site sent this job to this pilot.",
+    c.quotes.length
+      ? c.quotes
+          .map(
+            (q) =>
+              `Site record: this pilot sent the client a quote through ${SITE.name} on ${q.sentAt.slice(0, 10)}: ${q.price}${q.automatic ? " (an automatic quote from the pilot's saved price)" : ""}.${q.message ? ` Pilot's message with the quote: ${q.message}` : ""}`,
+          )
+          .join("\n")
+      : `Site record: this pilot sent no quote through ${SITE.name}. Any price was agreed outside the site.`,
     "</job>",
   ].join("\n");
 }
@@ -255,7 +269,7 @@ Your task now: read ${who}'s side only and write a rundown of "what we know from
 - summary: 2 to 4 sentences on what ${who} says happened and what they want.
 - supported: points that ${who}'s files actually back up, each naming the file that backs it.
 - claims: points ${who} makes that no file backs up yet.
-- gaps: evidence that would help settle it but is missing (for example the agreed quote, payment proof, delivery messages).
+- gaps: evidence that would help settle it but is missing (for example payment proof or delivery messages). The <job> block lists any quote the pilot sent through the site; do not call that quote missing.
 - red_flags: signs of a scam or of edited evidence, for the admin only. Empty if none.`;
 
   const content: Anthropic.ContentBlockParam[] = [
@@ -317,7 +331,8 @@ Then fill in:
 - confidence: 0 to 100.
 - findings: 3 to 6 key questions (for example "Was a price agreed?", "Was the work delivered?") each with what the evidence shows.
 - reasoning: a short paragraph explaining the decision in plain words, addressed to both sides.
-- remedy: what should happen now, in plain words. For example "The pilot should refund £150 to the client" or "The client should pay the remaining £200". If none, say so. Remember ${SITE.name} holds no money and cannot force payment; the winning side can use the case report in the small claims court.
+- remedy: what should happen now, in plain words, addressed to the client and the pilot. Both sides read it word for word in their decision email. For example "The pilot should refund £150 to the client" or "The client should pay the remaining £200". If nothing needs to happen, write "Nothing further." Never write instructions for our team here. Remember ${SITE.name} holds no money and cannot force payment; the winning side can use the case report in the small claims court.
+- note_for_admin: anything only our team should read, for example "This looks like a test case" or "Watch the video before approving". The two sides never see it. Empty if none.
 - strike: who broke the platform's standards seriously enough for a strike (pilot, client or none). Only give a strike when the evidence clearly shows dishonesty, taking money without doing the work, not paying an agreed price, a no-show without notice, or unsafe conduct. Disagreements about taste, or honest misunderstandings, get none.
 - strike_reason: one sentence, or empty if none.
 - red_flags: signs of a scam, a fake job, or edited evidence. Empty if none.

@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       insured: Boolean(me.has_commercial_insurance),
       isPro: Boolean(me.is_pro),
     };
-    await sendEmails([bidToClientEmail(job, me, bid), quoteSentPilotEmail(job, me, bid)]);
+    await sendEmails([bidToClientEmail(job, me, bid, false), quoteSentPilotEmail(job, me, bid)]);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof ConfigError) return fail("Quoting is not switched on yet.", 503);

@@ -35,18 +35,29 @@ export default function LaunchOffer({ token, code, deadline, price, months, cred
   useEffect(() => {
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
+    // Shown as a pop-up once per device; after that only the card on the page.
     try {
-      if (!sessionStorage.getItem(seenKey)) setOpen(true);
+      if (!localStorage.getItem(seenKey)) setOpen(true);
     } catch {
       setOpen(true);
     }
     return () => clearInterval(timer);
   }, [seenKey]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   function close() {
     setOpen(false);
     try {
-      sessionStorage.setItem(seenKey, "1");
+      localStorage.setItem(seenKey, "1");
     } catch {
       // Private mode: the pop-up may show again, which is fine.
     }
@@ -135,7 +146,7 @@ export default function LaunchOffer({ token, code, deadline, price, months, cred
             <button
               type="button"
               onClick={close}
-              className="absolute right-3 top-3 rounded-full px-2 text-xl leading-none text-slate-400 hover:text-white"
+              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-2xl leading-none text-slate-400 hover:text-white"
               aria-label="Close"
             >
               ×

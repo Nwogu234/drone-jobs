@@ -3,7 +3,7 @@ import Link from "next/link";
 import CaseActions from "@/components/dispute/CaseActions";
 import { EvidenceList, RundownView, Statement, StatusTrack, formatDay } from "@/components/dispute/CaseParts";
 import DisputeFiling from "@/components/dispute/DisputeFiling";
-import { DISPUTE_CATEGORIES, DISPUTE_RULES, EVIDENCE_BUCKET, EVIDENCE_MIME_TYPES, OUTCOME_LABELS, categoryLabel } from "@/config/disputes";
+import { DISPUTE_CATEGORIES, DISPUTE_RULES, EVIDENCE_BUCKET, EVIDENCE_MIME_TYPES, categoryLabel, outcomeForParty, outcomeHeadline, partyWon } from "@/config/disputes";
 import { briefReference, serviceName, countryName } from "@/lib/brief-text";
 import {
   appealOpen,
@@ -70,7 +70,7 @@ export default async function CasePage({ params }: { params: { token: string } }
     <div className="container-page max-w-3xl pb-14 pt-6 lg:pt-10">
       <p className="eyebrow">Dispute Lab · {d.reference}</p>
       <h1 className="mt-3 text-2xl font-bold text-white sm:text-3xl">
-        {party === "claimant" ? "Your case" : "A dispute has been raised against you"}
+        {party === "claimant" ? "Your case" : decided ? "The dispute about your job" : "A dispute has been raised about your job"}
       </h1>
       <p className="readout mt-2 text-xs text-slate-400">
         {serviceName(brief.service_slug)} · {brief.job_location_query}, {countryName(brief.country_code)} · Job {briefReference(brief.id)}
@@ -94,7 +94,8 @@ export default async function CasePage({ params }: { params: { token: string } }
               <span className="text-slate-500">{formatDay(d.decided_at)}</span>
             </div>
             <div className="p-5">
-              <p className="text-lg font-semibold text-white">{OUTCOME_LABELS[d.verdict_outcome]}</p>
+              <p className="text-lg font-semibold text-white">{outcomeHeadline(d.verdict_outcome, d.claimant_role)}</p>
+              <p className="mt-1 text-sm font-medium text-emerald-200">{outcomeForParty(d.verdict_outcome, party)}</p>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-200">{d.verdict_summary}</p>
               {d.verdict_remedy && (
                 <p className="mt-3 text-sm text-slate-200"><span className="font-semibold">What should happen now: </span>{d.verdict_remedy}</p>
@@ -103,10 +104,22 @@ export default async function CasePage({ params }: { params: { token: string } }
                 <p className="mt-3 text-sm text-amber-200">The {d.strike_party} received a strike.</p>
               )}
               {d.appeal_result && <p className="mt-3 text-sm text-slate-300"><span className="font-semibold">Appeal: </span>{d.appeal_result}</p>}
-              {d.status === "appealed" && <p className="mt-3 text-sm text-amber-200">An appeal is being reviewed.</p>}
+              {d.status === "appealed" && (
+                <div className="mt-3 rounded-lg border border-amber-400/30 p-3 text-sm text-amber-100">
+                  <p>
+                    {d.appeal_party === party ? "You have appealed." : `The ${d.appeal_party === "claimant" ? d.claimant_role : d.claimant_role === "client" ? "pilot" : "client"} has appealed.`}{" "}
+                    A senior admin is looking at the whole case again, for both sides. We aim to email you the result within {DISPUTE_RULES.reviewDays} days.
+                  </p>
+                  {d.appeal_party === party && d.appeal_text && (
+                    <p className="mt-2 whitespace-pre-wrap text-slate-300"><span className="font-semibold">Your appeal: </span>{d.appeal_text}</p>
+                  )}
+                </div>
+              )}
               <p className="mt-4 text-xs text-slate-500">
                 This is a platform decision, not a legal ruling. We do not hold money and cannot force a payment or refund.
-                If the other side does not do what the decision says, you can use the case report as evidence, for example in the small claims court.
+                {partyWon(d.verdict_outcome, party) === true
+                  ? " If the other side does not do what the decision says, you can use the case report as evidence, for example in the small claims court."
+                  : " The case report records the decision and the evidence from both sides."}
               </p>
               <Link href={`/dispute-lab/case/${params.token}/report`} className="btn-secondary mt-4 w-full sm:w-auto">
                 Open the case report
@@ -122,7 +135,8 @@ export default async function CasePage({ params }: { params: { token: string } }
               {d.decided_without_reply && party === "claimant"
                 ? `The other side did not reply within ${DISPUTE_RULES.responseDays} days, so the case is being decided on your evidence. `
                 : "Both sides have been heard. "}
-              Our AI has weighed the evidence and a senior member of our team is checking its recommendation. We will email you the decision.
+              Our AI has weighed the evidence and a senior member of our team is checking its recommendation. We aim to email you the decision
+              within {DISPUTE_RULES.reviewDays} days{d.responded_at || d.response_due_at ? `, by ${formatDay(new Date(new Date(d.responded_at ?? d.response_due_at ?? d.updated_at).getTime() + DISPUTE_RULES.reviewDays * 86400000).toISOString())}` : ""}.
             </p>
           </div>
         )}
@@ -143,7 +157,7 @@ export default async function CasePage({ params }: { params: { token: string } }
           <div className="card p-5">
             <p className="font-semibold text-white">Case sent</p>
             <p className="mt-1 text-sm text-slate-400">
-              We have asked the {other} to defend themselves. They have until {formatDay(d.response_due_at)}. If they do not reply, the case is decided on your evidence.
+              We have asked the {other} to defend themselves. They have until {formatDay(d.response_due_at)}. If they do not reply, the case is decided on your evidence. You will see their reply, if any, with the decision.
             </p>
           </div>
         )}
@@ -151,7 +165,7 @@ export default async function CasePage({ params }: { params: { token: string } }
         {/* What the respondent must answer */}
         {party === "respondent" && d.status === "awaiting_response" && (
           <div className="card border-amber-400/30 p-5">
-            <p className="font-semibold text-white">What you are accused of</p>
+            <p className="font-semibold text-white">What the complaint is about</p>
             <p className="mt-1 text-sm text-slate-300">
               {categoryLabel(d.category)}{amount ? ` (${amount})` : ""}. Reply by <strong>{formatDay(d.response_due_at)}</strong>. If you do not, the case is decided on the other side&apos;s evidence.
             </p>

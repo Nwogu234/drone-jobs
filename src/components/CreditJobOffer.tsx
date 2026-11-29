@@ -52,9 +52,9 @@ export default function CreditJobOffer({ code, stripeReady, currency, defaultAmo
     <div className="card border-emerald-500/30 p-5">
       <p className="readout-label !text-emerald-300">Job for credits</p>
       <p className="mt-2 text-sm leading-relaxed text-slate-300">
-        Won this job? Take payment in credits instead of cash. The client pays us, and you get{" "}
-        <strong className="text-white">25% more credits</strong> than buying them. You still do the
-        job as normal.
+        Won this job? Instead of paying you in cash, the client can pay the agreed price to us as your
+        payment agent, and you get it as credits with <strong className="text-white">25% more</strong>{" "}
+        than buying them. Only if you choose it; normally clients pay you directly. You still do the job as normal.
       </p>
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="mt-3 text-sm font-semibold text-emerald-300 underline">

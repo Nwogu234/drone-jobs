@@ -171,7 +171,7 @@ Search words to use in groups: drone, aerial photos, roof survey, need a drone p
 
 **Long description:**
 
-> Hire a Drone connects homeowners, businesses and builders with licensed, insured drone pilots near them. Describe your job once and get up to 3 quotes from local pilots, free and with no obligation. We cover 20 drone services, including roof and building inspections, land and topographic surveys, solar panel inspections, property photography, construction progress filming, wedding and event filming, and agricultural surveys. Pilots are checked for their licence and insurance before they can quote. We operate in the UK, Ireland, Canada, Australia, Germany, South Africa, the UAE and Nigeria.
+> Hire a Drone connects homeowners, businesses and builders with licensed, insured drone pilots near them. Describe your job once and get up to 3 quotes from local pilots, free and with no obligation. We cover 20 drone services, including roof and building inspections, land and topographic surveys, solar panel inspections, property photography, construction progress filming, wedding and event filming, and agricultural surveys. Pilots give their licence details and confirm their insurance when they join, and Pro Verified pilots have their documents checked by hand. We operate in the UK, Ireland, Canada, Australia, Germany, South Africa, the UAE and Nigeria.
 
 ## The sites, in order
 

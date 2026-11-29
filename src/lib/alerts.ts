@@ -6,6 +6,7 @@ import { leadCode, leadUrl } from "@/lib/credits";
 import { pilotAlertEmail, sendEmails } from "@/lib/email";
 import { DEFAULT_TRAVEL_RADIUS_KM } from "@/lib/geo";
 import { sendPushToPilot } from "@/lib/push";
+import { isStripeConfigured } from "@/lib/stripe";
 import type { JobBrief, Pilot } from "@/lib/types";
 import { sendWhatsAppJobAlert } from "@/lib/whatsapp";
 
@@ -42,6 +43,8 @@ export async function alertPilotsOfJob(
   const serviceLabel = briefServiceLabel(brief);
   const credits = quoteCost(brief.service_slug);
   const timing = urgencyLabel(brief.urgency);
+  // The Founders' deal is only offered, and its clock only starts, once pilots can actually pay for it.
+  const offerLaunchDeal = isStripeConfigured();
 
   await Promise.all(
     recipients.map(async ({ pilot, distanceKm, missedAutoBid }) => {
@@ -55,7 +58,7 @@ export async function alertPilotsOfJob(
             jobUrl: url,
             credits,
             missedAutoBid: Boolean(missedAutoBid),
-            launchDeal: !pilot.launch_offer_starts_at && !pilot.is_pro ? launchDeal(pilot.country_code) : null,
+            launchDeal: offerLaunchDeal && !pilot.launch_offer_starts_at && !pilot.is_pro ? launchDeal(pilot.country_code) : null,
           }),
         ]),
         sendPushToPilot(supabase, pilot.id, {
@@ -86,7 +89,7 @@ export async function alertPilotsOfJob(
   );
 
   // The Founders' launch deal window starts at a pilot's first job alert.
-  const fresh = recipients.filter((r) => !r.pilot.launch_offer_starts_at).map((r) => r.pilot.id);
+  const fresh = offerLaunchDeal ? recipients.filter((r) => !r.pilot.launch_offer_starts_at).map((r) => r.pilot.id) : [];
   if (fresh.length > 0) {
     const { error } = await supabase
       .from("pilots")

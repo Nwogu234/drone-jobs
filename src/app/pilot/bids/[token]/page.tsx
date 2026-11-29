@@ -171,8 +171,9 @@ export default async function PilotBidsPage({
               {Array.from(new Set(Object.values(QUOTE_COST)))
                 .sort((a, b) => a - b)
                 .join(", ")}{" "}
-              credits depending on the job. Automatic bids only spend credits when a quote is sent. Credits
-              earned from jobs last {JOB_CREDIT_EXPIRY_MONTHS} months and are spent first; bought credits never expire.
+              credits depending on the size of the job (bigger jobs cost more; each job alert shows its cost). Automatic bids
+              only spend credits when a quote is sent. Credits from a job paid through us (job for credits) last{" "}
+              {JOB_CREDIT_EXPIRY_MONTHS} months and are spent first; welcome credits and bought credits never expire.
             </p>
             <div className="mt-4">
               <BuyCredits
@@ -199,7 +200,7 @@ export default async function PilotBidsPage({
               )}
             </div>
           </div>
-          {launchDeadline && (
+          {launchDeadline && isStripeConfigured() && (
             <LaunchOffer
               token={params.token}
               deadline={launchDeadline}

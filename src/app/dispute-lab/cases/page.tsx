@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDay } from "@/components/dispute/CaseParts";
-import { CATEGORY_SHORT, OUTCOME_LABELS } from "@/config/disputes";
+import { CATEGORY_SHORT, outcomeHeadline } from "@/config/disputes";
 import { countryName, serviceName } from "@/lib/brief-text";
 import { listPublishedCases } from "@/lib/dispute-gallery";
 
@@ -42,7 +42,7 @@ export default async function CaseGallery() {
                   </p>
                   <p className="text-sm text-slate-400">{countryName(c.country_code)} · raised by the {c.claimant_role}</p>
                   <p className="mt-3 line-clamp-3 text-sm text-slate-300">{c.public_summary}</p>
-                  <p className="mt-3 text-sm font-medium text-emerald-300">{OUTCOME_LABELS[c.verdict_outcome]}</p>
+                  <p className="mt-3 text-sm font-medium text-emerald-300">{outcomeHeadline(c.verdict_outcome, c.claimant_role)}</p>
                   <p className="readout mt-2 text-[11px] text-slate-500">
                     {votes ? `${Math.round((c.fair / votes) * 100)}% say fair · ${votes} vote${votes === 1 ? "" : "s"}` : "No votes yet"}
                   </p>

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+const MIN_APPEAL_CHARS = 40;
+
 interface Props {
   token: string;
   canAppeal: boolean;
@@ -47,7 +49,7 @@ export default function CaseActions({ token, canAppeal, appealDeadline, canWithd
         <div className="card p-5">
           <p className="font-semibold text-white">Think the decision is wrong?</p>
           <p className="mt-1 text-sm text-slate-400">
-            You can appeal once{appealDeadline ? `, until ${appealDeadline}` : ""}. A senior admin looks at the whole case again.
+            Each case can be appealed once, by either side{appealDeadline ? `, until ${appealDeadline}` : ""}. A senior admin looks at the whole case again, for both sides.
           </p>
           {appealing ? (
             <>
@@ -58,7 +60,12 @@ export default function CaseActions({ token, canAppeal, appealDeadline, canWithd
                 maxLength={4000}
                 placeholder="What did the decision get wrong? Point to the evidence."
               />
-              <button type="button" className="btn-amber mt-3 w-full sm:w-auto" disabled={busy || text.trim().length < 40} onClick={() => send("appeal", { text })}>
+              {text.trim().length < MIN_APPEAL_CHARS && (
+                <p className="mt-2 text-xs text-slate-400">
+                  Write at least {MIN_APPEAL_CHARS} characters ({MIN_APPEAL_CHARS - text.trim().length} more) so the reviewer knows what to look at.
+                </p>
+              )}
+              <button type="button" className="btn-amber mt-3 w-full sm:w-auto" disabled={busy || text.trim().length < MIN_APPEAL_CHARS} onClick={() => send("appeal", { text })}>
                 Send appeal
               </button>
             </>
@@ -75,10 +82,10 @@ export default function CaseActions({ token, canAppeal, appealDeadline, canWithd
           <p className="font-semibold text-white">Public case gallery</p>
           <p className="mt-1 text-sm text-slate-400">
             We may show any decided case in the public gallery as a short anonymous summary checked by our team. No names, photos, videos or addresses are ever shown.
-            You can ask us to take it down and tell us why. The final decision is ours. See our <a href="/terms#dispute-lab" className="text-brand-300 underline">terms</a>.
+            You can ask us to keep it out of the gallery and tell us why. The final decision is ours. See our <a href="/terms#dispute-lab" className="text-brand-300 underline">terms</a>.
           </p>
           {requested ? (
-            <p className="mt-3 text-sm text-amber-200">You have asked us to take this case down. We will email you our decision.</p>
+            <p className="mt-3 text-sm text-amber-200">You have asked us to keep this case out of the gallery. We will email you our decision.</p>
           ) : asking ? (
             <>
               <textarea
@@ -88,13 +95,14 @@ export default function CaseActions({ token, canAppeal, appealDeadline, canWithd
                 maxLength={2000}
                 placeholder="Why should this case not be shown? For example, it could identify you."
               />
+              {reason.trim().length < 20 && <p className="mt-2 text-xs text-slate-400">Write at least 20 characters ({20 - reason.trim().length} more).</p>}
               <button type="button" className="btn-secondary mt-3 w-full sm:w-auto" disabled={busy || reason.trim().length < 20} onClick={() => send("gallery_request", { text: reason })}>
                 Send request
               </button>
             </>
           ) : (
             <button type="button" className="btn-secondary mt-3 w-full sm:w-auto" onClick={() => setAsking(true)}>
-              Ask us to take it down
+              Ask us to keep it out of the gallery
             </button>
           )}
         </div>

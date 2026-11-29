@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { DISPUTE_RULES, OUTCOME_LABELS } from "@/config/disputes";
+import { DISPUTE_RULES, OUTCOME_LABELS, outcomeForParty, outcomeHeadline, partyWon } from "@/config/disputes";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
   applyStrike,
@@ -77,16 +77,15 @@ function decisionParagraphs(
   strikeText: string | null,
   party: Party,
 ): string[] {
-  const won =
-    v.outcome === "claimant" ? party === "claimant" : v.outcome === "respondent" ? party === "respondent" : null;
+  const won = partyWon(v.outcome, party);
   return [
-    `Decision: ${OUTCOME_LABELS[v.outcome]}.`,
+    `Decision: ${outcomeHeadline(v.outcome, bundle.dispute.claimant_role)}. ${outcomeForParty(v.outcome, party)}`,
     v.summary,
     v.remedy ? `What should happen now: ${v.remedy}` : "",
     strikeText ?? "",
     won
       ? "Hire a Drone does not hold money and cannot force a payment or refund. If the other side does not do what the decision says, you can download the case report from your case page and use it as evidence, for example in the small claims court."
-      : "Hire a Drone does not hold money. This is a platform decision, not a legal ruling.",
+      : "Hire a Drone does not hold money. This is a platform decision, not a legal ruling. The case report on your case page records the decision.",
     `If you think the decision is wrong, you can appeal once within ${DISPUTE_RULES.appealDays} days from your case page.`,
   ].filter(Boolean);
 }

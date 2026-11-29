@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { DISPUTE_RULES, EVIDENCE_BUCKET, OUTCOME_LABELS, categoryLabel } from "@/config/disputes";
 import { absoluteUrl } from "@/config/site";
+import { formatBidPrice } from "@/lib/bids";
 import { briefReference, serviceName } from "@/lib/brief-text";
 import {
   draftVerdict,
@@ -104,6 +105,8 @@ export interface CaseBundle {
   pilot: Pilot;
   evidence: Evidence[];
   questions: Question[];
+  /** Quotes the pilot sent the client through the site on this job. */
+  quotes: { price_from: number; price_to: number | null; currency: string; message: string | null; created_at: string; source: string }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -165,12 +168,17 @@ export async function loadCase(disputeId: string): Promise<CaseBundle | null> {
   const { data: dispute, error } = await supabase.from("disputes").select("*").eq("id", disputeId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!dispute) return null;
-  const [briefRes, pilotRes, evidenceRes, questionsRes] = await Promise.all([
+  const [briefRes, pilotRes, evidenceRes, questionsRes, bidsRes] = await Promise.all([
     supabase.from("job_briefs").select("*").eq("id", dispute.brief_id).maybeSingle(),
     supabase.from("pilots").select("*").eq("id", dispute.pilot_id).maybeSingle(),
     supabase.from("dispute_evidence").select("*").eq("dispute_id", disputeId).order("created_at"),
     // Missing until the follow-up questions SQL has been run; then the case simply has none.
     supabase.from("dispute_questions").select("*").eq("dispute_id", disputeId).order("round").order("created_at"),
+    supabase
+      .from("bids")
+      .select("price_from, price_to, currency, message, created_at, source")
+      .eq("brief_id", dispute.brief_id)
+      .eq("pilot_id", dispute.pilot_id),
   ]);
   if (!briefRes.data || !pilotRes.data) return null;
   return {
@@ -179,6 +187,7 @@ export async function loadCase(disputeId: string): Promise<CaseBundle | null> {
     pilot: pilotRes.data as Pilot,
     evidence: ((evidenceRes.data ?? []) as Evidence[]).map((e) => ({ ...e, round: e.round ?? 0 })),
     questions: questionsRes.error ? [] : ((questionsRes.data ?? []) as Question[]),
+    quotes: bidsRes.error ? [] : ((bidsRes.data ?? []) as CaseBundle["quotes"]),
   };
 }
 
@@ -268,6 +277,12 @@ function caseForAi(bundle: CaseBundle, roundsLeft = 0): CaseForAi {
     claimantStatement: d.claimant_statement ?? "",
     respondentStatement: d.respondent_statement,
     decidedWithoutReply: d.decided_without_reply,
+    quotes: bundle.quotes.map((q) => ({
+      price: formatBidPrice(q.price_from, q.price_to, bundle.brief.country_code),
+      message: q.message,
+      sentAt: q.created_at,
+      automatic: q.source === "auto",
+    })),
     followUps: bundle.questions.map((q) => ({ round: q.round, party: q.party, question: q.question, answer: q.answer })),
     roundsLeft,
   };

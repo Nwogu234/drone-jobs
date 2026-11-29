@@ -1,0 +1,27 @@
+# Outside test runs (AI testers)
+
+Every time an outside AI (Manus, ChatGPT, Gemini or another chatbot) tests the site or reviews the code, add one file here:
+
+`docs/qa/<date>-<tool>.md`, for example `2026-11-29-manus.md`.
+
+Each file records:
+
+1. **What was tested**: the live site or the code, the date and time (UTC), and the exact commit that was live or reviewed. For a live test, the commit is whatever `main` was deployed at the time; `git log --format='%h %ad %s' --date=iso` shows when each pull request went live.
+2. **How**: the tool, the protocol it followed (see the testing protocol doc linked from project memory), and anything it could not test.
+3. **Findings**: one row per finding, with the tester's ID, severity, a one-line summary and a **status**:
+   - **Fixed** (name the pull request),
+   - **Not a bug** (say why, for example "test data is hidden on purpose"),
+   - **Open** (say what it is waiting on, for example "needs the owner's decision").
+4. **Test data created**, so it can be cleaned up.
+
+Rules:
+
+- Never paste secrets, admin passwords, private links (pilot desk, lead, case links) or real people's details into these files. Job and case references (DJ-..., DL-...) are fine.
+- Keep the tester's raw report out of the repo. Summarise it here.
+- When a later pull request fixes an **Open** row, update its status in the same pull request.
+
+## Runs so far
+
+| Date | Tool | What | Commit(s) tested | Findings | Fixed | File |
+|---|---|---|---|---|---|---|
+| 2026-11-29 | Manus | Live site, 6 personas, desktop and phone | `f728c07` to `600e5ce` | 57 | 39 fixed, 2 not a bug, 16 open | [2026-11-29-manus.md](2026-11-29-manus.md) |
