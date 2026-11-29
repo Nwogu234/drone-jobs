@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import LicencePreview from "@/components/LicencePreview";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { COUNTRY_RULES } from "@/config/regulations";
+import { COUNTRY_BUSINESS_GUIDE_SLUGS } from "@/config/business-guide-slugs";
 import { SERVICE_LIST, type ServiceSlug } from "@/config/services";
 
 /** Our business WhatsApp number, digits only, if set. */
@@ -596,7 +597,7 @@ function TraineeRoute({ country }: { country: MarketCode }) {
           Full licence guide for {market.name} →
         </Link>
         <Link
-          href={country === "ng" ? "/guides/start-a-drone-business-with-3-million-naira" : "/guides/how-to-start-a-drone-business"}
+          href={`/guides/${COUNTRY_BUSINESS_GUIDE_SLUGS[country]}`}
           className="btn-secondary"
         >
           Drone business blueprint
