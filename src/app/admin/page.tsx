@@ -597,7 +597,17 @@ export default async function AdminPage({
                               Pro
                             </span>
                           )}
+                          {pilot.is_verified === false && (
+                            <span className="badge border-red-500/40 bg-red-500/10 text-red-200">Hidden</span>
+                          )}
                         </p>
+                        <form method="post" action="/api/admin/pilot-visibility" className="mt-2">
+                          <input type="hidden" name="pilot_id" value={pilot.id} />
+                          <input type="hidden" name="visible" value={pilot.is_verified === false ? "1" : "0"} />
+                          <button type="submit" className="text-xs font-semibold text-slate-400 hover:text-brand-200">
+                            {pilot.is_verified === false ? "Show this pilot again" : "Hide this pilot"}
+                          </button>
+                        </form>
                       </td>
                       <td className="px-4 py-3 text-slate-300">
                         <p>{pilot.contact_name}</p>

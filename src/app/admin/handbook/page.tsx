@@ -10,6 +10,7 @@ import {
   STARTER_AUTHOR,
   STARTER_ENTRIES,
   anchorFor,
+  isManagerEntry,
 } from "@/lib/handbook";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -236,7 +237,30 @@ export default async function HandbookPage({
   const session = await getAdminSession();
   if (!session) redirect("/admin");
   const editor = can(session, "editHandbook");
-  const { entries, error: loadError } = await loadEntries();
+  const { entries: allEntries, error: loadError } = await loadEntries();
+  // Manager jobs are for Lord and Management only.
+  const showManager = session.role !== "worker";
+  const entries = showManager ? allEntries : allEntries.filter((e) => !isManagerEntry(e));
+  const sections: { id: string; kind: HandbookKind; label: string; intro: string; list: HandbookEntry[] }[] = [
+    ...KINDS.map((kind) => ({
+      id: kind,
+      kind,
+      label: KIND_LABELS[kind].plural,
+      intro: KIND_LABELS[kind].intro,
+      list: entries.filter((e) => e.kind === kind && !isManagerEntry(e)),
+    })),
+    ...(showManager
+      ? [
+          {
+            id: "manager",
+            kind: "task" as HandbookKind,
+            label: "Manager jobs",
+            intro: `Only Lord and Management admins see these. To add one, make a job whose title starts with "Manager: ".`,
+            list: entries.filter(isManagerEntry),
+          },
+        ]
+      : []),
+  ];
   const message = searchParams?.done ? MESSAGES[searchParams.done] : undefined;
   const error = searchParams?.error ? ERRORS[searchParams.error] : undefined;
   const live = !loadError;
@@ -263,16 +287,14 @@ export default async function HandbookPage({
         </p>
       )}
 
-      <nav aria-label="Handbook contents" className="card mt-6 grid gap-5 p-5 sm:grid-cols-3">
-        {KINDS.map((kind) => (
-          <div key={kind}>
-            <a href={`#${kind}`} className="text-sm font-semibold text-white hover:text-brand-200">
-              {KIND_LABELS[kind].plural}
+      <nav aria-label="Handbook contents" className="card mt-6 grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        {sections.map((section) => (
+          <div key={section.id}>
+            <a href={`#${section.id}`} className="text-sm font-semibold text-white hover:text-brand-200">
+              {section.label}
             </a>
             <ul className="mt-2 space-y-1 text-sm">
-              {entries
-                .filter((e) => e.kind === kind)
-                .map((e) => (
+              {section.list.map((e) => (
                   <li key={e.id}>
                     <a href={`#entry-${live ? e.id : anchorFor(e.title)}`} className="text-slate-400 hover:text-brand-200">
                       {e.title}
@@ -284,12 +306,11 @@ export default async function HandbookPage({
         ))}
       </nav>
 
-      {KINDS.map((kind) => {
-        const list = entries.filter((e) => e.kind === kind);
+      {sections.map(({ id, label, intro, list }) => {
         return (
-          <section key={kind} id={kind} className="mt-12 scroll-mt-6">
-            <h2 className="section-title">{KIND_LABELS[kind].plural}</h2>
-            <p className="mt-1 max-w-3xl text-sm text-slate-400">{KIND_LABELS[kind].intro}</p>
+          <section key={id} id={id} className="mt-12 scroll-mt-6">
+            <h2 className="section-title">{label}</h2>
+            <p className="mt-1 max-w-3xl text-sm text-slate-400">{intro}</p>
             <div className="mt-5 space-y-5">
               {list.map((entry) => (
                 <article

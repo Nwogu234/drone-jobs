@@ -49,6 +49,13 @@ export const KIND_LABELS: Record<HandbookKind, { plural: string; single: string;
   },
 };
 
+/** Jobs whose title starts with this are for Lord and Management only. Workers never see them. */
+export const MANAGER_PREFIX = "Manager: ";
+
+export function isManagerEntry(entry: Pick<HandbookEntry, "kind" | "title">): boolean {
+  return entry.kind === "task" && entry.title.startsWith(MANAGER_PREFIX);
+}
+
 export const STARTER_ENTRIES: StarterEntry[] = [
   // ---------------------------------------------------------------------------
   // Jobs
@@ -91,7 +98,7 @@ Each comment comes back for checking a few times over about a week, then drops o
     summary: "Answer every comment and message on Hire a Drone's own Facebook, Instagram, TikTok, YouTube and Google profile.",
     body: `When we give you access to our pages, check each one for new comments, messages and reviews.
 
-- **Questions about hiring a pilot:** answer, then point them to the free quote form: https://hireadrone.co/post-a-job
+- **Questions about hiring a pilot:** answer, then point them to the free quote form: https://hireadrone.co/#quote
 - **Pilots asking how to join:** send them to https://hireadrone.co/pilots
 - **Google reviews:** thank good reviews by name. For a bad review, say sorry, say we will look into it, and tell a manager the same day. Never argue.
 - **Spam or abuse:** hide or delete it, do not answer.
@@ -225,22 +232,141 @@ If you are not sure, leave it for a manager and add a note in your daily report.
   },
   {
     kind: "task",
+    sort_order: 75,
+    title: "Post our videos and posts on our own pages",
+    how_often: "3 times a week",
+    summary: "Keep our pages alive with the drone-business videos and tips your manager gives you.",
+    body: `Your manager shares the videos and post texts (the "start a drone business" shorts, guides and tips).
+
+1. Post one item on each of our pages: Facebook, Instagram, TikTok and YouTube Shorts.
+2. Use the caption your manager gave you. Add the link https://hireadrone.co/guides where the platform allows links.
+3. Never promise that people will earn a set amount of money. Say what the work is, not what it pays.
+4. Answer comments on the post as part of your normal comment replies.
+
+Write what you posted, and where, in your daily report.`,
+  },
+  {
+    kind: "task",
+    sort_order: 76,
+    title: "Weekly site check",
+    how_often: "Once a week (Monday morning)",
+    summary: "Use the site like a customer and a pilot would, and report anything broken before real people find it.",
+    body: `Use your phone, not a computer, because most visitors use phones.
+
+1. Open https://hireadrone.co and check the page loads and the map shows.
+2. Press **Get free quotes** and go through the form up to the last step. **Do not press send.** Real pilots get an email for every job sent.
+3. Open https://hireadrone.co/pilots and check the sign-up form opens. Do not sign up.
+4. Open one city page (for example search "drone survey Manchester hire a drone" on Google) and check it loads.
+5. Open https://hireadrone.co/guides and one guide.
+
+If anything is slow, broken, shows an error or looks wrong, take a screenshot and send it to your manager the same day. Write "Site check: all fine" or what you found in your daily report.`,
+  },
+  {
+    kind: "task",
     sort_order: 80,
     title: "Send your daily report",
     how_often: "At the end of every working day",
-    summary: "A short message to your manager so they can check and pay your work.",
-    body: `Send it on WhatsApp to your manager. Copy this and fill it in:
+    summary: "A short report on the Ask the manager page. The Manager AI checks it straight away.",
+    body: `Open **Ask the manager** in the admin menu and scroll to **Daily report**.
 
-> Date:
-> Radar replies posted:
-> Follow-ups answered:
-> Comments/messages answered on our pages:
-> Posts I added by hand:
-> Groups joined (names):
-> Directory listings done (links):
-> Problems or questions:
+1. Your Job Radar numbers are filled in for you. Check them.
+2. Fill in the rest: comments and messages answered on our pages, posts you added by hand, groups joined (names), directory listings done (links), videos or posts put on our pages, the site check on Mondays, and any problems or questions.
+3. Press **Send report**. The Manager AI compares it with what Job Radar counted and tells you if something looks off. Fix it and send again if needed (sending again replaces the report).
 
-Your replies and follow-ups are also counted on the Job Radar page, so the numbers should match.`,
+Forgot yesterday? Choose **Yesterday (sending late)** at the top.
+
+Your manager sees every report and the Manager AI's notes.`,
+  },
+
+  // ---------------------------------------------------------------------------
+  // Manager jobs. Titles start with MANAGER_PREFIX; workers never see them.
+  // ---------------------------------------------------------------------------
+  {
+    kind: "task",
+    sort_order: 195,
+    title: "Manager: read the AI agents page",
+    how_often: "Every day, first thing",
+    summary: "The Manager AI checks the Worker AI and the team every morning and lists what needs a person.",
+    body: `Open **AI agents** in the admin menu.
+
+1. Read **Today's briefing**.
+2. Work through **Needs a person**, most urgent first. Press **Resolved** when you have dealt with one. Problems the AI can see are fixed close by themselves.
+3. Open the workers' daily reports marked **Check** or **Problem** and talk to the worker.
+4. If an agent did not run, press **Run now**. If it still fails, tell the Owner.
+
+The agents never spend money, give credits, delete anything or punish anyone. Those decisions stay with people.`,
+  },
+  {
+    kind: "task",
+    sort_order: 200,
+    title: "Manager: check new job briefs and hand-match",
+    how_often: "Every day",
+    summary: "Make sure every job reached pilots. Jobs from outside our 8 countries need a person to match them.",
+    body: `Open the admin home page and read **Incoming job briefs**.
+
+1. Briefs marked **Outside our countries: hand-match** get no pilot emails. Find a pilot (directory, job rescue or web search) and send them the job.
+2. Briefs with **0 matched** pilots: open **Find pilots for this job** (job rescue). It drafts nearby businesses and emails them a claim link that carries this job.
+3. A job with no quote after 24 hours: run job rescue for it too.
+4. Briefs that look fake or abusive: leave them unmatched and note them.`,
+  },
+  {
+    kind: "task",
+    sort_order: 210,
+    title: "Manager: check new pilots' licence and insurance",
+    how_often: "Every day",
+    summary: "Pilots go live as soon as they sign up, but we promise clients that pilots are checked. This is that check.",
+    body: `In **Registered pilots** on the admin home page, look at every pilot who joined since yesterday.
+
+1. Check the licence or operator number they gave looks real for their country (the country's drone rules page says what it should be).
+2. Check they named an insurer. Ask for the certificate by email if anything looks wrong.
+3. If it is fake or missing, press **Hide this pilot** under their business name and email them what is needed. Press **Show this pilot again** once they send it. A hidden pilot gets no jobs and is not in the directory.
+
+Never share a pilot's contact details outside the site.`,
+  },
+  {
+    kind: "task",
+    sort_order: 220,
+    title: "Manager: refunds and disputes",
+    how_often: "Every day when there are open cases",
+    summary: "Refund credits for fake leads, and approve or change the AI's dispute verdicts.",
+    body: `- **Fake lead refunds:** when a pilot reports a fake job, check the brief. If it is fake, press **Fake lead: refund credits** on that brief.
+- **Disputes:** open **Disputes**. Read the AI's summary and the evidence yourself, then approve or change the verdict. Strikes only apply once you approve.
+- **Appeals:** decide each appeal within 7 days. Someone other than the first decider should look at it if possible.
+- **Gallery:** approve the anonymised summary before a case goes public. Decide takedown requests: keep or remove, with a reason.
+- Gifting credits and Job for credits are for the Owner only. Pass those cases to the Owner.`,
+  },
+  {
+    kind: "task",
+    sort_order: 230,
+    title: "Manager: answer customers and check the worker",
+    how_often: "Every day",
+    summary: "Answer client and pilot messages within one working day, and check the worker's daily report.",
+    body: `1. Answer emails and WhatsApp messages from clients and pilots within one working day. Anything about money goes to the Owner.
+2. Deal with anything the worker passed up: bad reviews, complaints, group admins asking us to stop.
+3. Read the worker's daily report. Compare the numbers with the counts on **Job Radar**. Open a few posted comments to check they were edited and follow the rules.
+4. Once a week, give out radar posts to workers and confirm the worker's pay to the Owner.`,
+  },
+  {
+    kind: "task",
+    sort_order: 240,
+    title: "Manager: cold email and sending domains",
+    how_often: "Weekly, daily once sending starts",
+    summary: "Send the claim-profile emails to the companies the nightly finder found, and keep the mailboxes healthy.",
+    body: `1. Open **Outreach**. The finder adds companies every night. Run the legal check and send a batch to Instantly. Never send before the warm-up has finished and the postal address is in the footer.
+2. In Instantly, answer replies the same day and watch the bounce rate. Above about 3%, pause and tell the Owner.
+3. When the worker retires a blacklisted domain, ask the Owner to buy a replacement, add it on **Sending domains** and start its warm-up.`,
+  },
+  {
+    kind: "task",
+    sort_order: 250,
+    title: "Manager: search engines and site upkeep",
+    how_often: "Weekly",
+    summary: "Keep Google and Bing seeing the site, and keep the handbook and facts up to date.",
+    body: `- After a big site update, press **Ping search engines** on the admin home page.
+- Once a week, look at Google Search Console and Bing Webmaster Tools for errors and new searches.
+- When you find new work only a person can do, add it to this handbook.
+- Every 6 months, check each country's drone rules and certification fees are still right, and ask for the site to be updated.
+- After an outside test round, delete the test data with the SQL in the testing doc.`,
   },
 
   // ---------------------------------------------------------------------------
@@ -317,6 +443,21 @@ Your replies and follow-ups are also counted on the Job Radar page, so the numbe
   // ---------------------------------------------------------------------------
   // Guides
   // ---------------------------------------------------------------------------
+  {
+    kind: "guide",
+    sort_order: 5,
+    title: "Ask the Manager AI when you are stuck",
+    how_often: null,
+    summary: "An AI manager that knows this whole handbook. Ask it anything about your work, any time of day.",
+    body: `Open **Ask the manager** in the admin menu.
+
+- Type your question in your own words, for example "How do I get the link to my comment?" or "What should I do first today?", and press **Ask**.
+- It knows the handbook, your numbers for today and anything it has asked you to fix.
+- It cannot press buttons for you. It explains what to do.
+- For money, refunds, complaints, a group admin asking us to stop, or a warning from Facebook or Reddit: stop and tell your human manager the same day. The Manager AI will say the same.
+
+The Manager AI also checks the work every morning. If it asks you to fix something, you see it at the top of the **Ask the manager** page.`,
+  },
   {
     kind: "guide",
     sort_order: 10,
