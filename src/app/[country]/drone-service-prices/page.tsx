@@ -5,7 +5,7 @@ import FaqList from "@/components/FaqList";
 import GuideHero from "@/components/GuideHero";
 import JsonLd from "@/components/JsonLd";
 import ServiceArt from "@/components/ServiceArt";
-import { MARKET_CODES, allPlaces, getMarket, type Market } from "@/config/markets";
+import { MARKET_CODES, allPlaces, getMarket, type Market, SALES_TAX } from "@/config/markets";
 import { SERVICE_CONTENT } from "@/config/service-content";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
 import { SITE, DEFAULT_OG_IMAGES } from "@/config/site";
@@ -63,7 +63,7 @@ function buildFaqs(market: Market): Faq[] {
     },
     {
       question: "Do these prices include tax?",
-      answer: `No. The guide prices exclude local taxes such as VAT or GST. Pilots in ${market.nameInSentence} will say in their quote if tax applies.`,
+      answer: `No. The guide prices exclude ${SALES_TAX[market.code]}. Pilots in ${market.nameInSentence} will say in their quote if they charge it.`,
     },
     {
       question: `Does ${SITE.name} add a fee?`,
@@ -133,7 +133,7 @@ export default function PricesPage({ params }: PageProps) {
           ))}
         </div>
         <p className="mt-3 text-xs text-slate-500">
-          Guide prices for a single site in {market.nameInSentence}, excluding local taxes. Large
+          Guide prices for a single site in {market.nameInSentence}, excluding {SALES_TAX[market.code]}. Large
           sites, complex airspace and rush jobs cost more.
         </p>
       </section>

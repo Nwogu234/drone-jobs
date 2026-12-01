@@ -398,3 +398,15 @@ export function getNearbyCities(market: Market, current: City, limit = 6): City[
 export function totalCityCount(): number {
   return MARKET_LIST.reduce((sum, m) => sum + m.cities.length, 0);
 }
+
+/** The sales tax pilots may add to a quote, named as people there know it (Manus 45). */
+export const SALES_TAX: Record<MarketCode, string> = {
+  uk: "VAT (20%)",
+  ie: "VAT (23%)",
+  de: "VAT (MwSt, 19%)",
+  ca: "GST/HST",
+  au: "GST (10%)",
+  ae: "VAT (5%)",
+  za: "VAT (15%)",
+  ng: "VAT (7.5%)",
+};
