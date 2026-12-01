@@ -51,8 +51,10 @@ export async function alertPilotsOfJob(
     recipients.map(async ({ pilot, distanceKm, missedAutoBid }) => {
       const code = leadCode(brief.id, pilot.id);
       const url = leadUrl(brief.id, pilot.id);
+      // A pilot who switched job emails off still gets WhatsApp and browser alerts they turned on.
+      const emailOff = Boolean(pilot.email_alerts_off_at);
       const jobs: Promise<unknown>[] = [
-        sendEmails([
+        (emailOff ? Promise.resolve([]) : sendEmails([
           pilotAlertEmail(brief, pilot, {
             distanceKm,
             outsideRadius: distanceKm > (pilot.travel_radius_km ?? DEFAULT_TRAVEL_RADIUS_KM),
@@ -61,7 +63,7 @@ export async function alertPilotsOfJob(
             missedAutoBid: Boolean(missedAutoBid),
             launchDeal: offerLaunchDeal && !pilot.launch_offer_starts_at && !pilot.is_pro ? launchDeal(pilot.country_code) : null,
           }),
-        ]).then((outcomes) => {
+        ])).then((outcomes) => {
           if (outcomes[0]?.ok) delivered.add(pilot.id);
         }),
         sendPushToPilot(supabase, pilot.id, {

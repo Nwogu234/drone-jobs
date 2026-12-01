@@ -4,6 +4,7 @@ import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import LaunchOffer from "@/components/LaunchOffer";
+import EmailAlertsToggle from "@/components/EmailAlertsToggle";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
 import {
   CREDIT_PACKS,
@@ -211,6 +212,7 @@ export default async function PilotBidsPage({
             />
           )}
           <JobAlertsPrompt token={params.token} />
+          <EmailAlertsToggle token={params.token} initialOn={!pilot.email_alerts_off_at} />
           <WhatsAppAlertsToggle
             token={params.token}
             initialOn={Boolean(pilot.whatsapp_opt_in)}

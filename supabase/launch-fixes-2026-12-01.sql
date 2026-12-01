@@ -113,3 +113,7 @@ grant execute on function public.hit_rate_limit(text, int, int) to anon, authent
 -- F40: asking for a new pilot desk link no longer breaks the old one until the new one is opened.
 alter table public.pilot_access add column if not exists pending_sha256 text unique;
 alter table public.pilot_access add column if not exists pending_created_at timestamptz;
+
+-- Manus 49: pilots can switch job alert emails off with one click.
+alter table public.pilots add column if not exists email_alerts_off_at timestamptz;
+grant update (email_alerts_off_at) on public.pilots to anon, authenticated;

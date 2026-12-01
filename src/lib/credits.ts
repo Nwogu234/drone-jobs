@@ -224,7 +224,7 @@ export async function refundBrief(supabase: SupabaseClient, briefId: string): Pr
 // changed to another pilot. It lets that pilot see the job and quote on it.
 // ---------------------------------------------------------------------------
 
-function linkSecret(): string {
+export function linkSecret(): string {
   const secret =
     process.env.LEAD_LINK_SECRET || process.env.SUPABASE_APP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) throw new Error("No secret is set for signing job links.");
