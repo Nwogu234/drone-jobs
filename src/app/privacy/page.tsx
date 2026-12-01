@@ -26,7 +26,7 @@ const SECTIONS = [
 
 const PROVIDERS = [
   ["Supabase", "Database and private file storage"],
-  ["Vercel", "Hosting the website"],
+  ["Vercel", "Hosting the website and counting visits (Web Analytics, no cookies)"],
   ["Resend", "Sending emails"],
   ["Anthropic", "AI that reviews dispute evidence and drafts messages for our team"],
   ["Stripe", "Taking payments for credits and Pro"],
@@ -181,6 +181,7 @@ export default function PrivacyPage() {
           <li><strong>Country choice</strong>: your chosen country is remembered in your browser&apos;s local storage.</li>
           <li><strong>Payments</strong>: Stripe sets its own cookies on its checkout page to prevent fraud.</li>
         </ul>
+        <p>We count visits with Vercel Web Analytics, which sets no cookies and stores nothing on your device. It records the page you viewed, the site that referred you, and your rough country, browser and device type, and it does not identify you or follow you across other sites.</p>
         <p>If we ever add analytics or advertising cookies, we will ask for your consent first.</p>
       </Section>
 
