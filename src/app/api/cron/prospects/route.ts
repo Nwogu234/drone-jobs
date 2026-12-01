@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { retryInstantlyBlocks } from "@/lib/instantly";
 import { runFinder } from "@/lib/prospect-finder";
 import { purgeStaleProspects } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
@@ -15,7 +16,8 @@ export async function GET(request: Request) {
   }
   const supabase = getServiceClient();
   const purged = await purgeStaleProspects(supabase).catch(() => 0);
+  const blocks = await retryInstantlyBlocks().catch(() => ({ done: 0, waiting: 0 }));
   const report = await runFinder(supabase);
-  console.log("[finder]", JSON.stringify({ ...report, purged }));
-  return NextResponse.json({ ok: true, purged, ...report });
+  console.log("[finder]", JSON.stringify({ ...report, purged, blocks }));
+  return NextResponse.json({ ok: true, purged, blocks, ...report });
 }

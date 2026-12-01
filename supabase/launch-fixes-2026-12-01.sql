@@ -56,3 +56,18 @@ create policy "Server only" on public.email_outbox for all to anon, authenticate
 revoke all on public.email_outbox from anon, authenticated;
 grant select, insert, update on public.email_outbox to anon, authenticated;
 grant all on public.email_outbox to service_role;
+
+-- F20: an unsubscribe that Instantly refused is retried daily until it sticks.
+create table if not exists public.instantly_block_queue (
+  email       text primary key,
+  created_at  timestamptz not null default now(),
+  attempts    int4 not null default 1,
+  last_error  text
+);
+alter table public.instantly_block_queue enable row level security;
+drop policy if exists "Server only" on public.instantly_block_queue;
+create policy "Server only" on public.instantly_block_queue for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+revoke all on public.instantly_block_queue from anon, authenticated;
+grant select, insert, update, delete on public.instantly_block_queue to anon, authenticated;
+grant all on public.instantly_block_queue to service_role;
