@@ -24,6 +24,7 @@ export interface Pilot {
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
   email_alerts_off_at?: string | null;
+  auto_bid_weekly_cap?: number | null;
   /** Founders' launch deal: the 7-day window starts at the first job alert. */
   launch_offer_starts_at?: string | null;
   launch_offer_used_at?: string | null;

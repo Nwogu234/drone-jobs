@@ -13,6 +13,7 @@ import {
   launchOfferDeadline,
   PRO_MONTHLY_CREDITS,
   QUOTE_COST,
+  quoteCost,
   formatAmount,
   marketPricing,
 } from "@/config/credits";
@@ -123,6 +124,7 @@ export default async function PilotBidsPage({
       max_distance_km: rule?.max_distance_km ? String(rule.max_distance_km) : "",
       urgencies: rule?.urgencies?.length ? rule.urgencies : allUrgencies,
       message: rule?.message ?? "",
+      credits: quoteCost(slug),
     };
   });
 
@@ -145,6 +147,7 @@ export default async function PilotBidsPage({
           radiusKm={pilot.travel_radius_km ?? 50}
           drafts={drafts}
           urgencyOptions={URGENCY_OPTIONS.map((u) => ({ value: u.value, label: u.label }))}
+          weeklyCap={pilot.auto_bid_weekly_cap ?? null}
         />
 
         <aside className="order-first space-y-4 lg:order-none">

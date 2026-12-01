@@ -75,6 +75,14 @@ export async function POST(request: Request) {
       const { error } = await supabase.from("pilot_bid_rules").upsert(rows);
       if (error) throw new Error(error.message);
     }
+    if ("weekly_cap" in body) {
+      const cap = body.weekly_cap === "" || body.weekly_cap == null ? null : wholeNumber(body.weekly_cap);
+      const { error: capError } = await supabase
+        .from("pilots")
+        .update({ auto_bid_weekly_cap: cap && cap > 0 ? Math.min(cap, 500) : null })
+        .eq("id", pilot.id);
+      if (capError) console.error("[pilot-bids] could not save weekly cap", capError.message);
+    }
     return NextResponse.json({
       ok: true,
       active: rows.filter((r) => r.is_active).length,

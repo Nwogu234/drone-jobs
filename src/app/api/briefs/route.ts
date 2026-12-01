@@ -204,6 +204,24 @@ export async function POST(request: Request) {
       // Bids are a bonus: a failure here must not lose the client's brief.
       if (ruleError) console.error("[briefs] could not load bid rules", ruleError.message);
       autoBids = pickAutoBids(point, urgency, pilots, (ruleRows ?? []) as PilotBidRule[]);
+      // A pilot's own weekly cap on automatic quotes (Manus 10): over it, they get an alert instead.
+      const capped = autoBids.filter((b) => (b.pilot.auto_bid_weekly_cap ?? 0) > 0);
+      if (capped.length > 0) {
+        const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const over = new Set<string>();
+        await Promise.all(
+          capped.map(async (b) => {
+            const { count } = await supabase
+              .from("bids")
+              .select("id", { count: "exact", head: true })
+              .eq("pilot_id", b.pilot.id)
+              .eq("source", "auto")
+              .gte("created_at", weekAgo);
+            if ((count ?? 0) >= (b.pilot.auto_bid_weekly_cap ?? 0)) over.add(b.pilot.id);
+          }),
+        );
+        autoBids = autoBids.filter((b) => !over.has(b.pilot.id));
+      }
     }
     // Everyone who hears about the job: automatic bidders plus the radius match.
     const notifyIds = new Set<string>();

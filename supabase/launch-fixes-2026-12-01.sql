@@ -117,3 +117,7 @@ alter table public.pilot_access add column if not exists pending_created_at time
 -- Manus 49: pilots can switch job alert emails off with one click.
 alter table public.pilots add column if not exists email_alerts_off_at timestamptz;
 grant update (email_alerts_off_at) on public.pilots to anon, authenticated;
+
+-- Manus 10: a pilot can cap their automatic quotes per week.
+alter table public.pilots add column if not exists auto_bid_weekly_cap int4;
+grant update (auto_bid_weekly_cap) on public.pilots to anon, authenticated;
