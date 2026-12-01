@@ -49,6 +49,10 @@ export default async function CaseReport({ params }: { params: { token: string }
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-slate-500">{SITE.name} · Dispute Lab</p>
             <h1 className="mt-1 text-2xl font-bold">Case report {d.reference}</h1>
+            {/* Printed at the foot of every page, so page 2 onwards still names the case (Manus 52). */}
+            <div className="print-running" aria-hidden="true">
+              Case report {d.reference}
+            </div>
             <p className="text-slate-500">Generated {formatDay(new Date().toISOString())}</p>
           </div>
           <PrintButton />
