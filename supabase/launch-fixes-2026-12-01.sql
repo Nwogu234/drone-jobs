@@ -27,13 +27,6 @@ create unique index if not exists strikes_one_per_case
   on public.strikes (dispute_id, party_type)
   where revoked_at is null and dispute_id is not null;
 
--- Check: should list stripe_subscription_id, numeric and sent_notices.
-select
-  (select data_type from information_schema.columns
-    where table_name = 'pilots' and column_name = 'stripe_subscription_id') as pilots_subscription_column,
-  (select data_type from information_schema.columns
-    where table_name = 'job_briefs' and column_name = 'credit_job_amount') as job_amount_type,
-  to_regclass('public.sent_notices') as notices_table;
 
 -- F13: emails that fail (Resend down) wait here and the daily job sends them again.
 create table if not exists public.email_outbox (
@@ -121,3 +114,12 @@ grant update (email_alerts_off_at) on public.pilots to anon, authenticated;
 -- Manus 10: a pilot can cap their automatic quotes per week.
 alter table public.pilots add column if not exists auto_bid_weekly_cap int4;
 grant update (auto_bid_weekly_cap) on public.pilots to anon, authenticated;
+
+-- Check: one row where every column says "ok". Anything else means part of the file did not run.
+select
+  case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pilots' and column_name = 'stripe_subscription_id') then 'ok' else 'missing' end as pilot_columns,
+  case when (select numeric_scale from information_schema.columns where table_schema = 'public' and table_name = 'job_briefs' and column_name = 'credit_job_amount') = 2 then 'ok' else 'missing' end as job_price_pence,
+  case when to_regclass('public.sent_notices') is not null and to_regclass('public.email_outbox') is not null and to_regclass('public.instantly_block_queue') is not null then 'ok' else 'missing' end as new_tables,
+  case when to_regprocedure('public.hit_rate_limit(text,integer,integer)') is not null then 'ok' else 'missing' end as shared_limits,
+  case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pilot_access' and column_name = 'pending_sha256') then 'ok' else 'missing' end as desk_links,
+  case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pilots' and column_name = 'auto_bid_weekly_cap') then 'ok' else 'missing' end as weekly_cap;
