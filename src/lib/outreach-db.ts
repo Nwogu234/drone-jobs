@@ -73,6 +73,15 @@ export async function purgeStaleProspects(supabase: SupabaseClient): Promise<num
     await supabase.from("prospects").delete().eq("id", prospect.id).neq("status", "claimed");
     await forgetJobRescueContact(supabase, prospect.id);
   }
+  // Hand-contact rows (outside our email countries) have no draft to delete,
+  // so their contact details are cleared after 90 days (F25).
+  const { error: manualError } = await supabase
+    .from("job_rescues")
+    .update({ email: null, phone: null })
+    .is("prospect_id", null)
+    .lt("created_at", createdBefore)
+    .or("email.not.is.null,phone.not.is.null");
+  if (manualError) console.error(`[outreach] could not clear old hand-contact rows: ${manualError.message}`);
   return stale.length;
 }
 

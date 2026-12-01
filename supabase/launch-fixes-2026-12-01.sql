@@ -71,3 +71,10 @@ create policy "Server only" on public.instantly_block_queue for all to anon, aut
 revoke all on public.instantly_block_queue from anon, authenticated;
 grant select, insert, update, delete on public.instantly_block_queue to anon, authenticated;
 grant all on public.instantly_block_queue to service_role;
+
+-- F24: when a job-rescue email was actually sent, so the 7-day gap and the
+-- per-job cap count from the real send time.
+alter table public.job_rescues add column if not exists sent_at timestamptz;
+update public.job_rescues set sent_at = created_at where sent_at is null and status in ('sent', 'claimed');
+-- F25: rows for businesses that cannot be emailed keep no contact details.
+update public.job_rescues set email = null, phone = null, website = null where status = 'blocked';
