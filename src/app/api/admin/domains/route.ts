@@ -49,7 +49,9 @@ export async function POST(request: Request) {
       const check = await checkDomain(row.domain as string);
       const update: Record<string, unknown> = { last_check: check, last_checked_at: check.checkedAt };
       if (row.status === "active" || row.status === "watch") update.status = suggestedStatus(check);
-      await supabase.from("sending_domains").update(update).eq("id", id);
+      // Only move status if it has not changed since we read it (a retired domain stays retired).
+      const { error } = await supabase.from("sending_domains").update(update).eq("id", id).eq("status", row.status);
+      if (error) return back(request, "?error=save", anchor);
       return back(request, "?done=checked", anchor);
     }
     case "confirm_listed": {
@@ -83,7 +85,7 @@ export async function POST(request: Request) {
       const cancelled = form.get("cancelled_at_provider") === "on";
       const reason = text(form, "retire_reason", 500);
       if (!paused || !cancelled || !reason) return back(request, "?error=retire-steps", anchor);
-      await supabase
+      const { error } = await supabase
         .from("sending_domains")
         .update({
           status: "retired",
@@ -93,7 +95,9 @@ export async function POST(request: Request) {
           retired_at: new Date().toISOString(),
           handled_by: who,
         })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", "listed");
+      if (error) return back(request, "?error=save", anchor);
       return back(request, "?done=retired", anchor);
     }
     case "delete": {

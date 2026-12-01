@@ -78,3 +78,38 @@ alter table public.job_rescues add column if not exists sent_at timestamptz;
 update public.job_rescues set sent_at = created_at where sent_at is null and status in ('sent', 'claimed');
 -- F25: rows for businesses that cannot be emailed keep no contact details.
 update public.job_rescues set email = null, phone = null, website = null where status = 'blocked';
+
+-- F36: one sign-in and AI limit shared by every server instance.
+create table if not exists private.rate_limits (
+  key       text primary key,
+  count     int4 not null,
+  reset_at  timestamptz not null
+);
+create or replace function public.hit_rate_limit(p_key text, p_max int, p_window_seconds int)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  hits int;
+begin
+  if not private.is_app_server() then
+    return false;
+  end if;
+  insert into private.rate_limits as r (key, count, reset_at)
+  values (p_key, 1, now() + make_interval(secs => p_window_seconds))
+  on conflict (key) do update set
+    count = case when r.reset_at < now() then 1 else r.count + 1 end,
+    reset_at = case when r.reset_at < now() then now() + make_interval(secs => p_window_seconds) else r.reset_at end
+  returning count into hits;
+  delete from private.rate_limits where reset_at < now() - interval '1 day';
+  return hits <= p_max;
+end;
+$$;
+revoke all on function public.hit_rate_limit(text, int, int) from public;
+grant execute on function public.hit_rate_limit(text, int, int) to anon, authenticated;
+
+-- F40: asking for a new pilot desk link no longer breaks the old one until the new one is opened.
+alter table public.pilot_access add column if not exists pending_sha256 text unique;
+alter table public.pilot_access add column if not exists pending_created_at timestamptz;

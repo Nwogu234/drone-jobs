@@ -9,7 +9,7 @@ import {
   isAdminConfigured,
   verifyPassword,
 } from "@/lib/admin-auth";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { clientIp, sharedRateLimit } from "@/lib/rate-limit";
 import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -21,7 +21,7 @@ function redirectTo(request: Request, path: string) {
 }
 
 export async function POST(request: Request) {
-  if (!rateLimit(`admin-login:${clientIp(request)}`, 10, 15 * 60 * 1000)) {
+  if (!(await sharedRateLimit(`admin-login:${clientIp(request)}`, 10, 15 * 60 * 1000))) {
     return redirectTo(request, "/admin?error=locked");
   }
   if (!isAdminConfigured()) return redirectTo(request, "/admin?error=config");

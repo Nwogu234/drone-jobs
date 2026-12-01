@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
+import { issuePendingPilotLink, pilotSettingsUrl } from "@/lib/bids";
 import { pilotSettingsLinkEmail, sendEmail } from "@/lib/email";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (pilot) {
-      const token = await issuePilotLink(supabase, pilot.id);
+      const token = await issuePendingPilotLink(supabase, pilot.id);
       const outcome = await sendEmail(pilotSettingsLinkEmail(pilot, pilotSettingsUrl(token)));
       if (!outcome.ok) console.error(`[pilot-link] email failed: ${outcome.error}`);
     }

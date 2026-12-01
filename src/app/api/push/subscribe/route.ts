@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { leadLinkIsFresh, pilotFromToken } from "@/lib/bids";
 import { readLeadCode } from "@/lib/credits";
+import { isPushServiceUrl } from "@/lib/push";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
   const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "";
   const auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";
-  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) {
+  if (!isPushServiceUrl(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) {
     return fail("This browser did not give a valid subscription.", 400);
   }
 

@@ -39,15 +39,49 @@ export async function issuePilotLink(supabase: SupabaseClient, pilotId: string):
   return token;
 }
 
+/** Days a requested replacement link stays usable before it is first opened. */
+const PENDING_LINK_DAYS = 7;
+
+/**
+ * A pilot asked for their link by email (F40). The new link is kept as
+ * "pending" and the current one keeps working, so a lost email or a
+ * stranger's request never locks the pilot out. The first time the new link
+ * is opened it replaces the old one. Before the launch SQL adds the pending
+ * column, this replaces the link straight away, as before.
+ */
+export async function issuePendingPilotLink(supabase: SupabaseClient, pilotId: string): Promise<string> {
+  const token = randomBytes(24).toString("base64url");
+  const { data, error } = await supabase
+    .from("pilot_access")
+    .update({ pending_sha256: hashToken(token), pending_created_at: new Date().toISOString() })
+    .eq("pilot_id", pilotId)
+    .select("pilot_id");
+  if (error || !data || data.length === 0) return issuePilotLink(supabase, pilotId);
+  return token;
+}
+
 /** The pilot a private link belongs to, or null for an unknown link. */
 export async function pilotFromToken(supabase: SupabaseClient, token: string): Promise<Pilot | null> {
   if (!isTokenShape(token)) return null;
-  const { data: access, error } = await supabase
+  const hash = hashToken(token);
+  const { data: current, error } = await supabase
     .from("pilot_access")
     .select("pilot_id")
-    .eq("token_sha256", hashToken(token))
+    .eq("token_sha256", hash)
     .maybeSingle();
   if (error) throw new Error(error.message);
+  let access = current;
+  if (!access) {
+    // A replacement link opened for the first time: it becomes the pilot's link.
+    const since = new Date(Date.now() - PENDING_LINK_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const { data: promoted, error: pendingError } = await supabase
+      .from("pilot_access")
+      .update({ token_sha256: hash, pending_sha256: null, pending_created_at: null, created_at: new Date().toISOString() })
+      .eq("pending_sha256", hash)
+      .gte("pending_created_at", since)
+      .select("pilot_id");
+    if (!pendingError && promoted && promoted.length > 0) access = promoted[0];
+  }
   if (!access) return null;
   const { data: pilot, error: pilotError } = await supabase
     .from("pilots")

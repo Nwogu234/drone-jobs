@@ -138,6 +138,16 @@ export async function addManualLead(input: { text: string; url: string | null; w
     body: input.text,
     postedAt: null,
   };
+  // Already in the queue? Return it as it is: keeps who it is assigned to and
+  // whether it was posted, and spends no AI call on a duplicate (F35, F36).
+  const supabase = getServiceClient();
+  const { data: existing } = await supabase
+    .from("radar_leads")
+    .select("id")
+    .eq("source", post.source)
+    .eq("external_id", post.externalId)
+    .maybeSingle();
+  if (existing) return existing.id as string;
   const assessment = await assessPost(post, true);
   const row = {
     ...leadRow(post, { ...assessment, isRequest: true, confidence: Math.max(assessment.confidence, RADAR_MIN_CONFIDENCE) }),
@@ -145,11 +155,16 @@ export async function addManualLead(input: { text: string; url: string | null; w
     handled_by: null,
     handled_at: null,
   };
-  const { data, error } = await getServiceClient()
-    .from("radar_leads")
-    .upsert(row, { onConflict: "source,external_id" })
-    .select("id")
-    .single();
+  const { data, error } = await supabase.from("radar_leads").insert(row).select("id").single();
+  if (error?.code === "23505") {
+    const { data: raced } = await supabase
+      .from("radar_leads")
+      .select("id")
+      .eq("source", post.source)
+      .eq("external_id", post.externalId)
+      .single();
+    return raced?.id as string;
+  }
   if (error) throw new Error(error.message);
   return data.id as string;
 }
