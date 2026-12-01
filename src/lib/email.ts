@@ -7,7 +7,8 @@ import type { JobBrief, Pilot, PublicBid } from "@/lib/types";
 import { escapeHtml } from "@/lib/validation";
 import { alertsOffUrl } from "@/lib/alert-optout";
 
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
+/** RESEND_API_URL lets the test copy point at a fake mail server. Never set in production. */
+const RESEND_ENDPOINT = process.env.RESEND_API_URL || "https://api.resend.com/emails";
 const DEFAULT_FROM = `${SITE.name} <onboarding@resend.dev>`;
 
 export interface EmailMessage {
