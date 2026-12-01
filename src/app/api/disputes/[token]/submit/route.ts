@@ -28,6 +28,9 @@ function fail(message: string, status = 400) {
 
 const CURRENCIES = ["GBP", "EUR", "USD", "CAD", "AUD", "AED", "ZAR", "NGN"];
 
+const EVIDENCE_CHECK_FAILED =
+  "We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.";
+
 export async function POST(request: Request, { params }: { params: { token: string } }) {
   if (!rateLimit(`dispute-submit:${clientIp(request)}`, 10, 60 * 60 * 1000)) return fail("Too many attempts. Try again later.", 429);
   const ctx = await caseForToken(params.token).catch(() => null);
@@ -52,15 +55,10 @@ export async function POST(request: Request, { params }: { params: { token: stri
     const currency = CURRENCIES.includes(cleanString(body?.currency, 3).toUpperCase()) ? cleanString(body?.currency, 3).toUpperCase() : "GBP";
 
     try {
-      try {
-    await confirmEvidence(d.id, party, ids);
-  } catch (error) {
-    console.error("[disputes] evidence check failed", error);
-    return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
-  }
+      await confirmEvidence(d.id, party, ids);
     } catch (error) {
       console.error("[disputes] evidence check failed", error);
-      return fail("We could not check your files just now. Nothing was lost. Wait a moment and press send again, and remove any file that shows an upload error.", 503);
+      return fail(EVIDENCE_CHECK_FAILED, 503);
     }
     const now = new Date();
     const due = new Date(now.getTime() + DISPUTE_RULES.responseDays * 86400000);
@@ -117,7 +115,12 @@ export async function POST(request: Request, { params }: { params: { token: stri
   }
 
   // The other side's reply.
-  await confirmEvidence(d.id, party, ids);
+  try {
+    await confirmEvidence(d.id, party, ids);
+  } catch (error) {
+    console.error("[disputes] evidence check failed", error);
+    return fail(EVIDENCE_CHECK_FAILED, 503);
+  }
   const { data: moved } = await supabase
     .from("disputes")
     .update({ respondent_statement: statement, responded_at: new Date().toISOString(), status: "awaiting_review", updated_at: new Date().toISOString() })
