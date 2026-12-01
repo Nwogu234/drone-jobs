@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { LAUNCH_OFFER_MONTHS, launchOfferDeadline, marketPricing, packPrice } from "@/config/credits";
 import { absoluteUrl } from "@/config/site";
-import { pilotFromAuth } from "@/lib/bids";
+import { leadLinkIsFresh, pilotFromAuth } from "@/lib/bids";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import {
   createBillingPortal,
@@ -40,6 +40,13 @@ export async function POST(request: Request) {
     const auth = await pilotFromAuth(supabase, { token: body.token, code: body.code });
     if (!auth) return fail("This link has expired.", 401);
     const { pilot } = auth;
+    if (auth.briefId) {
+      // Billing from a job link: never the subscription portal, and only while the job is recent (F14).
+      if (body.kind === "portal") return fail("Open your pilot desk link to manage Pro.", 403);
+      if (!(await leadLinkIsFresh(supabase, auth.briefId))) {
+        return fail("This job link is too old to pay from. Use your pilot desk link.", 403);
+      }
+    }
     const back =
       typeof body.code === "string"
         ? absoluteUrl(`/lead/${body.code}`)
@@ -51,12 +58,22 @@ export async function POST(request: Request) {
       if (!pilot.stripe_customer_id) return fail("No Pro subscription found.", 404);
       url = await createBillingPortal(pilot.stripe_customer_id, back);
     } else if (body.kind === "launch") {
-      if (!launchOfferDeadline(pilot)) return fail("This offer has ended.", 410);
+      const deadline = launchOfferDeadline(pilot);
+      if (!deadline) return fail("This offer has ended.", 410);
+      if (Date.parse(deadline) - Date.now() < 35 * 60 * 1000) {
+        return fail("This offer ends in under 35 minutes, too soon to start a card payment.", 410);
+      }
+      const { count } = await supabase
+        .from("credit_ledger")
+        .select("id", { count: "exact", head: true })
+        .eq("external_ref", `launch:${pilot.id}:1`);
+      if (count) return fail("You already have the Founders' deal.", 409);
       url = await createLaunchCheckout({
         pilotId: pilot.id,
         email: pilot.email,
         customerId: pilot.stripe_customer_id ?? null,
         months: LAUNCH_OFFER_MONTHS,
+        deadline,
         amount: pricing.proMonthly,
         currency: pricing.currency,
         successUrl: `${back}?paid=pro`,

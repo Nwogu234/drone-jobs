@@ -54,16 +54,77 @@ export interface FinderReport {
 // Small helpers
 // -----------------------------------------------------------------------------
 
+const MAX_FETCH_BYTES = 600_000;
+const MAX_REDIRECTS = 4;
+
+/** True for loopback, private, link-local and other non-public addresses. */
+export function isPrivateAddress(ip: string): boolean {
+  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) {
+    const [a, b] = v4.split(".").map(Number);
+    return (
+      a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224
+    );
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === "::" || v6 === "::1" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe8") || v6.startsWith("fe9") || v6.startsWith("fea") || v6.startsWith("feb");
+}
+
+/** Refuses any address that is not a public web server (F29). */
+async function assertPublicUrl(url: URL): Promise<void> {
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Only web addresses can be read");
+  if (url.port && url.port !== "80" && url.port !== "443") throw new Error("Unusual port refused");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) throw new Error("Private address refused");
+  const { lookup } = await import("dns/promises");
+  const addresses = await lookup(host, { all: true });
+  if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) throw new Error("Private address refused");
+}
+
+/**
+ * Reads a public web page or API. Follows at most a few redirects, checking
+ * each one is a public address, and stops reading after 600 KB (F29).
+ */
 export async function fetchText(url: string, timeoutMs = 8000, headers: Record<string, string> = {}) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5", ...headers },
-    redirect: "follow",
-    signal: AbortSignal.timeout(timeoutMs),
-    cache: "no-store",
-  });
-  const type = response.headers.get("content-type") ?? "";
-  const text = response.ok && /text|json|html/.test(type) ? (await response.text()).slice(0, 600_000) : "";
-  return { ok: response.ok, status: response.status, url: response.url || url, text };
+  const signal = AbortSignal.timeout(timeoutMs);
+  let current = new URL(url);
+  for (let hop = 0; ; hop += 1) {
+    await assertPublicUrl(current);
+    const response = await fetch(current, {
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/json;q=0.9,*/*;q=0.5", ...headers },
+      redirect: "manual",
+      signal,
+      cache: "no-store",
+    });
+    const location = response.headers.get("location");
+    if (response.status >= 300 && response.status < 400 && location) {
+      if (hop >= MAX_REDIRECTS) throw new Error("Too many redirects");
+      current = new URL(location, current);
+      continue;
+    }
+    const type = response.headers.get("content-type") ?? "";
+    const text = response.ok && /text|json|html/.test(type) ? await readCapped(response, MAX_FETCH_BYTES) : "";
+    return { ok: response.ok, status: response.status, url: current.toString(), text };
+  }
+}
+
+async function readCapped(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    chunks.push(value);
+    size += value.length;
+    if (size >= maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      break;
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).subarray(0, maxBytes).toString("utf8");
 }
 
 function htmlToLines(html: string): string[] {
@@ -615,7 +676,13 @@ async function readFromHome(home: { url: string; text: string }): Promise<SiteRe
         return "";
       }
     })
-    .filter((u) => u.startsWith(origin));
+    .filter((u) => {
+      try {
+        return new URL(u).origin === origin;
+      } catch {
+        return false;
+      }
+    });
   const extra = Array.from(new Set([...contactLinks, `${origin}/contact`, `${origin}/contact-us`])).slice(0, 2);
   for (const url of extra) {
     try {

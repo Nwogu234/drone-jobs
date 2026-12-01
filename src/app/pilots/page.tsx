@@ -37,7 +37,7 @@ async function loadPilots(): Promise<PublicPilot[]> {
 export default async function PilotsPage({
   searchParams,
 }: {
-  searchParams?: { country?: string; service?: string; status?: string };
+  searchParams?: { country?: string; service?: string; status?: string; licence?: string };
 }) {
   const pilots = await loadPilots();
   const initialCountry = getMarket(searchParams?.country)?.code ?? "";
@@ -97,6 +97,7 @@ export default async function PilotsPage({
           initialCountry={initialCountry}
           initialService={initialService}
           initialStatus={initialStatus}
+          initialLicence={(searchParams?.licence ?? "").slice(0, 80)}
         />
       </div>
     </div>

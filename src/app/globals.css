@@ -228,7 +228,22 @@
 }
 
 /* Printing a Dispute Lab case report: only the report itself. */
+.print-running {
+  display: none;
+}
+
 @media print {
+  .print-running {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    font-size: 9pt;
+    color: #475569;
+  }
+  @page {
+    margin-bottom: 18mm;
+  }
   body > header,
   body > footer,
   .site-chrome {

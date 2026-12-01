@@ -25,6 +25,8 @@ export interface CertificationGuide {
 export interface CountryRules {
   authority: string;
   authorityUrl: string;
+  /** More official sites to link, e.g. a city regulator or the registration portal. */
+  otherLinks?: { label: string; url: string }[];
   /** Usual height limit for routine flights, if the country sets a simple one. */
   maxHeight?: string;
   /** Who needs to register, in one sentence. */
@@ -231,6 +233,10 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
   ae: {
     authority: "General Civil Aviation Authority (GCAA), with the Dubai Civil Aviation Authority (DCAA) in Dubai",
     authorityUrl: "https://www.gcaa.gov.ae",
+    otherLinks: [
+      { label: "Dubai Civil Aviation Authority (DCAA)", url: "https://www.dcaa.gov.ae" },
+      { label: "UAE drone registration (drones.gov.ae)", url: "https://drones.gov.ae" },
+    ],
     maxHeight: "400 ft (about 120 m) above ground level",
     registration: "Every drone and its operator must be registered with the GCAA before flying, through drones.gov.ae and UAE Pass.",
     commercial:

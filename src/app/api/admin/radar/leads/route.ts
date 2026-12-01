@@ -91,8 +91,14 @@ export async function PATCH(request: Request) {
   }
 
   if (Object.keys(update).length > 0) {
-    const { error } = await supabase.from("radar_leads").update(update).eq("id", body.id);
+    // Only apply if nobody else took or changed the post since we read it (F35).
+    let query = supabase.from("radar_leads").update(update).eq("id", body.id).eq("status", lead.status);
+    query = lead.assigned_to ? query.eq("assigned_to", lead.assigned_to) : query.is("assigned_to", null);
+    const { data: changed, error } = await query.select("id");
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!changed || changed.length === 0) {
+      return NextResponse.json({ error: "Someone else just changed this post. Reload the page." }, { status: 409 });
+    }
   }
   return NextResponse.json({ ok: true });
 }

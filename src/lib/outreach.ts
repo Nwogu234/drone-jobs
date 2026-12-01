@@ -143,6 +143,37 @@ export interface Eligibility {
   reason: string;
 }
 
+function hostOf(url: string | null | undefined): string | null {
+  try {
+    return new URL(url ?? "").hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+function sameSite(host: string | null, domain: string | null | undefined): boolean {
+  if (!host || !domain) return false;
+  const d = domain.toLowerCase().replace(/^www\./, "");
+  return host === d || host.endsWith(`.${d}`);
+}
+
+/**
+ * Canada and Australia (F26): the address must sit on the business's own
+ * domain and the page it was found on must be the business's own website. A
+ * source link on someone else's site, or an off-domain address, goes to a
+ * person to check instead of being emailed.
+ */
+export function publishedByBusiness(
+  prospect: Pick<Prospect, "business_email" | "email_source_url" | "website_domain">,
+): boolean {
+  const emailDomain = prospect.business_email?.split("@")[1]?.toLowerCase() ?? null;
+  return (
+    Boolean(prospect.email_source_url) &&
+    sameSite(emailDomain, prospect.website_domain) &&
+    sameSite(hostOf(prospect.email_source_url), prospect.website_domain)
+  );
+}
+
 export function emailEligibility(prospect: Prospect, suppressed: Set<string>): Eligibility {
   const rule = OUTREACH_RULES[prospect.country_code];
   if (prospect.status === "claimed") return { ok: false, reason: "Already claimed" };
@@ -154,8 +185,8 @@ export function emailEligibility(prospect: Prospect, suppressed: Set<string>): E
   if ((prospect.country_code === "uk" || prospect.country_code === "ie") && prospect.legal_form !== "company") {
     return { ok: false, reason: "Not a company: needs consent first" };
   }
-  if ((prospect.country_code === "ca" || prospect.country_code === "au") && !prospect.email_source_url) {
-    return { ok: false, reason: "No proof the business published this address" };
+  if ((prospect.country_code === "ca" || prospect.country_code === "au") && !publishedByBusiness(prospect)) {
+    return { ok: false, reason: "No proof the business published this address on its own website: check by hand" };
   }
   return { ok: true, reason: "Can be emailed" };
 }

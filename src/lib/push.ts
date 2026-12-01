@@ -31,6 +31,24 @@ export interface PushMessage {
   tag?: string;
 }
 
+/** Browsers' own push services. Anything else is refused, so alerts only ever go there (F29). */
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^android\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^([a-z0-9-]+\.)*push\.apple\.com$/,
+  /^([a-z0-9-]+\.)*notify\.windows\.com$/,
+];
+
+export function isPushServiceUrl(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    return url.protocol === "https:" && !url.port && PUSH_HOSTS.some((re) => re.test(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 /** Sends to every device a pilot turned alerts on for. Gone devices are removed. */
 export async function sendPushToPilot(
   supabase: SupabaseClient,
@@ -46,6 +64,7 @@ export async function sendPushToPilot(
   let delivered = 0;
   await Promise.all(
     data.map(async (sub) => {
+      if (!isPushServiceUrl(sub.endpoint as string)) return;
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint as string, keys: { p256dh: sub.p256dh as string, auth: sub.auth as string } },

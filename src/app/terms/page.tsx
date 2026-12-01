@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactBlock, LegalShell, Section } from "@/components/LegalPage";
+import {
+  CREDIT_PACKS,
+  FOUNDING_WELCOME_CREDITS,
+  JOB_CREDIT_EXPIRY_MONTHS,
+  MARKET_PRICING,
+  PRO_MONTHLY_CREDITS,
+  WELCOME_CREDITS,
+} from "@/config/credits";
 import { DISPUTE_RULES } from "@/config/disputes";
 import { LEGAL, operatorLine } from "@/config/legal";
 import { SITE } from "@/config/site";
+
+const uk = MARKET_PRICING.uk;
 
 export const metadata: Metadata = {
   title: "Terms and Conditions",
@@ -160,12 +170,16 @@ export default function TermsPage() {
             client&apos;s contact details. The number of credits for each job is shown before you quote.
           </li>
           <li>
-            You can buy credit packs at the prices shown when you buy. New pilots may receive free welcome credits, and Founding Pilots a
-            larger amount, as described at sign-up.
+            Credit packs in the UK: <strong>{CREDIT_PACKS[0].credits} credits for £{uk.packs[0]}</strong>,{" "}
+            <strong>{CREDIT_PACKS[1].credits} for £{uk.packs[1]}</strong> and <strong>{CREDIT_PACKS[2].credits} for £{uk.packs[2]}</strong>{" "}
+            (prices include any VAT we must charge). Other countries pay the local price shown before you pay. New pilots receive{" "}
+            {WELCOME_CREDITS} free welcome credits, and Founding Pilots (the first places in each country) {FOUNDING_WELCOME_CREDITS}.
           </li>
           <li>
-            <strong>Credits you buy never expire.</strong> Free, promotional and earned credits can expire. For example, credits earned through
-            Job for credits expire 4 months after they are added. We always spend the credits that expire soonest first.
+            <strong>Credits you buy, welcome and Founding credits, and Pro monthly credits never expire</strong>, and unused Pro credits
+            carry over from month to month for as long as your account is open. Only credits earned through Job for credits or a free job
+            expire, {JOB_CREDIT_EXPIRY_MONTHS} months after they are added, and we email you before they do. We always spend the credits
+            that expire soonest first.
           </li>
           <li>
             Credits have no cash value. You cannot withdraw, sell or transfer them, and they are not refunded when an account is closed for
@@ -187,8 +201,8 @@ export default function TermsPage() {
       <Section id="pro" n={next()} title="Pro membership">
         <ul>
           <li>
-            Pro costs <strong>£29 a month</strong> (or the local price shown), billed monthly until you cancel. It includes the benefits and
-            any monthly credits listed on the Pro page when you join.
+            Pro costs <strong>£{uk.proMonthly} a month</strong> (or the local price shown), billed monthly until you cancel. It includes{" "}
+            {PRO_MONTHLY_CREDITS} credits each paid month and the other benefits listed when you join.
           </li>
           <li>
             Cancel any time. Pro then runs until the end of the month you have paid for, with no further charge. We do not refund part months,

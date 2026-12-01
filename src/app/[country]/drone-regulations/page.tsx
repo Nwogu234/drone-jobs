@@ -238,6 +238,14 @@ export default function RegulationsPage({ params }: PageProps) {
           <a href={rules.authorityUrl} className="prose-link" rel="noopener" target="_blank">
             {rules.authority}
           </a>
+          {rules.otherLinks?.map((link) => (
+            <span key={link.url}>
+              {", "}
+              <a href={link.url} className="prose-link" rel="noopener" target="_blank">
+                {link.label}
+              </a>
+            </span>
+          ))}
           . This page is a summary, not legal advice.
         </p>
       </section>

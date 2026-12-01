@@ -1,3 +1,4 @@
+import { MARKET_LIST } from "@/config/markets";
 import { DEFAULT_OG_IMAGES } from "@/config/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -63,6 +64,14 @@ export default function GuidePage({ params }: PageProps) {
     (g) => g.slug !== guide.slug && g.audience === guide.audience && !guide.related.some((l) => l.href === `/guides/${g.slug}`),
   );
   const joinHref = guide.related.find((l) => l.href.startsWith("/join?"))?.href;
+  const COUNTRY_PAGE_LABELS: Record<string, string> = {
+    "drone-service-prices": "Drone service prices",
+    "drone-regulations": "Drone laws",
+    "drone-pilot-jobs": "Drone pilot jobs",
+  };
+  const countryPages = Array.from(
+    new Set(guide.related.map((l) => l.href.match(/^\/uk\/([a-z-]+)$/)?.[1]).filter((p): p is string => Boolean(p && COUNTRY_PAGE_LABELS[p]))),
+  ).map((page) => ({ page, label: COUNTRY_PAGE_LABELS[page] }));
 
   return (
     <>
@@ -160,6 +169,20 @@ export default function GuidePage({ params }: PageProps) {
             </li>
           ))}
         </ul>
+        {/* UK links above have a page for every country: offer those too, so a reader in Dubai or Lagos is not sent only to UK pages. */}
+        {countryPages.map(({ page, label }) => (
+          <p key={page} className="mt-4 text-sm text-slate-400">
+            {label} in other countries:{" "}
+            {MARKET_LIST.filter((m) => m.code !== "uk").map((m, i) => (
+              <span key={m.code}>
+                {i > 0 && " · "}
+                <Link href={`/${m.code}/${page}`} className="prose-link tap">
+                  {m.name}
+                </Link>
+              </span>
+            ))}
+          </p>
+        ))}
       </section>
 
       {pilots && (

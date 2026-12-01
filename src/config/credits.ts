@@ -87,9 +87,29 @@ export function marketPricing(marketCode: string): MarketPricing {
   return market ? MARKET_PRICING[market.code] : MARKET_PRICING.uk;
 }
 
+/** Rounds a price to whole pence/cents, so an agreed £149.99 stays £149.99 (F34). */
+export function roundMoney(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+/**
+ * Reads a price someone typed ("£1,250.50", "149.99"). Returns null if it is
+ * not a positive amount with at most two decimals.
+ */
+export function parseMoney(input: unknown): number | null {
+  const text = String(input ?? "").replace(/[^\d.]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  return Number.isFinite(value) && value > 0 ? roundMoney(value) : null;
+}
+
 export function formatAmount(amount: number, marketCode: string): string {
   const market = getMarket(marketCode);
-  return `${market?.currency ?? "£"}${amount.toLocaleString("en-GB")}`;
+  const whole = Number.isInteger(amount);
+  return `${market?.currency ?? "£"}${amount.toLocaleString("en-GB", {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function packPrice(packId: string, marketCode: string): { pack: CreditPack; amount: number } | null {
@@ -121,9 +141,7 @@ export const JOB_CREDIT_EXPIRY_MONTHS = 4;
 export const EXPIRY_REMINDER_DAYS = [14, 3];
 
 export function jobCreditExpiry(from: Date = new Date()): string {
-  const d = new Date(from);
-  d.setUTCMonth(d.getUTCMonth() + JOB_CREDIT_EXPIRY_MONTHS);
-  return d.toISOString();
+  return addMonths(from, JOB_CREDIT_EXPIRY_MONTHS).toISOString();
 }
 
 /**
@@ -145,8 +163,16 @@ export function launchOfferDeadline(pilot: {
   return deadline > Date.now() ? new Date(deadline).toISOString() : null;
 }
 
+/**
+ * Adds calendar months, keeping to the last day of a shorter month: 31 January
+ * plus one month is 28 (or 29) February, not 3 March (F33).
+ */
 export function addMonths(from: Date | string, months: number): Date {
   const d = new Date(from);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDay));
   return d;
 }

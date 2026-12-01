@@ -7,7 +7,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import JsonLd from "@/components/JsonLd";
 import QuoteWizard from "@/components/QuoteWizard";
 import { TOWNS } from "@/config/towns";
-import { allPlaces, getNearbyCities, type City, type Market } from "@/config/markets";
+import { allPlaces, getNearbyCities, type City, type Market, SALES_TAX } from "@/config/markets";
 import { CORE_SERVICE_LIST, SERVICE_LIST, formatPriceRange, type Service } from "@/config/services";
 import { SERVICE_CONTENT } from "@/config/service-content";
 import {
@@ -232,7 +232,7 @@ export default function SeoLanding({ market, city, service }: SeoLandingProps) {
           </table>
         </div>
         <p className="mt-3 text-xs text-slate-500">
-          Guide prices for a single site in {market.nameInSentence}, excluding any local taxes.
+          Guide prices for a single site in {market.nameInSentence}, excluding {SALES_TAX[market.code]}.
           Large sites, complex airspace and rush jobs cost more. Your quotes will be exact.
         </p>
         {service && (

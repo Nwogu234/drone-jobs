@@ -91,7 +91,7 @@ export default function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/uk/drone-pilot-jobs" className="tap text-slate-400 hover:text-brand-300">
+              <Link href="/join" className="tap text-slate-400 hover:text-brand-300">
                 Drone pilot jobs
               </Link>
             </li>

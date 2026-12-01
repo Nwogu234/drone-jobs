@@ -30,6 +30,7 @@ interface PhotonFeature {
     county?: string;
     state?: string;
     countrycode?: string;
+    osm_key?: string;
     osm_value?: string;
     type?: string;
   };
@@ -143,6 +144,22 @@ async function ukPostcodeStreets(outcode: string, incode: string): Promise<Place
   return unique([...streets, own], 6);
 }
 
+/**
+ * When the visitor typed a postcode ("75008 Paris"), the postcode area and
+ * towns come before museums and shops that happen to share it (Manus 30).
+ */
+function rankForQuery(list: PhotonFeature[], q: string): PhotonFeature[] {
+  const code = q.match(/\b[0-9]{4,6}\b|\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i)?.[0]?.replace(/\s/g, "").toUpperCase();
+  if (!code) return list;
+  const score = (f: PhotonFeature) => {
+    const p = f.properties ?? {};
+    if (p.osm_value === "postcode") return 0;
+    if (p.osm_key === "place" || p.osm_key === "boundary" || ["city", "district", "locality"].includes(p.type ?? "")) return 1;
+    return 2;
+  };
+  return list.map((f, i) => ({ f, i })).sort((a, b) => score(a.f) - score(b.f) || a.i - b.i).map((x) => x.f);
+}
+
 /** Address suggestions for what has been typed so far, inside one country. */
 export async function suggestPlaces(isoCode: string, query: string): Promise<PlaceSuggestion[]> {
   const q = query.trim();
@@ -167,7 +184,7 @@ export async function suggestPlaces(isoCode: string, query: string): Promise<Pla
   const data = await fetchJson(
     `${PHOTON_URL}/api/?q=${encodeURIComponent(q)}&limit=10&lang=en&countrycode=${iso.toUpperCase()}`,
   );
-  const list = features(data)
+  const list = rankForQuery(features(data), q)
     .filter((f) => (f.properties?.countrycode ?? iso).toLowerCase() === iso)
     .map(toSuggestion)
     .filter((s): s is PlaceSuggestion => s !== null);

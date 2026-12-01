@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MARKET_LIST, findCityByName, getMarket, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, getService, type ServiceSlug } from "@/config/services";
@@ -13,6 +13,7 @@ interface PilotDirectoryProps {
   initialCountry?: MarketCode | "";
   initialService?: ServiceSlug | "";
   initialStatus?: StatusFilter;
+  initialLicence?: string;
 }
 
 function quoteHref(pilot: PublicPilot): string {
@@ -27,24 +28,45 @@ export default function PilotDirectory({
   initialCountry = "",
   initialService = "",
   initialStatus = "all",
+  initialLicence = "",
 }: PilotDirectoryProps) {
   const [country, setCountry] = useState<MarketCode | "">(initialCountry);
   const [service, setService] = useState<ServiceSlug | "">(initialService);
   const [status, setStatus] = useState<StatusFilter>(initialStatus);
+  const [licence, setLicence] = useState(initialLicence);
+
+  // Licence tiers: the chosen country's, or every tier listed pilots hold.
+  const licences = useMemo(() => {
+    const market = country ? getMarket(country) : undefined;
+    if (market) return market.certificationLevels;
+    return Array.from(new Set(pilots.map((p) => p.certification_level).filter((l): l is string => Boolean(l)))).sort();
+  }, [country, pilots]);
+
+  // The address follows the filters, so a reload or a shared link keeps the view (Manus 42).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (country) params.set("country", country);
+    if (service) params.set("service", service);
+    if (status !== "all") params.set("status", status);
+    if (licence) params.set("licence", licence);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  }, [country, service, status, licence]);
 
   const filtered = useMemo(() => {
     return pilots
       .filter((p) => !country || p.country_code === country)
       .filter((p) => !service || p.specialties?.includes(service))
+      .filter((p) => !licence || p.certification_level === licence)
       .filter((p) => {
         if (status === "pro") return Boolean(p.is_pro);
         if (status === "verified") return Boolean(p.is_verified);
         return true;
       })
       .sort((a, b) => Number(Boolean(b.is_pro)) - Number(Boolean(a.is_pro)));
-  }, [pilots, country, service, status]);
+  }, [pilots, country, service, status, licence]);
 
-  const hasFilters = Boolean(country || service || status !== "all");
+  const hasFilters = Boolean(country || service || status !== "all" || licence);
 
   return (
     <div>
@@ -55,7 +77,7 @@ export default function PilotDirectory({
             {filtered.length} of {pilots.length}
           </span>
         </p>
-      <div className="grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
+      <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
         <div>
           <label htmlFor="filter-country" className="label">
             Country
@@ -64,7 +86,10 @@ export default function PilotDirectory({
             id="filter-country"
             className="input"
             value={country}
-            onChange={(e) => setCountry(e.target.value as MarketCode | "")}
+            onChange={(e) => {
+              setCountry(e.target.value as MarketCode | "");
+              setLicence("");
+            }}
           >
             <option value="">All countries</option>
             {MARKET_LIST.map((m) => (
@@ -107,6 +132,19 @@ export default function PilotDirectory({
             <option value="pro">Pro Verified only</option>
           </select>
         </div>
+        <div>
+          <label htmlFor="filter-licence" className="label">
+            Licence tier
+          </label>
+          <select id="filter-licence" className="input" value={licence} onChange={(e) => setLicence(e.target.value)}>
+            <option value="">Any licence</option>
+            {licences.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       </div>
 
@@ -122,6 +160,7 @@ export default function PilotDirectory({
               setCountry("");
               setService("");
               setStatus("all");
+              setLicence("");
             }}
           >
             Clear filters

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { DISPUTE_RULES, EVIDENCE_BUCKET, OUTCOME_LABELS, categoryLabel } from "@/config/disputes";
+import { addMonths } from "@/config/credits";
 import { absoluteUrl } from "@/config/site";
 import { formatBidPrice } from "@/lib/bids";
 import { briefReference, serviceName } from "@/lib/brief-text";
@@ -256,6 +257,17 @@ const MAX_PDF_BYTES = 8_000_000;
 const MAX_TOTAL_BYTES = 20_000_000;
 const MAX_IMAGES = 16;
 
+/** Checks a file's first bytes match its declared type. */
+export function looksLike(mime: string, bytes: Buffer): boolean {
+  const head = bytes.subarray(0, 12);
+  if (mime === "image/jpeg") return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  if (mime === "image/png") return head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mime === "image/gif") return head.subarray(0, 4).toString("latin1") === "GIF8";
+  if (mime === "image/webp") return head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP";
+  if (mime === "application/pdf") return head.subarray(0, 5).toString("latin1") === "%PDF-";
+  return false;
+}
+
 async function evidenceForAi(evidence: Evidence[]): Promise<EvidenceForAi[]> {
   const storage = getServiceClient().storage.from(EVIDENCE_BUCKET);
   let total = 0;
@@ -268,10 +280,16 @@ async function evidenceForAi(evidence: Evidence[]): Promise<EvidenceForAi[]> {
       (file.mime_type === "application/pdf" && file.size_bytes <= MAX_PDF_BYTES);
     if (readable && total + file.size_bytes <= MAX_TOTAL_BYTES) {
       const { data } = await storage.download(file.storage_path);
-      if (data) {
-        item.base64 = Buffer.from(await data.arrayBuffer()).toString("base64");
-        total += file.size_bytes;
-        if (IMAGE_TYPES.has(file.mime_type)) images += 1;
+      // Only send the AI a file that really is the size and type it claims to be (F22).
+      // Anything else stays in the case for a person to open.
+      const limit = file.mime_type === "application/pdf" ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+      if (data && data.size <= limit && total + data.size <= MAX_TOTAL_BYTES) {
+        const bytes = Buffer.from(await data.arrayBuffer());
+        if (looksLike(file.mime_type, bytes)) {
+          item.base64 = bytes.toString("base64");
+          total += bytes.length;
+          if (IMAGE_TYPES.has(file.mime_type)) images += 1;
+        }
       }
     }
     out.push(item);
@@ -456,7 +474,7 @@ export async function confirmEvidence(disputeId: string, party: Party, ids: stri
   const supabase = getServiceClient();
   const { data: rows, error: rowsError } = await supabase
     .from("dispute_evidence")
-    .select("id, storage_path, submitted")
+    .select("id, storage_path, submitted, size_bytes")
     .eq("dispute_id", disputeId)
     .eq("party", party)
     .eq("submitted", false);
@@ -466,12 +484,22 @@ export async function confirmEvidence(disputeId: string, party: Party, ids: stri
     .list(`${disputeId}/${party}`, { limit: 200 });
   // A storage hiccup must never be read as "no files": stop, keep everything, and let the side try again.
   if (listError || !stored) throw new Error(`Could not check the uploaded files: ${listError?.message ?? "no answer"}`);
-  const present = new Set(stored.map((o) => `${disputeId}/${party}/${o.name}`));
+  const present = new Map(stored.map((o) => [`${disputeId}/${party}/${o.name}`, o]));
   const missing = (rows ?? []).filter((row) => ids.includes(row.id as string) && !present.has(row.storage_path as string));
   if (missing.length > 0) throw new Error(`${missing.length} chosen file(s) did not finish uploading`);
+  // The size the browser declared is not trusted: use the size storage actually holds (F22).
+  for (const row of rows ?? []) {
+    if (!ids.includes(row.id as string)) continue;
+    const realSize = Number((present.get(row.storage_path as string)?.metadata as { size?: number } | null)?.size ?? 0);
+    if (realSize > DISPUTE_RULES.maxFileBytes) throw new Error("A file is larger than 50 MB");
+    if (realSize > 0) row.size_bytes = realSize;
+  }
   for (const row of rows ?? []) {
     if (ids.includes(row.id as string)) {
-      const { error } = await supabase.from("dispute_evidence").update({ submitted: true }).eq("id", row.id);
+      const { error } = await supabase
+        .from("dispute_evidence")
+        .update({ submitted: true, ...(row.size_bytes ? { size_bytes: row.size_bytes } : {}) })
+        .eq("id", row.id);
       if (error) throw new Error(`Could not save a file: ${error.message}`);
     } else {
       // Only files the side removed before sending are deleted.
@@ -589,8 +617,7 @@ async function syncPilotSuspension(pilotId: string): Promise<boolean> {
 }
 
 export async function applyStrike(bundle: CaseBundle, party: "pilot" | "client", reason: string): Promise<number> {
-  const expires = new Date();
-  expires.setMonth(expires.getMonth() + DISPUTE_RULES.strikeMonths);
+  const expires = addMonths(new Date(), DISPUTE_RULES.strikeMonths);
   const { error } = await getServiceClient()
     .from("strikes")
     .insert({
@@ -601,7 +628,8 @@ export async function applyStrike(bundle: CaseBundle, party: "pilot" | "client",
       reason,
       expires_at: expires.toISOString(),
     });
-  if (error) throw new Error(error.message);
+  // 23505: this case already gave this side a strike (one active strike per case, F15). Not an error.
+  if (error && error.code !== "23505") throw new Error(error.message);
   if (party === "pilot") await syncPilotSuspension(bundle.pilot.id);
   return party === "pilot"
     ? activeStrikeCount({ pilotId: bundle.pilot.id })

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getOtherCountry } from "@/config/countries";
 import { getMarket } from "@/config/markets";
 import { draftBrief } from "@/lib/brief-assist";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { clientIp, sharedRateLimit } from "@/lib/rate-limit";
 import { cleanMultiline, cleanString } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ export const maxDuration = 30;
  * is unavailable their own words come back unchanged.
  */
 export async function POST(request: Request) {
-  if (!rateLimit(`brief-assist:${clientIp(request)}`, 12, 10 * 60 * 1000)) {
+  if (!(await sharedRateLimit(`brief-assist:${clientIp(request)}`, 12, 10 * 60 * 1000))) {
     return NextResponse.json(
       { ok: false, error: "Too many tries. You can still send the brief in your own words." },
       { status: 429 },

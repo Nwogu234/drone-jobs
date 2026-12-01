@@ -53,6 +53,8 @@ export interface RescueRow {
   source: "draft" | "register" | "web";
   status: RescueStatus;
   reason: string | null;
+  /** When the email was handed to the sending tool (never changes afterwards). */
+  sent_at?: string;
 }
 
 export interface RescueReport {
@@ -180,6 +182,27 @@ function jobVariables(brief: JobBrief, prospect: Prospect): Record<string, strin
   };
 }
 
+/** True if this business was sent a job email since `since` (by sent time, so a late send is not missed). */
+async function sentRecently(supabase: SupabaseClient, prospectId: string, since: string): Promise<boolean> {
+  const bySentAt = await supabase
+    .from("job_rescues")
+    .select("id")
+    .eq("prospect_id", prospectId)
+    .in("status", ["sent", "claimed"])
+    .gte("sent_at", since)
+    .limit(1);
+  if (!bySentAt.error) return Boolean(bySentAt.data?.length);
+  // Before the sent_at column exists, fall back to when the row was made.
+  const byCreated = await supabase
+    .from("job_rescues")
+    .select("id")
+    .eq("prospect_id", prospectId)
+    .in("status", ["sent", "claimed"])
+    .gte("created_at", since)
+    .limit(1);
+  return Boolean(byCreated.data?.length);
+}
+
 export async function rescueJob(supabase: SupabaseClient, briefId: string, deadlineMs = 50_000): Promise<RescueReport> {
   const deadline = Date.now() + deadlineMs;
   const report: RescueReport = { found: 0, sent: 0, waiting: 0, notes: [] };
@@ -199,13 +222,14 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
   const market = getMarket(brief.country_code);
 
   const { data: earlier } = await supabase.from("job_rescues").select("business_name, status").eq("brief_id", brief.id);
-  // Businesses still "waiting" (sending tool not ready) are tried again.
+  // Businesses still "waiting" (sending tool not ready, or a short cooldown) are tried again.
   const done = new Set(
     (earlier ?? [])
       .filter((r: { status: string }) => r.status !== "waiting")
       .map((r: { business_name: string }) => r.business_name.toLowerCase()),
   );
-  let sentSoFar = (earlier ?? []).filter((r: { status: string }) => r.status === "sent").length;
+  // A claimed invitation was still an email sent: it keeps counting toward the cap (F24).
+  let sentSoFar = (earlier ?? []).filter((r: { status: string }) => r.status === "sent" || r.status === "claimed").length;
 
   const found: Found[] = [];
   const seen = new Set<string>(done);
@@ -301,6 +325,13 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
       continue;
     }
 
+    // An opted-out or removed business is never turned back into a draft (F25).
+    const siteEmail = item.site?.email?.toLowerCase();
+    const siteDomain = item.site?.website ? domainOf(item.site.website) : null;
+    if (!item.prospect && ((siteEmail && suppressed.has(siteEmail)) || (siteDomain && suppressed.has(siteDomain)))) {
+      rows.push({ ...base, prospect_id: null, email: null, phone: null, website: null, status: "blocked", reason: "Opted out" });
+      continue;
+    }
     const prospect = await ensureProspect(supabase, brief, item);
     if (!prospect) {
       rows.push({ ...base, prospect_id: null, email: null, status: "no_email", reason: "No published business email" });
@@ -309,22 +340,17 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
     // Job emails count toward the same 3-email limit per business as the profile emails.
     const eligibility = emailEligibility(prospect, suppressed);
     if (!eligibility.ok) {
-      rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "blocked", reason: eligibility.reason });
+      // Keep only a marker, never the contact details of a business that cannot be emailed (F25).
+      rows.push({ ...base, prospect_id: prospect.id, email: null, phone: null, website: null, status: "blocked", reason: eligibility.reason });
       continue;
     }
-    const { data: recent } = await supabase
-      .from("job_rescues")
-      .select("id")
-      .eq("prospect_id", prospect.id)
-      .eq("status", "sent")
-      .gte("created_at", since)
-      .limit(1);
-    if (recent && recent.length) {
-      rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "blocked", reason: `Already sent a job in the last ${PER_BUSINESS_GAP_DAYS} days` });
+    if (await sentRecently(supabase, prospect.id, since)) {
+      // A cooldown is temporary: "waiting", so a later run tries this business again (F24).
+      rows.push({ ...base, prospect_id: prospect.id, email: null, phone: null, status: "waiting", reason: `Already sent a job in the last ${PER_BUSINESS_GAP_DAYS} days` });
       continue;
     }
     if (sentSoFar >= MAX_EMAILS_PER_JOB) {
-      rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "blocked", reason: `Limit of ${MAX_EMAILS_PER_JOB} emails per job reached` });
+      rows.push({ ...base, prospect_id: prospect.id, email: null, phone: null, status: "blocked", reason: `Limit of ${MAX_EMAILS_PER_JOB} emails per job reached` });
       continue;
     }
     if (!canSend) {
@@ -350,7 +376,7 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
         })
         .eq("id", prospect.id)
         .neq("status", "claimed");
-      rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "sent", reason: null });
+      rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "sent", reason: null, sent_at: new Date().toISOString() });
     } else {
       rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "waiting", reason: result.error ?? "Sending failed" });
     }
@@ -358,7 +384,12 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
 
   report.found = rows.length;
   if (rows.length) {
-    const { error: saveError } = await supabase.from("job_rescues").upsert(rows, { onConflict: "brief_id,business_name" });
+    let { error: saveError } = await supabase.from("job_rescues").upsert(rows, { onConflict: "brief_id,business_name" });
+    if (saveError && /sent_at/.test(saveError.message)) {
+      // The sent_at column is added by the launch SQL; save without it until then.
+      const withoutSentAt = rows.map(({ sent_at: _sentAt, ...rest }) => rest);
+      ({ error: saveError } = await supabase.from("job_rescues").upsert(withoutSentAt, { onConflict: "brief_id,business_name" }));
+    }
     if (saveError) report.notes.push(`Could not save results: ${saveError.message}`);
   }
   return report;
@@ -371,6 +402,29 @@ export async function wasInvitedToJob(supabase: SupabaseClient, prospectId: stri
     .select("id")
     .eq("prospect_id", prospectId)
     .eq("brief_id", briefId)
+    // Only an invitation that was actually sent counts: a blocked or waiting row never does (F23).
+    .eq("status", "sent")
     .limit(1);
+  return Boolean(data && data.length);
+}
+
+/**
+ * Uses up a sent invitation when the business signs up from it. Returns false if
+ * it was not a sent invitation, or someone already used it, so the job goes out once.
+ */
+export async function claimJobInvitation(
+  supabase: SupabaseClient,
+  prospectId: string,
+  briefId: string,
+  pilotId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("job_rescues")
+    .update({ status: "claimed", claimed_pilot_id: pilotId })
+    .eq("brief_id", briefId)
+    .eq("prospect_id", prospectId)
+    .eq("status", "sent")
+    .select("id");
+  if (error) throw new Error(error.message);
   return Boolean(data && data.length);
 }

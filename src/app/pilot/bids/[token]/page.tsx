@@ -4,6 +4,7 @@ import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import LaunchOffer from "@/components/LaunchOffer";
+import EmailAlertsToggle from "@/components/EmailAlertsToggle";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
 import {
   CREDIT_PACKS,
@@ -12,6 +13,7 @@ import {
   launchOfferDeadline,
   PRO_MONTHLY_CREDITS,
   QUOTE_COST,
+  quoteCost,
   formatAmount,
   marketPricing,
 } from "@/config/credits";
@@ -122,6 +124,7 @@ export default async function PilotBidsPage({
       max_distance_km: rule?.max_distance_km ? String(rule.max_distance_km) : "",
       urgencies: rule?.urgencies?.length ? rule.urgencies : allUrgencies,
       message: rule?.message ?? "",
+      credits: quoteCost(slug),
     };
   });
 
@@ -144,6 +147,7 @@ export default async function PilotBidsPage({
           radiusKm={pilot.travel_radius_km ?? 50}
           drafts={drafts}
           urgencyOptions={URGENCY_OPTIONS.map((u) => ({ value: u.value, label: u.label }))}
+          weeklyCap={pilot.auto_bid_weekly_cap ?? null}
         />
 
         <aside className="order-first space-y-4 lg:order-none">
@@ -211,6 +215,7 @@ export default async function PilotBidsPage({
             />
           )}
           <JobAlertsPrompt token={params.token} />
+          <EmailAlertsToggle token={params.token} initialOn={!pilot.email_alerts_off_at} />
           <WhatsAppAlertsToggle
             token={params.token}
             initialOn={Boolean(pilot.whatsapp_opt_in)}

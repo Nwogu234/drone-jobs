@@ -13,6 +13,8 @@ export interface RuleDraft {
   max_distance_km: string;
   urgencies: string[];
   message: string;
+  /** Credits each automatic quote for this service spends. */
+  credits: number;
 }
 
 interface AutoBidSettingsProps {
@@ -21,6 +23,8 @@ interface AutoBidSettingsProps {
   radiusKm: number;
   drafts: RuleDraft[];
   urgencyOptions: { value: string; label: string }[];
+  /** Most automatic quotes a week, or null for no limit. */
+  weeklyCap: number | null;
 }
 
 export default function AutoBidSettings({
@@ -29,8 +33,10 @@ export default function AutoBidSettings({
   radiusKm,
   drafts,
   urgencyOptions,
+  weeklyCap,
 }: AutoBidSettingsProps) {
   const [rules, setRules] = useState<RuleDraft[]>(drafts);
+  const [cap, setCap] = useState(weeklyCap ? String(weeklyCap) : "");
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [showAll, setShowAll] = useState(!drafts.some((d) => d.isSpecialty));
@@ -55,7 +61,7 @@ export default function AutoBidSettings({
       const response = await fetch("/api/pilot/bids", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, rules }),
+        body: JSON.stringify({ token, rules, weekly_cap: cap }),
       });
       const data = (await response.json().catch(() => null)) as
         | { ok?: boolean; error?: string; active?: number }
@@ -103,6 +109,8 @@ export default function AutoBidSettings({
                 {rule.is_active ? "Bidding" : "Off"}
               </label>
             </div>
+
+            <p className="mt-1 text-xs text-slate-400">Each automatic quote costs {rule.credits} credits, only when it is sent.</p>
 
             {rule.is_active && (
               <div className="mt-4 space-y-4">
@@ -200,7 +208,28 @@ export default function AutoBidSettings({
         </button>
       )}
 
-      <div className="sticky bottom-3 z-10 flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-950/95 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="card p-5">
+        <label htmlFor="weekly-cap" className="label">
+          Most automatic quotes per week <span className="text-slate-500">(optional)</span>
+        </label>
+        <input
+          id="weekly-cap"
+          className="input !w-32"
+          inputMode="numeric"
+          placeholder="No limit"
+          value={cap}
+          onChange={(e) => {
+            setStatus(null);
+            setCap(e.target.value.replace(/[^\d]/g, "").slice(0, 3));
+          }}
+        />
+        <p className="mt-2 text-xs text-slate-400">
+          A cap on spending: once this many automatic quotes have gone out in 7 days, new jobs come to you as alerts instead.
+        </p>
+      </div>
+
+      {/* Not sticky on phones, where it covered the fields above it (Manus 10). */}
+      <div className="z-10 sm:sticky sm:bottom-3 flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-950/95 p-4 sm:flex-row sm:items-center sm:justify-between">
         <p
           role="status"
           className={`text-sm ${status ? (status.ok ? "text-emerald-300" : "text-red-300") : "text-slate-400"}`}

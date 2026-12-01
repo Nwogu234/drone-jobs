@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { creditsForJobFee, formatAmount, marketPricing } from "@/config/credits";
+import { creditsForJobFee, formatAmount, marketPricing, roundMoney } from "@/config/credits";
 import { absoluteUrl } from "@/config/site";
 import { getService } from "@/config/services";
 import { leadUrl } from "@/lib/credits";
@@ -21,11 +21,14 @@ export async function startCreditJob(
   kind: "collect" | "redo",
   amount: number,
 ): Promise<{ credits: number }> {
+  amount = roundMoney(amount);
   const credits = creditsForJobFee(amount, brief.country_code);
   let payment: { url: string; amount: string } | null = null;
   if (kind === "collect") {
     const url = await createJobPaymentCheckout({
       briefId: brief.id,
+      pilotId: pilot.id,
+      credits,
       email: brief.client_email,
       amount,
       currency: marketPricing(brief.country_code).currency,

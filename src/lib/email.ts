@@ -5,8 +5,10 @@ import { urgencyLabel } from "@/config/services";
 import { briefReference, briefServiceLabel, countryName, serviceName } from "@/lib/brief-text";
 import type { JobBrief, Pilot, PublicBid } from "@/lib/types";
 import { escapeHtml } from "@/lib/validation";
+import { alertsOffUrl } from "@/lib/alert-optout";
 
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
+/** RESEND_API_URL lets the test copy point at a fake mail server. Never set in production. */
+const RESEND_ENDPOINT = process.env.RESEND_API_URL || "https://api.resend.com/emails";
 const DEFAULT_FROM = `${SITE.name} <onboarding@resend.dev>`;
 
 export interface EmailMessage {
@@ -15,6 +17,8 @@ export interface EmailMessage {
   html: string;
   text: string;
   replyTo?: string;
+  /** Extra headers, e.g. List-Unsubscribe on job alerts. */
+  headers?: Record<string, string>;
 }
 
 export interface EmailOutcome {
@@ -46,6 +50,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailOutcome> {
         html: message.html,
         text: message.text,
         ...(message.replyTo ? { reply_to: message.replyTo } : {}),
+        ...(message.headers ? { headers: message.headers } : {}),
       }),
       signal: AbortSignal.timeout(10000),
     });
@@ -65,10 +70,38 @@ export async function sendEmail(message: EmailMessage): Promise<EmailOutcome> {
 
 export async function sendEmails(messages: EmailMessage[]): Promise<EmailOutcome[]> {
   const outcomes = await Promise.all(messages.map((m) => sendEmail(m)));
-  for (const outcome of outcomes) {
-    if (!outcome.ok) console.error(`[email] failed for ${outcome.to}: ${outcome.error}`);
-  }
+  const failed: EmailMessage[] = [];
+  outcomes.forEach((outcome, i) => {
+    if (outcome.ok) return;
+    console.error(`[email] failed for ${outcome.to}: ${outcome.error}`);
+    if (isEmailConfigured()) failed.push(messages[i]);
+  });
+  // Nothing is lost if Resend is down: failed emails wait in the outbox and the
+  // daily job sends them again (F13).
+  if (failed.length > 0) await queueForRetry(failed, outcomes.find((o) => !o.ok)?.error ?? "");
   return outcomes;
+}
+
+async function queueForRetry(messages: EmailMessage[], error: string): Promise<void> {
+  try {
+    const { getServiceClient } = await import("@/lib/supabase");
+    const { error: insertError } = await getServiceClient()
+      .from("email_outbox")
+      .insert(
+        messages.map((m) => ({
+          to_email: m.to,
+          subject: m.subject,
+          html: m.html,
+          text: m.text,
+          reply_to: m.replyTo ?? null,
+          attempts: 1,
+          last_error: error.slice(0, 500),
+        })),
+      );
+    if (insertError) console.error("[email] could not queue for retry", insertError.message);
+  } catch (queueError) {
+    console.error("[email] could not queue for retry", queueError);
+  }
 }
 
 function layout(title: string, bodyHtml: string): string {
@@ -139,7 +172,7 @@ type BriefForEmail = Pick<
  */
 export function pilotAlertEmail(
   brief: BriefForEmail,
-  pilot: Pick<Pilot, "email" | "contact_name">,
+  pilot: Pick<Pilot, "email" | "contact_name"> & { id?: string },
   info: {
     distanceKm: number;
     outsideRadius: boolean;
@@ -158,6 +191,8 @@ export function pilotAlertEmail(
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
   const distance = `${Math.round(info.distanceKm)} km from your base`;
   const subject = `New job: ${service} in ${brief.job_location_query}`;
+  // Every alert can be switched off in one click (Manus 49).
+  const stopUrl = pilot.id ? alertsOffUrl(pilot.id) : null;
 
   const rows = [
     ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
@@ -186,7 +221,8 @@ export function pilotAlertEmail(
        <a href="${escapeHtml(info.jobUrl)}" style="display:inline-block;background:#0891b2;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">See the job and quote</a>
      </p>
      ${launchLine ? `<p style="margin:0 0 12px;padding:10px 12px;background:#fef3c7;border-radius:8px;color:#78350f;">${escapeHtml(launchLine)}</p>` : ""}
-     <p style="margin:0;color:#64748b;">When you quote, the client gets your price straight away and you get their contact details. 0% commission: the client pays you directly.</p>`,
+     <p style="margin:0;color:#64748b;">When you quote, the client gets your price straight away and you get their contact details. 0% commission: the client pays you directly.</p>
+     ${stopUrl ? `<p style="margin:16px 0 0;font-size:12px;color:#94a3b8;">Don't want job alert emails? <a href="${escapeHtml(stopUrl)}" style="color:#94a3b8;">Turn them off</a>.</p>` : ""}`,
   );
 
   const text = [
@@ -203,11 +239,15 @@ export function pilotAlertEmail(
     `See the job and quote: ${info.jobUrl}`,
     "",
     launchLine,
+    stopUrl ? `\nDon't want job alert emails? Turn them off: ${stopUrl}` : "",
   ]
     .filter((line, index, all) => !(line === "" && all[index - 1] === ""))
     .join("\n");
 
-  return { to: pilot.email, subject, html, text };
+  const headers = stopUrl
+    ? { "List-Unsubscribe": `<${stopUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+    : undefined;
+  return { to: pilot.email, subject, html, text, headers };
 }
 
 /** The pilot's own quote, with the client's details now unlocked. */

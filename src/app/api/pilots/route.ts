@@ -1,3 +1,4 @@
+import { startLaunchOfferClock } from "@/lib/alerts";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
@@ -10,7 +11,7 @@ import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
 import { addCredits, leadUrl } from "@/lib/credits";
 import { geocode, haversineKm } from "@/lib/geo";
 import { blockInInstantly } from "@/lib/instantly";
-import { wasInvitedToJob } from "@/lib/job-rescue";
+import { claimJobInvitation } from "@/lib/job-rescue";
 import { verifyJobToken, verifyProspectToken } from "@/lib/outreach";
 import type { JobBrief } from "@/lib/types";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -220,7 +221,8 @@ export async function POST(request: Request) {
     // Invited to a specific job that had no pilot: send them that job now.
     let rescuedJob: JobBrief | null = null;
     const jobId = prospectId ? verifyJobToken(body.job_token) : null;
-    if (prospectId && jobId && (await wasInvitedToJob(supabase, prospectId, jobId).catch(() => false))) {
+    // The invitation is used up first, so it only works once and only if it was really sent (F23).
+    if (prospectId && jobId && (await claimJobInvitation(supabase, prospectId, jobId, pilot.id).catch(() => false))) {
       const { data: jobRow } = await supabase.from("job_briefs").select("*").eq("id", jobId).maybeSingle();
       rescuedJob = (jobRow as JobBrief | null) ?? null;
       if (rescuedJob) {
@@ -237,12 +239,6 @@ export async function POST(request: Request) {
             missedAutoBid: false,
           }),
         );
-        const { error: rescueError } = await supabase
-          .from("job_rescues")
-          .update({ status: "claimed", claimed_pilot_id: pilot.id })
-          .eq("brief_id", jobId)
-          .eq("prospect_id", prospectId);
-        if (rescueError) console.error(`[pilots] could not mark job rescue claimed: ${rescueError.message}`);
       }
     }
     const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
@@ -256,7 +252,9 @@ export async function POST(request: Request) {
       ...(rescuedJob ? [`Claimed from a job invitation: the brief ${rescuedJob.job_location_query} was emailed to them.`] : []),
     ]);
     if (adminCopy) messages.push(adminCopy);
-    await sendEmails(messages);
+    const outcomes = await sendEmails(messages);
+    // The rescued job is this pilot's first job alert: start the Founders' window if it arrived (F32).
+    if (rescuedJob && outcomes[1]?.ok) await startLaunchOfferClock(supabase, [pilot.id]);
 
     // The private desk link goes by email only, so only the owner of that mailbox can control the listing.
     return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, credits: creditsGiven, whatsappOptIn });
