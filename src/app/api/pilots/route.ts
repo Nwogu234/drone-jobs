@@ -1,3 +1,4 @@
+import { startLaunchOfferClock } from "@/lib/alerts";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { getMarket } from "@/config/markets";
@@ -256,7 +257,9 @@ export async function POST(request: Request) {
       ...(rescuedJob ? [`Claimed from a job invitation: the brief ${rescuedJob.job_location_query} was emailed to them.`] : []),
     ]);
     if (adminCopy) messages.push(adminCopy);
-    await sendEmails(messages);
+    const outcomes = await sendEmails(messages);
+    // The rescued job is this pilot's first job alert: start the Founders' window if it arrived (F32).
+    if (rescuedJob && outcomes[1]?.ok) await startLaunchOfferClock(supabase, [pilot.id]);
 
     // The private desk link goes by email only, so only the owner of that mailbox can control the listing.
     return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, credits: creditsGiven, whatsappOptIn });

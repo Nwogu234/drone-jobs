@@ -65,10 +65,38 @@ export async function sendEmail(message: EmailMessage): Promise<EmailOutcome> {
 
 export async function sendEmails(messages: EmailMessage[]): Promise<EmailOutcome[]> {
   const outcomes = await Promise.all(messages.map((m) => sendEmail(m)));
-  for (const outcome of outcomes) {
-    if (!outcome.ok) console.error(`[email] failed for ${outcome.to}: ${outcome.error}`);
-  }
+  const failed: EmailMessage[] = [];
+  outcomes.forEach((outcome, i) => {
+    if (outcome.ok) return;
+    console.error(`[email] failed for ${outcome.to}: ${outcome.error}`);
+    if (isEmailConfigured()) failed.push(messages[i]);
+  });
+  // Nothing is lost if Resend is down: failed emails wait in the outbox and the
+  // daily job sends them again (F13).
+  if (failed.length > 0) await queueForRetry(failed, outcomes.find((o) => !o.ok)?.error ?? "");
   return outcomes;
+}
+
+async function queueForRetry(messages: EmailMessage[], error: string): Promise<void> {
+  try {
+    const { getServiceClient } = await import("@/lib/supabase");
+    const { error: insertError } = await getServiceClient()
+      .from("email_outbox")
+      .insert(
+        messages.map((m) => ({
+          to_email: m.to,
+          subject: m.subject,
+          html: m.html,
+          text: m.text,
+          reply_to: m.replyTo ?? null,
+          attempts: 1,
+          last_error: error.slice(0, 500),
+        })),
+      );
+    if (insertError) console.error("[email] could not queue for retry", insertError.message);
+  } catch (queueError) {
+    console.error("[email] could not queue for retry", queueError);
+  }
 }
 
 function layout(title: string, bodyHtml: string): string {

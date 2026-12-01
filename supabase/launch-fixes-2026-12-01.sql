@@ -34,3 +34,25 @@ select
   (select data_type from information_schema.columns
     where table_name = 'job_briefs' and column_name = 'credit_job_amount') as job_amount_type,
   to_regclass('public.sent_notices') as notices_table;
+
+-- F13: emails that fail (Resend down) wait here and the daily job sends them again.
+create table if not exists public.email_outbox (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  to_email    text not null,
+  subject     text not null,
+  html        text not null,
+  text        text not null,
+  reply_to    text,
+  attempts    int4 not null default 1,
+  last_error  text,
+  sent_at     timestamptz
+);
+create index if not exists email_outbox_pending_idx on public.email_outbox (created_at) where sent_at is null;
+alter table public.email_outbox enable row level security;
+drop policy if exists "Server only" on public.email_outbox;
+create policy "Server only" on public.email_outbox for all to anon, authenticated
+  using (private.is_app_server()) with check (private.is_app_server());
+revoke all on public.email_outbox from anon, authenticated;
+grant select, insert, update on public.email_outbox to anon, authenticated;
+grant all on public.email_outbox to service_role;

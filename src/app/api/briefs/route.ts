@@ -4,7 +4,7 @@ import { getOtherCountry } from "@/config/countries";
 import { getMarket } from "@/config/markets";
 import { getService, isUrgency } from "@/config/services";
 import { quoteCost } from "@/config/credits";
-import { alertPilotsOfJob } from "@/lib/alerts";
+import { alertPilotsOfJob, startLaunchOfferClock } from "@/lib/alerts";
 import { placeQuote } from "@/lib/credits";
 import { pickAutoBids, toPublicBid, type AutoBidCandidate } from "@/lib/bids";
 import {
@@ -15,7 +15,7 @@ import {
   sendEmails,
   type EmailMessage,
 } from "@/lib/email";
-import { CUSTOM_JOB_MATCHES, geocode, geocodeAnywhere, matchPilots } from "@/lib/geo";
+import { CUSTOM_JOB_MATCHES, geocode, geocodeAnywhere, matchPilots, pointInMarket } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { isTestName } from "@/config/test-data";
 import { CUSTOM_SERVICE_SLUG } from "@/lib/brief-assist";
@@ -30,6 +30,23 @@ export const dynamic = "force-dynamic";
 
 function fail(message: string, status: number, field?: string) {
   return NextResponse.json({ ok: false, error: message, field }, { status });
+}
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The answer for a job request that was already saved: same reference, nothing sent again. */
+function alreadySaved(row: { id: string; matched_pilot_ids: string[] | null; country_code: string }) {
+  return NextResponse.json({
+    ok: true,
+    already: true,
+    briefId: row.id,
+    reference: briefReference(row.id),
+    confirmationSent: true,
+    matched: row.matched_pilot_ids?.length ?? 0,
+    bids: [],
+    usedFallback: false,
+    handMatch: !getMarket(row.country_code),
+  });
 }
 
 export async function POST(request: Request) {
@@ -106,8 +123,10 @@ export async function POST(request: Request) {
     Number.isFinite(sentLat) && Number.isFinite(sentLng) && Math.abs(sentLat) <= 90 && Math.abs(sentLng) <= 180
       ? { latitude: sentLat, longitude: sentLng }
       : null;
+  // A point outside the chosen country is not trusted; the address is looked up instead (F31).
+  const trustedPoint = sentPoint && market && !pointInMarket(market.code, sentPoint) ? null : sentPoint;
   const point =
-    sentPoint ??
+    trustedPoint ??
     (market ? await geocode(market.code, location) : await geocodeAnywhere(location, countryCode));
   if (market && !point) {
     return fail(
@@ -117,8 +136,37 @@ export async function POST(request: Request) {
     );
   }
 
+  // A retried or double-clicked request carries the same id, so it is saved once (F07).
+  const submissionId = cleanString(body.submission_id, 40).toLowerCase();
+  const briefId = UUID_SHAPE.test(submissionId) ? submissionId : randomUUID();
+
   try {
     const supabase = getServiceClient();
+
+    const { data: already } = await supabase
+      .from("job_briefs")
+      .select("id, matched_pilot_ids, country_code")
+      .eq("id", briefId)
+      .maybeSingle();
+    if (already) return alreadySaved(already);
+
+    // Automatic quotes cost pilots credits, so a repeat of the same job (same
+    // email, service and place within a week), or a burst of jobs from one
+    // address, is still sent to pilots but charges nobody automatically (F07).
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: recent } = await supabase
+      .from("job_briefs")
+      .select("created_at, service_slug, job_location_query")
+      .eq("client_email", clientEmail)
+      .gte("created_at", since)
+      .limit(50);
+    const recentRows = recent ?? [];
+    const repeatJob = recentRows.some(
+      (r) => r.service_slug === serviceSlug && String(r.job_location_query).trim().toLowerCase() === location.toLowerCase(),
+    );
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const busyAddress = recentRows.filter((r) => Date.parse(r.created_at as string) > dayAgo).length >= 3;
+    const allowAutoBids = !repeatJob && !busyAddress;
 
     // 2. Radius match against verified pilots in the same country.
     //    Other countries have no pilots yet, so nothing is matched automatically.
@@ -143,7 +191,7 @@ export async function POST(request: Request) {
 
     // 2b. Automatic bids: pilots with a standing quote that fits this job.
     let autoBids: AutoBidCandidate[] = [];
-    if (market && point && service && pilots.length > 0) {
+    if (market && point && service && pilots.length > 0 && allowAutoBids) {
       const { data: ruleRows, error: ruleError } = await supabase
         .from("pilot_bid_rules")
         .select("*")
@@ -171,7 +219,7 @@ export async function POST(request: Request) {
 
     // 3. Save the brief with the notified pilot ids.
     const brief = {
-      id: randomUUID(),
+      id: briefId,
       country_code: countryCode,
       client_name: clientName,
       client_email: clientEmail,
@@ -188,6 +236,10 @@ export async function POST(request: Request) {
     };
 
     const { error: insertError } = await supabase.from("job_briefs").insert(brief);
+    if (insertError?.code === "23505") {
+      // The same request arrived twice at once; the other one is sending it.
+      return alreadySaved({ id: brief.id, matched_pilot_ids: brief.matched_pilot_ids, country_code: countryCode });
+    }
     if (insertError) throw new Error(insertError.message);
 
     // 3b. Send automatic quotes. Each one spends the pilot's credits, and a job
@@ -241,8 +293,11 @@ export async function POST(request: Request) {
       [
         `Client: ${clientName} <${clientEmail}>${clientPhone ? `, ${clientPhone}` : ""}`,
         isCustom
-          ? `Custom job (described by the client): ${serviceLabel}. ${service ? `Matched to our service: ${service.name}` : "Not one of our listed services, so it was shared with every pilot in range"}`
+          ? `Custom job (described by the client): ${serviceLabel}. ${service ? `Matched to our service: ${service.name}` : `Not one of our listed services, so it was shared with up to ${CUSTOM_JOB_MATCHES} nearest pilots in range`}`
           : `Service: ${service?.name ?? serviceLabel}`,
+        allowAutoBids ? "" : repeatJob
+          ? "Same email, service and place as a job in the last 7 days: no automatic quotes were charged."
+          : "Three or more jobs from this email in 24 hours: no automatic quotes were charged.",
         isCustom && projectDetails ? `Brief: ${projectDetails}` : "",
         `Location: ${location}, ${countryLabel}`,
         `Urgency: ${urgency}`,
@@ -255,6 +310,11 @@ export async function POST(request: Request) {
     if (adminCopy) messages.push(adminCopy);
 
     const outcomes = await sendEmails(messages);
+    // A pilot whose first job became an automatic quote has been told about it too (F32).
+    await startLaunchOfferClock(
+      supabase,
+      placed.filter((b, i) => outcomes[1 + i * 2]?.ok && !b.pilot.launch_offer_starts_at).map((b) => b.pilot.id),
+    );
 
     return NextResponse.json({
       ok: true,

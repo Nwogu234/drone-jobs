@@ -128,6 +128,10 @@ export default function QuoteWizard({
     initialStep ?? (country && initialService ? 3 : country && !onCountryChange ? 2 : 1);
 
   const [step, setStep] = useState<number>(defaultStep);
+  // One id per job request: a double click or a retry after a timeout saves the job once (F07).
+  const submissionId = useRef<string>(
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "",
+  );
   const [internalCountry, setInternalCountry] = useState<MarketCode>(country ?? "uk");
   // A country outside the launch markets: the brief is saved for hand-matching.
   const [isOther, setIsOther] = useState(false);
@@ -523,6 +527,7 @@ export default function QuoteWizard({
           client_email: email,
           client_phone: phone,
           website,
+          submission_id: submissionId.current || undefined,
         }),
       });
       const data = (await response.json().catch(() => null)) as

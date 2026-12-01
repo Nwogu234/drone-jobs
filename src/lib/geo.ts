@@ -265,3 +265,27 @@ export function matchPilots<T extends Matchable>(
   );
   return { matches: sorted.slice(0, limit), usedFallback: false };
 }
+
+/**
+ * Rough boxes around each launch market, with a little margin. A map point the
+ * browser sends for a job must fall inside its market's box, or it is ignored
+ * and the typed address is looked up instead (F31).
+ */
+const MARKET_BOUNDS: Record<string, [number, number, number, number]> = {
+  // [min lat, max lat, min lng, max lng]
+  uk: [49.5, 61.2, -9.0, 2.1],
+  ie: [51.1, 55.7, -11.0, -5.6],
+  de: [46.9, 55.4, 5.5, 15.4],
+  ca: [41.3, 83.5, -141.5, -52.3],
+  au: [-44.0, -10.3, 112.6, 154.0],
+  ae: [22.3, 26.4, 51.2, 56.7],
+  za: [-35.2, -21.8, 16.1, 33.2],
+  ng: [3.9, 14.2, 2.3, 15.0],
+};
+
+export function pointInMarket(marketCode: string, point: { latitude: number; longitude: number }): boolean {
+  const box = MARKET_BOUNDS[marketCode];
+  if (!box) return true;
+  const [minLat, maxLat, minLng, maxLng] = box;
+  return point.latitude >= minLat && point.latitude <= maxLat && point.longitude >= minLng && point.longitude <= maxLng;
+}
