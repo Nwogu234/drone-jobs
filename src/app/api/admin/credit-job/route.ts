@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isLordAdmin } from "@/lib/admin-auth";
 import { addCredits } from "@/lib/credits";
-import { jobCreditExpiry } from "@/config/credits";
+import { jobCreditExpiry, parseMoney } from "@/config/credits";
 import { offerFreeJob, startCreditJob } from "@/lib/credit-jobs";
 import { isStripeConfigured } from "@/lib/stripe";
 import { getServiceClient } from "@/lib/supabase";
@@ -38,16 +38,16 @@ export async function POST(request: Request) {
     if (action === "start") {
       const pilotId = get("pilot_id");
       const kind = get("kind") === "redo" ? "redo" : "collect";
-      const amount = Math.round(Number(get("amount")));
-      if (!UUID.test(pilotId) || !(amount > 0)) return back;
+      const amount = parseMoney(get("amount"));
+      if (!UUID.test(pilotId) || amount === null) return back;
       if (kind === "collect" && !isStripeConfigured()) return back;
       const { data: pilotRow } = await supabase.from("pilots").select("*").eq("id", pilotId).maybeSingle();
       if (pilotRow) await startCreditJob(supabase, brief, pilotRow as Pilot, kind, amount);
     }
 
     if (action === "offer_free") {
-      const amount = Math.round(Number(get("amount")));
-      if (amount > 0) await offerFreeJob(supabase, brief, amount);
+      const amount = parseMoney(get("amount"));
+      if (amount !== null) await offerFreeJob(supabase, brief, amount);
     }
 
     if (

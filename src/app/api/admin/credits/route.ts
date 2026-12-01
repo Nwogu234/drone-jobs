@@ -26,7 +26,17 @@ export async function POST(request: Request) {
       const pilotId = String(form?.get("pilot_id") ?? "");
       const amount = Math.round(Number(form?.get("amount")));
       if (UUID.test(pilotId) && Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 1000) {
-        await addCredits(supabase, { pilotId, delta: amount, reason: "admin", note: "Added by admin" });
+        const requestId = String(form?.get("request_id") ?? "");
+        // Without a valid request id (an old page), refuse rather than risk adding twice.
+        if (UUID.test(requestId)) {
+          await addCredits(supabase, {
+            pilotId,
+            delta: amount,
+            reason: "admin",
+            externalRef: `admin:${requestId}`,
+            note: "Added by admin",
+          });
+        }
       }
     }
   } catch (error) {

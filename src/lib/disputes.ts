@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { DISPUTE_RULES, EVIDENCE_BUCKET, OUTCOME_LABELS, categoryLabel } from "@/config/disputes";
+import { addMonths } from "@/config/credits";
 import { absoluteUrl } from "@/config/site";
 import { formatBidPrice } from "@/lib/bids";
 import { briefReference, serviceName } from "@/lib/brief-text";
@@ -589,8 +590,7 @@ async function syncPilotSuspension(pilotId: string): Promise<boolean> {
 }
 
 export async function applyStrike(bundle: CaseBundle, party: "pilot" | "client", reason: string): Promise<number> {
-  const expires = new Date();
-  expires.setMonth(expires.getMonth() + DISPUTE_RULES.strikeMonths);
+  const expires = addMonths(new Date(), DISPUTE_RULES.strikeMonths);
   const { error } = await getServiceClient()
     .from("strikes")
     .insert({
@@ -601,7 +601,8 @@ export async function applyStrike(bundle: CaseBundle, party: "pilot" | "client",
       reason,
       expires_at: expires.toISOString(),
     });
-  if (error) throw new Error(error.message);
+  // 23505: this case already gave this side a strike (one active strike per case, F15). Not an error.
+  if (error && error.code !== "23505") throw new Error(error.message);
   if (party === "pilot") await syncPilotSuspension(bundle.pilot.id);
   return party === "pilot"
     ? activeStrikeCount({ pilotId: bundle.pilot.id })

@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { getMarket } from "@/config/markets";
@@ -396,7 +397,7 @@ function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] })
       </p>
       <label className="text-xs text-slate-400">
         Job value
-        <input name="amount" type="number" min={1} required className="input mt-1 !w-28 !py-1.5 text-sm" />
+        <input name="amount" type="number" min={1} step="0.01" required className="input mt-1 !w-28 !py-1.5 text-sm" />
       </label>
       <button type="submit" className="btn-secondary !px-4 !py-2">
         Offer free for credits
@@ -431,7 +432,7 @@ function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] })
         </label>
         <label className="text-xs text-slate-400">
           Job value
-          <input name="amount" type="number" min={1} required className="input mt-1 !w-28 !py-1.5 text-sm" />
+          <input name="amount" type="number" min={1} step="0.01" required className="input mt-1 !w-28 !py-1.5 text-sm" />
         </label>
         <button type="submit" className="btn-secondary !px-4 !py-2">
           Start
@@ -699,6 +700,8 @@ export default async function AdminPage({
                         <form method="post" action="/api/admin/credits" className="mt-1 flex items-center gap-1">
                           <input type="hidden" name="action" value="gift" />
                           <input type="hidden" name="pilot_id" value={pilot.id} />
+                          {/* A fresh id per page load: pressing Add twice, or a retried request, adds once (F39). */}
+                          <input type="hidden" name="request_id" value={randomUUID()} />
                           <input
                             name="amount"
                             type="number"

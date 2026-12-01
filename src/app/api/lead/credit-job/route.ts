@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseMoney } from "@/config/credits";
 import { readLeadCode } from "@/lib/credits";
 import { startCreditJob } from "@/lib/credit-jobs";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -19,8 +20,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const lead = readLeadCode(body?.code);
   if (!lead) return fail("This job link is not valid.", 401);
-  const amount = Math.round(Number(String(body?.amount ?? "").replace(/[^\d.]/g, "")));
-  if (!Number.isFinite(amount) || amount < 10 || amount > 1_000_000_000) return fail("Enter the price you agreed with the client.", 400);
+  const amount = parseMoney(body?.amount);
+  if (amount === null || amount < 10 || amount > 1_000_000_000) return fail("Enter the price you agreed with the client.", 400);
   if (!isStripeConfigured()) return fail("Card payments are being switched on. This option opens soon.", 503);
 
   try {

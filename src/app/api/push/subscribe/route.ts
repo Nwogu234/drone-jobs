@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { pilotFromToken } from "@/lib/bids";
+import { leadLinkIsFresh, pilotFromToken } from "@/lib/bids";
 import { readLeadCode } from "@/lib/credits";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -35,7 +35,13 @@ export async function POST(request: Request) {
     const supabase = getServiceClient();
     let pilotId: string | null = null;
     const lead = readLeadCode(body.code);
-    if (lead) pilotId = lead.pilotId;
+    if (lead) {
+      // A job link only turns on alerts while the job is recent (F14).
+      if (!(await leadLinkIsFresh(supabase, lead.briefId))) {
+        return fail("This job link is too old. Use your pilot desk link to turn on alerts.", 403);
+      }
+      pilotId = lead.pilotId;
+    }
     else if (typeof body.token === "string") pilotId = (await pilotFromToken(supabase, body.token))?.id ?? null;
     if (!pilotId) return fail("This link has expired.", 401);
 

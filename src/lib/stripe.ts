@@ -29,14 +29,29 @@ function encode(params: Record<string, unknown>, prefix = "", out = new URLSearc
   return out;
 }
 
-async function stripePost<T>(path: string, params: Record<string, unknown>): Promise<T> {
+/** True when the secret key is a live key (sk_live_ / rk_live_), false for test keys. */
+export function stripeLiveMode(): boolean {
+  return /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "");
+}
+
+/** Lets tests point the site at a fake Stripe. Never set in production. */
+function stripeBase(): string {
+  return process.env.STRIPE_API_BASE || "https://api.stripe.com";
+}
+
+async function stripePost<T>(
+  path: string,
+  params: Record<string, unknown>,
+  options: { idempotencyKey?: string } = {},
+): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
-  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
+  const response = await fetch(`${stripeBase()}/v1/${path}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
     },
     body: encode(params),
     signal: AbortSignal.timeout(15000),
@@ -49,9 +64,13 @@ async function stripePost<T>(path: string, params: Record<string, unknown>): Pro
   return data;
 }
 
-/** Whole currency units to Stripe's smallest unit. None of our currencies are zero-decimal. */
-function minorUnits(amount: number): number {
-  return Math.round(amount * 100);
+/**
+ * Currency units (pounds, may have pence) to Stripe's smallest unit (pence).
+ * None of our currencies are zero-decimal. Rounds through cents so 149.99 is
+ * exactly 14999, never 14998.
+ */
+export function minorUnits(amount: number): number {
+  return Math.round(Number(amount.toFixed(2)) * 100);
 }
 
 export async function createCreditCheckout(input: {
@@ -151,6 +170,8 @@ export function verifyStripeSignature(payload: string, header: string | null): b
  */
 export async function createJobPaymentCheckout(input: {
   briefId: string;
+  pilotId: string;
+  credits: number;
   email: string;
   amount: number;
   currency: string;
@@ -174,8 +195,15 @@ export async function createJobPaymentCheckout(input: {
         },
       },
     ],
-    metadata: { kind: "job_payment", brief_id: input.briefId },
-    payment_intent_data: { metadata: { kind: "job_payment", brief_id: input.briefId } },
+    // The webhook only pays out if this still matches the job when the client pays (F08).
+    metadata: {
+      kind: "job_payment",
+      brief_id: input.briefId,
+      pilot_id: input.pilotId,
+      credits: input.credits,
+      amount_minor: minorUnits(input.amount),
+    },
+    payment_intent_data: { metadata: { kind: "job_payment", brief_id: input.briefId, pilot_id: input.pilotId } },
   });
   return session.url;
 }
@@ -190,9 +218,14 @@ export async function createLaunchCheckout(input: {
   currency: string;
   successUrl: string;
   cancelUrl: string;
+  /** The offer's deadline: the checkout page stops working then (F10). */
+  deadline: string;
 }): Promise<string> {
+  // Stripe needs at least 30 minutes and at most 24 hours.
+  const expiresAt = Math.min(Math.floor(Date.parse(input.deadline) / 1000), Math.floor(Date.now() / 1000) + 23 * 3600);
   const session = await stripePost<{ url: string }>("checkout/sessions", {
     mode: "payment",
+    expires_at: expiresAt,
     ...(input.customerId ? { customer: input.customerId } : { customer_email: input.email, customer_creation: "always" }),
     client_reference_id: input.pilotId,
     success_url: input.successUrl,
@@ -211,4 +244,16 @@ export async function createLaunchCheckout(input: {
     payment_intent_data: { metadata: { kind: "launch", pilot_id: input.pilotId } },
   });
   return session.url;
+}
+
+/**
+ * Gives a payment back in full, for example a second Founders' deal bought by
+ * mistake. The idempotency key makes a webhook retry harmless.
+ */
+export async function refundPayment(paymentIntentId: string, reason: string): Promise<void> {
+  await stripePost(
+    "refunds",
+    { payment_intent: paymentIntentId, reason: "duplicate", metadata: { note: reason.slice(0, 450) } },
+    { idempotencyKey: `refund:${paymentIntentId}` },
+  );
 }

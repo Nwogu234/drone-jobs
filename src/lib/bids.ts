@@ -141,3 +141,17 @@ export async function pilotFromAuth(
   }
   return null;
 }
+
+/** How long a job link can still be used to pay or turn on alerts (F14). */
+export const LEAD_LINK_BILLING_DAYS = 30;
+
+/**
+ * A job link is permanent so a pilot can always look back at the job, but it
+ * only allows paying or turning on alerts while the job is recent.
+ */
+export async function leadLinkIsFresh(supabase: SupabaseClient, briefId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("job_briefs").select("created_at").eq("id", briefId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.created_at) return false;
+  return Date.now() - Date.parse(data.created_at as string) < LEAD_LINK_BILLING_DAYS * 24 * 60 * 60 * 1000;
+}
