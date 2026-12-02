@@ -6,9 +6,9 @@
  */
 export const LEGAL = {
   /** The owner's full legal name, e.g. "Clemence Example". */
-  ownerName: "",
+  ownerName: "Clemence Nwogu",
   /** Address where legal documents can be sent (a registered address service is fine). */
-  address: "",
+  address: "43 Aylands Road, Enfield, EN3 6PW, United Kingdom",
   /** Email for questions, complaints and privacy requests. */
   contactEmail: "",
   /** Where the business is based, used when the address is not filled in yet. */
@@ -16,7 +16,7 @@ export const LEGAL = {
   /** ICO data protection fee registration number, if registered. */
   icoNumber: "",
   /** Date the Terms and Privacy Policy last changed. */
-  updated: "28 November 2026",
+  updated: "2 December 2026",
 } as const;
 
 export function operatorLine(siteName: string): string {
