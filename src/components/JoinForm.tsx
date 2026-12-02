@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import LicencePreview from "@/components/LicencePreview";
@@ -57,6 +57,8 @@ export default function JoinForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // On a phone the long form is replaced by a short result, so bring that result into view.
+  const resultRef = useRef<HTMLDivElement>(null);
   const [done, setDone] = useState<{
     located?: string;
     credits?: number;
@@ -157,9 +159,15 @@ export default function JoinForm({
     />
   );
 
+  useEffect(() => {
+    if (!done || !resultRef.current) return;
+    resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    resultRef.current.focus({ preventScroll: true });
+  }, [done]);
+
   if (done) {
     return (
-      <div className="card p-6 sm:p-8">
+      <div ref={resultRef} tabIndex={-1} className="card scroll-mt-24 p-6 outline-none sm:p-8">
         <p className="readout-label !text-emerald-300">Listing live</p>
         <h2 className="mt-1 text-2xl font-bold text-white">You are cleared for briefs.</h2>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">

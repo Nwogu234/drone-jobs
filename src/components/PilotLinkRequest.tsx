@@ -37,7 +37,7 @@ export default function PilotLinkRequest() {
         <p className="readout-label !text-emerald-300">Check your inbox</p>
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
           If <span className="text-white">{email}</span> belongs to a listed pilot, a private link is
-          on its way. Any older link has stopped working.
+          on its way. Your old link keeps working until you open the new one.
         </p>
       </div>
     );
