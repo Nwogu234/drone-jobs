@@ -9,10 +9,10 @@ import { hasServicePage } from "@/lib/seo";
 type Entry = MetadataRoute.Sitemap[number];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
   const entry = (path: string, priority: number, changeFrequency: Entry["changeFrequency"] = "weekly"): Entry => ({
     url: absoluteUrl(path),
-    lastModified,
+    // No lastModified: stamping every page with the build time on each deploy
+    // teaches Google to ignore the date, so it is left out until pages carry real edit dates.
     changeFrequency,
     priority,
   });
