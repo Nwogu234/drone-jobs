@@ -64,6 +64,45 @@ async function stripePost<T>(
   return data;
 }
 
+export interface ProRenewal {
+  /** "renews": will charge again on `date`; "ends": cancelled, Pro stops on `date`. */
+  state: "renews" | "ends";
+  date: Date;
+}
+
+/**
+ * Reads a Pro subscription's renewal state from Stripe, for the pilot desk.
+ * Returns null when Stripe is off, the call fails or the subscription is over,
+ * so the desk simply leaves the line out.
+ */
+export async function getProRenewal(subscriptionId: string): Promise<ProRenewal | null> {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) return null;
+  try {
+    const response = await fetch(`${stripeBase()}/v1/subscriptions/${subscriptionId}`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const sub = (await response.json()) as {
+      status?: string;
+      cancel_at_period_end?: boolean;
+      cancel_at?: number | null;
+      current_period_end?: number;
+      items?: { data?: { current_period_end?: number }[] };
+    };
+    if (!["active", "trialing", "past_due"].includes(sub.status ?? "")) return null;
+    // Newer Stripe API versions keep the period end on the subscription item.
+    const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+    const endsAt = sub.cancel_at ?? (sub.cancel_at_period_end ? periodEnd : null);
+    if (endsAt) return { state: "ends", date: new Date(endsAt * 1000) };
+    return periodEnd ? { state: "renews", date: new Date(periodEnd * 1000) } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Currency units (pounds, may have pence) to Stripe's smallest unit (pence).
  * None of our currencies are zero-decimal. Rounds through cents so 149.99 is

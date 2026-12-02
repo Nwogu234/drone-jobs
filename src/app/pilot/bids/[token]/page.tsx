@@ -18,7 +18,7 @@ import {
   marketPricing,
 } from "@/config/credits";
 import { creditBalance, expireCredits } from "@/lib/credits";
-import { isStripeConfigured } from "@/lib/stripe";
+import { getProRenewal, isStripeConfigured } from "@/lib/stripe";
 import { businessWhatsAppNumber } from "@/lib/whatsapp";
 import { getMarket } from "@/config/markets";
 import { SERVICES, getPriceRange, getService, isServiceSlug, URGENCY_OPTIONS } from "@/config/services";
@@ -78,6 +78,8 @@ export default async function PilotBidsPage({
   if (!pilot) return <ExpiredLink />;
   const market = getMarket(pilot.country_code);
   if (!market) return <ExpiredLink />;
+  const proRenewal =
+    pilot.is_pro && pilot.stripe_subscription_id && !pilot.pro_until ? await getProRenewal(pilot.stripe_subscription_id) : null;
 
   const [{ data: ruleRows }, { data: bidRows }] = await Promise.all([
     supabase.from("pilot_bid_rules").select("*").eq("pilot_id", pilot.id),
@@ -195,6 +197,13 @@ export default async function PilotBidsPage({
                 }
                 isPro={Boolean(pilot.is_pro && pilot.stripe_customer_id && !pilot.pro_until)}
               />
+              {proRenewal && (
+                <p className="mt-3 text-sm text-amber-200">
+                  {proRenewal.state === "renews"
+                    ? `Pro Verified is active. It renews on ${longDate(proRenewal.date)}.`
+                    : `Pro Verified is active until ${longDate(proRenewal.date)}. Renewal is off, so you will not be charged again.`}
+                </p>
+              )}
               {pilot.pro_until && (
                 <p className="mt-3 text-sm text-amber-200">
                   Pro Verified until{" "}
@@ -265,4 +274,8 @@ export default async function PilotBidsPage({
       </div>
     </div>
   );
+}
+
+function longDate(date: Date): string {
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 }
