@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { SITE } from "@/config/site";
 import CursorDrone from "@/components/CursorDrone";
@@ -50,6 +51,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="flex-1">{children}</main>
         <SiteFooter />
         <CursorDrone />
+        {/* Vercel Web Analytics: counts visitors, pages and referrers (no cookies). */}
+        <Analytics />
       </body>
     </html>
   );
