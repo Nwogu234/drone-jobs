@@ -10,7 +10,7 @@ export const LEGAL = {
   /** Address where legal documents can be sent (a registered address service is fine). */
   address: "43 Aylands Road, Enfield, EN3 6PW, United Kingdom",
   /** Email for questions, complaints and privacy requests. */
-  contactEmail: "",
+  contactEmail: "dispatch@hireadrone.co",
   /** Where the business is based, used when the address is not filled in yet. */
   region: "Enfield, London, England",
   /** ICO data protection fee registration number, if registered. */
