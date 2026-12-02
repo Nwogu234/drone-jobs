@@ -4,11 +4,36 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import DispatchConsole from "@/components/DispatchConsole";
 import QuoteWizard, { type CheckedSite } from "@/components/QuoteWizard";
+import SiteTour, { TourButton, type TourStep } from "@/components/guide/SiteTour";
 import { DEFAULT_MARKET, MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, formatPriceRange } from "@/config/services";
 import { SITE } from "@/config/site";
 
 const STORAGE_KEY = "dj-country";
+
+/** The first-visit tour of the home page, for clients. Targets are `data-guide` marks below. */
+const HOME_TOUR: TourStep[] = [
+  {
+    target: '[data-guide="quote"]',
+    title: "Start here: tell us the job",
+    body: "Four quick steps: country, service, address and how to reach you. About a minute. It is free and you do not need an account.",
+  },
+  {
+    target: '[data-guide="map"]',
+    title: "We send it to pilots near you",
+    body: "Your brief goes to licensed, insured pilots whose travel range covers your site. The map shows where it goes.",
+  },
+  {
+    target: '[data-guide="how"]',
+    title: "Pilots quote you directly",
+    body: "Replies come by email or phone, often within 30 minutes in working hours. Compare them, pick one and pay the pilot. We take no commission.",
+  },
+  {
+    target: '[data-guide="pilot-path"]',
+    title: "Are you a drone pilot?",
+    body: "This side of the site is for people who need drone work done. Pilots start here instead to get job alerts near them, free to join.",
+  },
+];
 
 function detectMarket(): MarketCode | null {
   try {
@@ -117,12 +142,25 @@ export default function HomeExperience() {
               </>
             )}
           </p>
+          <div className="mt-5 hidden flex-wrap items-center gap-x-6 gap-y-2 sm:flex">
+            <Link
+              href="/join"
+              data-guide="pilot-path"
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm font-medium text-amber-200 hover:border-amber-300 hover:text-amber-100"
+            >
+              Drone pilot? Get jobs near you <span aria-hidden="true">→</span>
+            </Link>
+            <TourButton id="home" className="text-slate-400">
+              New here? Take the 30-second tour
+            </TourButton>
+          </div>
           <a href="#quote" data-primary-cta className="btn-primary mt-5 w-full !min-h-[56px] lg:hidden">
             {otherName ? "Request a quote" : "Get my quotes"}
           </a>
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-2">
+          <div data-guide="quote">
           <QuoteWizard
             country={country}
             onCountryChange={changeCountry}
@@ -132,6 +170,7 @@ export default function HomeExperience() {
             onSiteChange={setPin}
             heading={`Get up to 3 quotes in ${market.name}`}
           />
+          </div>
           <p className="mt-3 text-center text-xs text-slate-500">
             {SITE.name} is a directory. Pilots are independent operators who quote and invoice you
             directly.
@@ -139,7 +178,7 @@ export default function HomeExperience() {
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          <div className="lg:mt-7">
+          <div className="lg:mt-7" data-guide="map">
             <DispatchConsole
               market={otherName ? undefined : market}
               otherCode={otherCode ?? undefined}
@@ -193,8 +232,25 @@ export default function HomeExperience() {
             <li>✓ 0% commission</li>
             <li>✓ {SERVICE_LIST.length} specialist services</li>
           </ul>
+
+          <Link
+            href="/join"
+            data-guide="pilot-path"
+            className="mt-5 flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 text-sm font-medium text-amber-200 sm:hidden"
+          >
+            <span>Drone pilot? Get jobs near you, free to join</span>
+            <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </div>
+      <SiteTour
+        id="home"
+        steps={HOME_TOUR}
+        offer={{
+          title: "See how it works in 30 seconds",
+          body: "A quick tour of where to start and what happens after you send your job.",
+        }}
+      />
     </section>
   );
 }

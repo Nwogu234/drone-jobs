@@ -38,6 +38,7 @@ The personality is carried by shared pieces, so a new page gets it by using them
 | Rate card | `SeoLanding` price table | Service artwork thumbnail, prices in readout type. |
 | Licence preview | `LicencePreview` in `JoinForm` | The pilot's listing fills in as they type, the twin of the client's job ticket. Shown as "Issued" after sign-up. |
 | Out of range | `not-found.tsx`, `error.tsx`, `pilots/loading.tsx` | Empty scope for 404, "Signal lost" for errors, "Pulling the pilot roster" while loading. |
+| First-visit guide | `guide/SiteTour`, `guide/DeskStartHere` | A short tour (4 to 5 steps) that dims the page and points at one part at a time. It never starts by itself: a small "First time here?" card offers it once per browser (on phones only after the first scroll), and a "?" link restarts it. Tours on home (cyan), join and pilot desk (amber). The pilot desk opens with a "Start here" list built from the pilot's real account. Steps point at `data-guide` marks; a step whose target is hidden at that screen size is skipped. |
 | Flight line | `SiteFooter` | Dashed line across the top of the footer with a drone at the end. |
 
 Words: the pilot directory is the "pilot roster", the price guide is the "rate card", the
