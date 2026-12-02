@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import HeroBackdrop from "@/components/HeroBackdrop";
+import SiteTour, { TourButton, type TourStep } from "@/components/guide/SiteTour";
 import JoinForm from "@/components/JoinForm";
 import { FOUNDING_WELCOME_CREDITS, MARKET_PRICING, PRO_MONTHLY_CREDITS, formatAmount } from "@/config/credits";
 import { MARKET_LIST, getMarket } from "@/config/markets";
@@ -31,6 +32,30 @@ const BENEFITS = [
   {
     title: "Alerts the second a job lands",
     body: "Jobs reach you by email, WhatsApp and phone notification. Only 5 pilots quote per job, so speed wins.",
+  },
+];
+
+/** First-visit tour of the join page. Targets are `data-guide` marks below. */
+const JOIN_TOUR: TourStep[] = [
+  {
+    target: '[data-guide="join-form"]',
+    title: "Step 1: list yourself, free",
+    body: "Your country, licence, base and the jobs you do. About 2 minutes. Your listing card fills in as you type.",
+  },
+  {
+    target: '[data-guide="join-benefits"]',
+    title: "Step 2: jobs come to you",
+    body: "When a client near you sends a job, we alert you by email, and by WhatsApp or phone if you like. Seeing jobs is always free.",
+  },
+  {
+    target: '[data-guide="join-benefits"]',
+    title: "Step 3: quote with credits, get paid direct",
+    body: `You start with ${FOUNDING_WELCOME_CREDITS} free credits. A quote spends a few. The client contacts you, agrees the price and pays you. Founding Pilots pay no commission.`,
+  },
+  {
+    target: '[data-guide="join-pro"]',
+    title: "Pro is optional",
+    body: "Your free listing works on its own. Pro adds monthly credits and first place in line. You can decide later, from your pilot desk.",
   },
 ];
 
@@ -105,6 +130,9 @@ export default async function JoinPage({
           <a href="#join-form" data-primary-cta className="btn-amber mt-5 w-full !min-h-[56px] lg:hidden">
             Claim my free spot
           </a>
+          <TourButton id="join" className="mt-3 text-slate-400">
+            New here? See how it works for pilots
+          </TourButton>
           <p className="mt-4 text-sm text-slate-400">
             Not certified yet?{" "}
             <Link href="/guides/how-to-start-a-drone-business" className="prose-link">
@@ -114,12 +142,12 @@ export default async function JoinPage({
           </p>
         </div>
 
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1" data-guide="join-form">
           <JoinForm initialCountry={initialCountry} claim={claimed?.claim} />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          <ul className="space-y-4 lg:mt-8">
+          <ul className="space-y-4 lg:mt-8" data-guide="join-benefits">
             {BENEFITS.map((benefit) => (
               <li key={benefit.title} className="flex gap-3">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-sm text-emerald-300">
@@ -153,6 +181,7 @@ export default async function JoinPage({
 
           <section
             id="pro"
+            data-guide="join-pro"
             className="mt-8 scroll-mt-24 rounded-2xl border border-brand-500/30 bg-brand-500/5 p-5"
           >
             <p className="eyebrow">Optional upgrade</p>
@@ -190,6 +219,15 @@ export default async function JoinPage({
 
       </div>
     </div>
+      <SiteTour
+        id="join"
+        tone="amber"
+        steps={JOIN_TOUR}
+        offer={{
+          title: "How it works for pilots",
+          body: "A 30-second tour: list yourself, get job alerts, quote and get paid.",
+        }}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
+import DeskStartHere from "@/components/guide/DeskStartHere";
 import LaunchOffer from "@/components/LaunchOffer";
 import EmailAlertsToggle from "@/components/EmailAlertsToggle";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
@@ -134,15 +135,32 @@ export default async function PilotBidsPage({
     <div className="container-page py-8 lg:py-14">
       <p className="eyebrow">Pilot desk · {pilot.business_name}</p>
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-        Automatic bids
+        Your pilot desk
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
-        Set your usual price once. When a client sends a brief that fits, your quote is on their
-        screen the moment they press send, before anyone replying by hand. A quote only spends
-        credits when it is actually sent, and you get the client&apos;s details to follow up.
+        Everything for winning jobs is on this page: your job alerts, your credits and your automatic
+        bids. New here? Work down the list below.
       </p>
 
+      <DeskStartHere
+        className="mt-6"
+        alertsOn={!pilot.email_alerts_off_at || Boolean(pilot.whatsapp_opt_in)}
+        whatsappOn={Boolean(pilot.whatsapp_opt_in)}
+        autoBidsOn={rules.some((r) => r.is_active)}
+        hasQuoted={bids.length > 0}
+        credits={balance}
+        cheapestQuote={Math.min(...Object.values(QUOTE_COST))}
+      />
+
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+        <div id="auto-bids" data-guide="desk-bids" className="scroll-mt-24">
+        <p className="eyebrow eyebrow-amber">Automatic bids</p>
+        <h2 className="mt-2 text-xl font-bold text-white">Quote before anyone else, without lifting a finger</h2>
+        <p className="mb-5 mt-2 text-sm leading-relaxed text-slate-300">
+          Set your usual price once. When a client sends a brief that fits, your quote is on their
+          screen the moment they press send, before anyone replying by hand. A quote only spends
+          credits when it is actually sent, and you get the client&apos;s details to follow up.
+        </p>
         <AutoBidSettings
           token={params.token}
           currency={market.currency}
@@ -151,9 +169,10 @@ export default async function PilotBidsPage({
           urgencyOptions={URGENCY_OPTIONS.map((u) => ({ value: u.value, label: u.label }))}
           weeklyCap={pilot.auto_bid_weekly_cap ?? null}
         />
+        </div>
 
         <aside className="order-first space-y-4 lg:order-none">
-          <div className="card p-5">
+          <div id="credits" data-guide="desk-credits" className="card scroll-mt-24 p-5">
             <p className="readout-label !text-amber-300">Credits</p>
             <p className="mt-1 text-4xl font-extrabold text-white">{balance}</p>
             {nextExpiry && expiringCredits > 0 && (
@@ -223,15 +242,17 @@ export default async function PilotBidsPage({
               stripeReady={isStripeConfigured()}
             />
           )}
-          <JobAlertsPrompt token={params.token} />
-          <EmailAlertsToggle token={params.token} initialOn={!pilot.email_alerts_off_at} />
-          <WhatsAppAlertsToggle
-            token={params.token}
-            initialOn={Boolean(pilot.whatsapp_opt_in)}
-            phone={pilot.whatsapp_phone}
-            businessNumber={businessWhatsAppNumber()}
-          />
-          <div className="card p-5">
+          <div id="alerts" data-guide="desk-alerts" className="scroll-mt-24 space-y-4">
+            <JobAlertsPrompt token={params.token} />
+            <EmailAlertsToggle token={params.token} initialOn={!pilot.email_alerts_off_at} />
+            <WhatsAppAlertsToggle
+              token={params.token}
+              initialOn={Boolean(pilot.whatsapp_opt_in)}
+              phone={pilot.whatsapp_phone}
+              businessNumber={businessWhatsAppNumber()}
+            />
+          </div>
+          <div data-guide="desk-history" className="card p-5">
             <p className="readout-label">Your bids</p>
             {bids.length === 0 ? (
               <p className="mt-2 text-sm text-slate-400">
@@ -266,8 +287,8 @@ export default async function PilotBidsPage({
               can change your quotes. Lost it? Ask for a new one on the{" "}
               <Link href="/pilot/bids" className="prose-link">
                 automatic bids page
-              </Link>{" "}
-              and the old link stops working.
+              </Link>
+              . Your old link keeps working until you open the new one.
             </p>
           </div>
         </aside>
