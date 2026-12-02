@@ -112,8 +112,8 @@ Send as plain text.
 >
 > Not for you? The same page has a delete button and we remove everything.
 >
-> Clemence, Drone Jobs
-> [business postal address]
+> Clemence, Hire a Drone
+> Clemence Nwogu, 43 Aylands Road, Enfield, EN3 6PW, United Kingdom
 > Unsubscribe in one click: {{unsubscribe_url}}
 
 **Email 2 (day 4).** Subject: `Re: {{company_name}}: your drone pilot profile (draft, not public)`
@@ -180,5 +180,5 @@ Rescue campaign variables: `{{company_name}}`, `{{job_service}}`, `{{job_area}}`
 > Not for you? The same page deletes the draft and we won't email again.
 >
 > Clemence, Hire a Drone
-> [business postal address]
+> Clemence Nwogu, 43 Aylands Road, Enfield, EN3 6PW, United Kingdom
 > Unsubscribe in one click: {{unsubscribe_url}}
