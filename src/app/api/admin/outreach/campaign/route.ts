@@ -1,37 +1,43 @@
 import { NextResponse } from "next/server";
-import { LEGAL, operatorLine } from "@/config/legal";
-import { SITE } from "@/config/site";
+import { RunLog } from "@/lib/agents/store";
 import { requireAdmin } from "@/lib/admin-auth";
-import { pauseClaimCampaign, startClaimCampaign } from "@/lib/instantly";
+import { getAutopilot, pauseAllOutreach, runOutreachAutopilot, setAutopilot } from "@/lib/outreach-autopilot";
+import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /**
- * Owner only. "start" fills the footer address, sets the daily cap and first
- * sending day, and switches the claim campaign on; "pause" stops it.
+ * Owner only. The outreach autopilot switch:
+ *   on    the Worker AI runs the campaigns every morning from the chosen day
+ *         (and runs once now if that day has come)
+ *   pause kill-switch: both Instantly campaigns pause now and the autopilot
+ *         stays off until switched on again
  */
 export async function POST(request: Request) {
-  if (!(await requireAdmin("settings"))) return NextResponse.redirect(new URL("/admin", request.url), 303);
+  const session = await requireAdmin("settings");
+  if (!session) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const form = await request.formData().catch(() => null);
   const action = String(form?.get("action") ?? "");
   const back = (params: Record<string, string>) =>
     NextResponse.redirect(new URL(`/admin/outreach?${new URLSearchParams(params)}`, request.url), 303);
+  const supabase = getServiceClient();
   try {
     if (action === "pause") {
-      await pauseClaimCampaign();
-      return back({ campaign: "paused" });
+      const current = await getAutopilot(supabase);
+      await setAutopilot(supabase, { ...current, mode: "off", reason: "Paused by the owner" });
+      const problems = await pauseAllOutreach();
+      return back(problems.length ? { error: `Autopilot off, but Instantly said: ${problems.join("; ")}` } : { campaign: "paused" });
     }
-    if (action !== "start") return back({ error: "Unknown action" });
-    const startDate = String(form?.get("start_date") ?? "");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return back({ error: "Pick a start date" });
-    const perMailbox = Math.min(Math.max(Number(form?.get("per_mailbox")) || 10, 1), 30);
-    await startClaimCampaign({
-      address: `${operatorLine(SITE.name)}. ${LEGAL.address}`,
-      perMailbox,
-      startDate,
-    });
-    return back({ campaign: `started:${startDate}:${perMailbox}` });
+    if (action !== "on") return back({ error: "Unknown action" });
+    const from = String(form?.get("from") ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return back({ error: "Pick the first sending day" });
+    await setAutopilot(supabase, { mode: "on", from });
+    const log = new RunLog(supabase, "worker");
+    await log.add("run", "done", `Outreach autopilot switched on by the owner, first sending day ${from}.`);
+    await runOutreachAutopilot(supabase, log);
+    return back({ campaign: `on:${from}` });
   } catch (error) {
     return back({ error: error instanceof Error ? error.message : "Instantly request failed" });
   }

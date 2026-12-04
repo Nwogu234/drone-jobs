@@ -174,9 +174,35 @@ export function publishedByBusiness(
   );
 }
 
+const JUNK_NAME = /^(home(\s*page)?|welcome|about(\s+us)?|contact(\s+us)?|services?|index|untitled|default|page)$/i;
+const NAME_NOISE = /[|]|^(call|visit|welcome to|hire)\s/i;
+const DRONE_WORD = /\b(drones?|uavs?|uas|rpas|rpa|unmanned|aerial|fpv|quadcopter)\b/i;
+const SERVICE_WORD = /\b(survey\w*|inspect\w*|photograph\w*|video\w*|film\w*|mapping|cinemat\w*|thermal|lidar|spray\w*|roof\w*|imag\w*)\b/i;
+const NOT_A_PILOT = /\b(marketplace|get free quotes|munition\w*|counter[- ]?uas|c-uas|components|spare parts|for sale|leasing|security guard\w*)\b/i;
+
+/**
+ * Drafts the finder or job rescue built from a page that was not really a
+ * drone service business, or whose name came out wrong. They are never emailed.
+ */
+export function poorMatchReason(p: Pick<Prospect, "business_name" | "summary" | "specialties">): string | null {
+  const name = p.business_name.trim();
+  const summary = p.summary ?? "";
+  if (name.length < 3 || JUNK_NAME.test(name) || NAME_NOISE.test(name)) {
+    return "Poor match: the business name was read wrongly from its website";
+  }
+  if (NOT_A_PILOT.test(`${name} ${summary}`)) return "Poor match: not a drone service business (shop, marketplace or similar)";
+  if (!DRONE_WORD.test(`${name} ${summary}`) && p.specialties.length < 2) {
+    return "Poor match: nothing shows it offers drone work";
+  }
+  if (!p.specialties.length && !SERVICE_WORD.test(summary)) return "Poor match: no drone services found on its website";
+  return null;
+}
+
 export function emailEligibility(prospect: Prospect, suppressed: Set<string>): Eligibility {
   const rule = OUTREACH_RULES[prospect.country_code];
   if (prospect.status === "claimed") return { ok: false, reason: "Already claimed" };
+  const poor = poorMatchReason(prospect);
+  if (poor) return { ok: false, reason: poor };
   if (!prospect.business_email) return { ok: false, reason: "No business email" };
   if (suppressed.has(prospect.business_email.toLowerCase())) return { ok: false, reason: "Opted out" };
   if (prospect.website_domain && suppressed.has(prospect.website_domain)) return { ok: false, reason: "Opted out" };

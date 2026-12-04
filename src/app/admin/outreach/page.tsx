@@ -5,6 +5,7 @@ import { MARKET_LIST, getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
 import { isDispatchAdmin } from "@/lib/admin-auth";
 import { claimCampaignSummary, isInstantlyConfigured } from "@/lib/instantly";
+import { getAutopilot, perMailboxToday } from "@/lib/outreach-autopilot";
 import { requireAdmin } from "@/lib/admin-auth";
 import { OUTREACH_RULES, emailEligibility, type Prospect } from "@/lib/outreach";
 import { DRAFT_RETENTION_DAYS, loadSuppressions, purgeStaleProspects } from "@/lib/outreach-db";
@@ -55,10 +56,9 @@ function Notice({ searchParams }: { searchParams: Search }) {
     const [found, checked, added] = searchParams.found.split(":");
     lines.push(`Finder: ${found} new businesses from public registers, ${checked} websites read, ${added} drafts added.`);
   }
-  if (searchParams.campaign === "paused") lines.push("Claim campaign paused. No more emails will go out until you start it again.");
-  if (searchParams.campaign?.startsWith("started:")) {
-    const [, day, per] = searchParams.campaign.split(":");
-    lines.push(`Claim campaign switched on. Sending starts ${day} at ${per} emails a day per mailbox.`);
+  if (searchParams.campaign === "paused") lines.push("Outreach paused. No more cold emails go out until you switch the autopilot on again.");
+  if (searchParams.campaign?.startsWith("on:")) {
+    lines.push(`Outreach autopilot on. The Worker AI runs the campaigns every morning from ${searchParams.campaign.slice(3)}.`);
   }
   if (searchParams.pushed !== undefined) lines.push(`Sent ${searchParams.pushed} to the Instantly campaign.`);
   if (searchParams.deleted) lines.push("Draft deleted and added to the do-not-contact list.");
@@ -80,6 +80,7 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
   const instantly = isInstantlyConfigured();
   const owner = Boolean(await requireAdmin("settings"));
   const campaign = instantly ? await claimCampaignSummary() : null;
+  const autopilot = instantly ? await getAutopilot(getServiceClient()).catch(() => null) : null;
 
   const rows = prospects.map((p) => ({ p, eligibility: emailEligibility(p, suppressed) }));
   const byCountry = MARKET_LIST.map((market) => {
@@ -180,31 +181,42 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
                 {campaign.dailyLimit ? ` · up to ${campaign.dailyLimit} emails a day across ${campaign.mailboxes} mailboxes` : ""}
                 {campaign.hasPlaceholder ? " · footer address not filled in yet" : ""}
               </p>
-              {owner && campaign.state !== "active" && (
+              {autopilot && (
+                <p className="mt-2 text-sm text-slate-300">
+                  Autopilot:{" "}
+                  <strong className="text-white">
+                    {autopilot.mode === "on"
+                      ? `On${autopilot.from ? ` from ${autopilot.from}` : ""}`
+                      : autopilot.mode === "safety_paused"
+                        ? "Paused for safety"
+                        : "Off"}
+                  </strong>
+                  {autopilot.reason && autopilot.mode !== "on" ? ` · ${autopilot.reason}` : ""} · today&apos;s ramp {perMailboxToday()} a day per mailbox
+                </p>
+              )}
+              <p className="mt-2 text-xs text-slate-500">
+                When the autopilot is on, the Worker AI runs every morning: it checks bounce and unsubscribe rates (and pauses
+                everything if they are too high), takes poor matches out, keeps your postal address in the footer, adds the
+                day&apos;s new drafts that pass the legal check, raises the daily amount on the warm-up ramp, and logs it all
+                in its track record.
+              </p>
+              {owner && autopilot?.mode !== "on" && (
                 <form method="post" action="/api/admin/outreach/campaign" className="mt-4 flex flex-wrap items-end gap-3">
-                  <input type="hidden" name="action" value="start" />
+                  <input type="hidden" name="action" value="on" />
                   <label className="text-sm text-slate-300">
                     First sending day
-                    <input name="start_date" type="date" required className="input mt-1" />
-                  </label>
-                  <label className="text-sm text-slate-300">
-                    Emails a day per mailbox
-                    <input name="per_mailbox" type="number" min={1} max={30} defaultValue={10} className="input mt-1 w-28" />
+                    <input name="from" type="date" required className="input mt-1" defaultValue={autopilot?.from ?? ""} />
                   </label>
                   <button type="submit" className="btn-primary">
-                    Start campaign
+                    Switch autopilot on
                   </button>
-                  <p className="w-full text-xs text-slate-500">
-                    Adds your postal address from the Terms page to the email footer, then switches the campaign on. Only
-                    drafts you have added with step 2 get emails.
-                  </p>
                 </form>
               )}
-              {owner && campaign.state === "active" && (
+              {owner && (autopilot?.mode === "on" || campaign.state === "active") && (
                 <form method="post" action="/api/admin/outreach/campaign" className="mt-4">
                   <input type="hidden" name="action" value="pause" />
                   <button type="submit" className="btn-secondary">
-                    Pause campaign
+                    Pause all cold email
                   </button>
                 </form>
               )}

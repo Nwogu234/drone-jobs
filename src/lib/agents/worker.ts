@@ -13,12 +13,15 @@ import { RunLog, getSetting, saveState } from "@/lib/agents/store";
 import { DOMAIN_CHECK_HOURS, type SendingDomain, checkDomain, suggestedStatus } from "@/lib/domain-health";
 import { pingIndexNow, sitemapFingerprint, sitemapUrls } from "@/lib/indexnow";
 import { rescueJob } from "@/lib/job-rescue";
+import { runOutreachAutopilot } from "@/lib/outreach-autopilot";
 
 /**
  * The Worker AI. Runs once a day (and when an admin presses "Run now") and
  * does the jobs that need no human judgement. It can only do the actions in
- * this file. It never spends or gives credits or money, never deletes
- * anything, and never writes to clients or pilots itself.
+ * this file. It never spends or gives credits or money and never writes to
+ * clients or pilots itself. Once the owner switches on the outreach autopilot
+ * (Admin > Outreach), it also runs the cold email campaigns in Instantly,
+ * inside the legal checks and the warm-up ramp (src/lib/outreach-autopilot.ts).
  */
 
 const HOUR = 3_600_000;
@@ -200,6 +203,7 @@ export async function runWorkerAgent(supabase: SupabaseClient, trigger: string, 
       state.sitemapFingerprint = await pingSearchEngines(log, state);
     }],
     ["job_rescue", () => rescueQuietJobs(supabase, log, deadline)],
+    ["outreach", () => runOutreachAutopilot(supabase, log)],
   ];
   for (const [kind, step] of steps) {
     try {

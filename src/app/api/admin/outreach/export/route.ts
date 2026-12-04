@@ -1,55 +1,14 @@
 import { NextResponse } from "next/server";
-import { getMarket } from "@/config/markets";
-import { getService } from "@/config/services";
 import { isDispatchAdmin } from "@/lib/admin-auth";
 import { addLeadToCampaign, isInstantlyConfigured } from "@/lib/instantly";
-import {
-  FOUNDER_OFFER,
-  claimUrl,
-  commissionFreeUntil,
-  emailEligibility,
-  toCsv,
-  unsubscribeUrl,
-  type Prospect,
-} from "@/lib/outreach";
+import { emailEligibility, toCsv, type Prospect } from "@/lib/outreach";
+import { LEAD_COLUMNS as COLUMNS, leadVariables as variables } from "@/lib/outreach-leads";
 import { loadSuppressions } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-const COLUMNS = [
-  "email",
-  "company_name",
-  "website",
-  "country",
-  "city",
-  "services",
-  "regulator",
-  "claim_url",
-  "unsubscribe_url",
-  "founder_credits",
-  "commission_free_until",
-] as const;
-
-function variables(p: Prospect): Record<(typeof COLUMNS)[number], string> {
-  const market = getMarket(p.country_code);
-  const services = p.specialties.map((s) => getService(s)?.shortName.toLowerCase() ?? s);
-  return {
-    email: p.business_email ?? "",
-    company_name: p.business_name,
-    website: p.website ?? "",
-    country: market?.name ?? p.country_code,
-    city: p.city ?? "",
-    services: services.length ? services.slice(0, 3).join(", ") : "drone work",
-    regulator: market?.regulatorShort ?? "",
-    claim_url: claimUrl(p.id),
-    unsubscribe_url: unsubscribeUrl(p.id),
-    founder_credits: String(FOUNDER_OFFER.founderCredits),
-    commission_free_until: commissionFreeUntil(),
-  };
-}
 
 /**
  * Takes the next batch of prospects that may legally be emailed, hands them to

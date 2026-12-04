@@ -121,13 +121,13 @@ interface InstantlyCampaign {
   sequences?: { steps?: { variants?: { subject?: string; body?: string }[] }[] }[];
 }
 
-async function request<T>(method: "GET" | "PATCH" | "POST", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "PATCH" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
   const key = process.env.INSTANTLY_API_KEY;
   if (!key) throw new Error("INSTANTLY_API_KEY is not set");
   const response = await fetch(`${API}${path}`, {
     method,
     headers: { Authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body: body === undefined ? (method === "POST" ? "{}" : undefined) : JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
     cache: "no-store",
   });
@@ -181,30 +181,72 @@ export function fillAddress(sequences: InstantlyCampaign["sequences"], address: 
   }));
 }
 
+export async function getCampaign(id: string): Promise<InstantlyCampaign & { state: CampaignState }> {
+  const campaign = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+  return { ...campaign, state: stateOf(campaign.status) };
+}
+
 /**
- * Starts the claim campaign: fills in the footer address, sets the daily cap
- * (per mailbox x mailboxes) and the first sending day, then switches it on.
+ * Fills in the footer postal address and sets the daily cap (and, if given,
+ * the first sending day). Checks the address saved before returning.
  */
-export async function startClaimCampaign(options: { address: string; perMailbox: number; startDate: string }) {
-  const id = process.env.INSTANTLY_CAMPAIGN_ID;
-  if (!id) throw new Error("INSTANTLY_CAMPAIGN_ID is not set");
+export async function prepareCampaign(id: string, options: { address: string; dailyLimit: number; startDate?: string }) {
   if (!options.address.trim()) throw new Error("No postal address set in src/config/legal.ts");
   const campaign = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
-  const mailboxes = Math.max(campaign.email_list?.length ?? 0, 1);
-  await request("PATCH", `/campaigns/${id}`, {
-    sequences: fillAddress(campaign.sequences, options.address),
-    daily_limit: options.perMailbox * mailboxes,
-    campaign_schedule: { ...(campaign.campaign_schedule ?? {}), start_date: options.startDate },
-  });
-  const check = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
-  if (JSON.stringify(check.sequences ?? []).includes(ADDRESS_PLACEHOLDER)) {
-    throw new Error("The footer address did not save in Instantly, so the campaign was not started");
+  const needsAddress = JSON.stringify(campaign.sequences ?? []).includes(ADDRESS_PLACEHOLDER);
+  const patch: Record<string, unknown> = {};
+  if (needsAddress) patch.sequences = fillAddress(campaign.sequences, options.address);
+  if (campaign.daily_limit !== options.dailyLimit) patch.daily_limit = options.dailyLimit;
+  if (options.startDate && campaign.campaign_schedule?.start_date !== options.startDate) {
+    patch.campaign_schedule = { ...(campaign.campaign_schedule ?? {}), start_date: options.startDate };
   }
+  if (Object.keys(patch).length) await request("PATCH", `/campaigns/${id}`, patch);
+  if (needsAddress) {
+    const check = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+    if (JSON.stringify(check.sequences ?? []).includes(ADDRESS_PLACEHOLDER)) {
+      throw new Error("The footer address did not save in Instantly");
+    }
+  }
+  return { mailboxes: campaign.email_list?.length ?? 0, filledAddress: needsAddress, state: stateOf(campaign.status) };
+}
+
+export async function activateCampaign(id: string) {
   await request("POST", `/campaigns/${id}/activate`);
 }
 
-export async function pauseClaimCampaign() {
-  const id = process.env.INSTANTLY_CAMPAIGN_ID;
-  if (!id) throw new Error("INSTANTLY_CAMPAIGN_ID is not set");
+export async function pauseCampaign(id: string) {
   await request("POST", `/campaigns/${id}/pause`);
+}
+
+export interface CampaignStats {
+  sent: number;
+  bounced: number;
+  unsubscribed: number;
+  replies: number;
+}
+
+export async function campaignStats(id: string): Promise<CampaignStats> {
+  const data = await request<Record<string, number>[] | Record<string, number>>("GET", `/campaigns/analytics?id=${id}`);
+  const row = (Array.isArray(data) ? data[0] : data) ?? {};
+  return {
+    sent: Number(row.emails_sent_count ?? 0),
+    bounced: Number(row.bounced_count ?? 0),
+    unsubscribed: Number(row.unsubscribed_count ?? 0),
+    replies: Number(row.reply_count ?? 0),
+  };
+}
+
+/** Takes an address out of every Instantly campaign (used for poor matches). Returns how many were removed. */
+export async function removeLeadEverywhere(email: string): Promise<number> {
+  const found = await request<{ items?: { id: string; email?: string }[] }>("POST", "/leads/list", {
+    search: email,
+    limit: 20,
+  });
+  let removed = 0;
+  for (const lead of found.items ?? []) {
+    if ((lead.email ?? "").toLowerCase() !== email.toLowerCase()) continue;
+    await request("DELETE", `/leads/${lead.id}`);
+    removed += 1;
+  }
+  return removed;
 }
