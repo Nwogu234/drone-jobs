@@ -13,9 +13,9 @@ including the worst security bug (F01). Do this for every project before taking 
 
 Claude makes the code export (a .txt or .zip) and saves it to project files.
 
-> You are a senior security reviewer. Review this Next.js + Supabase + Stripe + Resend app.
-> Focus on: row level security and the x-app-secret model (can the public anon key read or write
-> anything private?); Stripe webhook (signature, replay, livemode, amount checks, idempotency,
+> You are a senior security reviewer. Review this Next.js + Neon Postgres + Stripe + Resend app.
+> Focus on: database access (is it server-only? does the app_user role in sql/04-app-role.sql have
+> more rights than it needs? any SQL built from strings?); Stripe webhook (signature, replay, livemode, amount checks, idempotency,
 > old-subscription events); credits (double spending, race conditions); admin sign-in (roles,
 > rate limits, cookie signing); signed links (forgery, reuse, expiry); input validation and HTML
 > or prompt injection; email (unsubscribe, legal footer). Number each finding F01, F02… with
@@ -34,7 +34,7 @@ Claude makes the code export (a .txt or .zip) and saves it to project files.
 
 Then list the personas (new visitor, buyer, seller, returning customer, phone user) and what each
 should try. When Manus finishes, Claude logs it in `docs/qa/` and runs
-`supabase/99-cleanup-test-data.sql` (step 1 to look, step 2 to delete).
+`sql/99-cleanup-test-data.sql` (step 1 to look, step 2 to delete).
 
 ## Run 3: Claude's private end-to-end run
 

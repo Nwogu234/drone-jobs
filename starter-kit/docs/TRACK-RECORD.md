@@ -12,11 +12,11 @@ to the project files `track-record` folder.
 |---|---|---|
 | | | Project started from the starter kit |
 
-## Database changes (SQL pasted into Supabase)
+## Database changes (SQL pasted into Neon)
 
 | Date | File | Run by | Result |
 |---|---|---|---|
-| | `01-foundation.sql` … `04-admin-team.sql` | | `90-security-check.sql` all ok |
+| | `01-foundation.sql` … `04-app-role.sql` | | `90-security-check.sql` all ok |
 
 ## Keys and settings changed (names only, never values)
 

@@ -3,7 +3,7 @@ import { CREDITS, SUBSCRIPTION, absoluteUrl, findPack } from "@/config/kit";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { readLink } from "@/lib/signed-link";
 import { createBillingPortal, createCreditCheckout, createSubscriptionCheckout, isStripeConfigured } from "@/lib/stripe";
-import { ConfigError, getServiceClient } from "@/lib/supabase";
+import { ConfigError, sql } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,13 +31,7 @@ export async function POST(request: Request) {
   if (!accountId) return fail("This link has expired.", 401);
 
   try {
-    const supabase = getServiceClient();
-    const { data: account, error } = await supabase
-      .from("accounts")
-      .select("id, email, stripe_customer_id")
-      .eq("id", accountId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    const [account] = await sql()`select id, email, stripe_customer_id from accounts where id = ${accountId}::uuid`;
     if (!account) return fail("Account not found.", 404);
     const back = absoluteUrl(`/account?t=${encodeURIComponent(String(body.account))}`);
 

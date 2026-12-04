@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readLink } from "@/lib/signed-link";
-import { getServiceClient } from "@/lib/supabase";
+import { sql } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,10 +8,8 @@ export const dynamic = "force-dynamic";
 async function unsubscribe(token: string | null): Promise<boolean> {
   const email = readLink("unsubscribe", token);
   if (!email) return false;
-  const { error } = await getServiceClient()
-    .from("email_suppressions")
-    .upsert({ email: email.toLowerCase(), reason: "unsubscribed" }, { onConflict: "email", ignoreDuplicates: true });
-  if (error) throw new Error(error.message);
+  await sql()`insert into email_suppressions (email, reason) values (${email.toLowerCase()}, 'unsubscribed')
+              on conflict (email) do nothing`;
   return true;
 }
 

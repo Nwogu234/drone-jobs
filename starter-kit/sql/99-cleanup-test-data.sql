@@ -6,7 +6,7 @@
 -- =============================================================================
 
 -- Step 1: look (changes nothing)
-select 'accounts' as table_name, id::text, name, email, created_at
+select id, name, email, created_at
 from public.accounts
 where upper(btrim(name)) like 'TEST QA%' or is_test
 order by created_at desc;

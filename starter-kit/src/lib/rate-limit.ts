@@ -34,21 +34,16 @@ export function clientIp(request: Request): string {
 }
 
 /**
- * A limit shared by every server instance (F36), for things that cost money or
- * guard a password: admin sign-in and AI rewrites. Uses the database; if that
- * is not set up yet it falls back to this instance's own limit.
+ * A limit shared by every server instance (Hire a Drone F36), for things that
+ * cost money or guard a password: admin sign-in and AI calls. Uses the
+ * database; if that is not reachable it falls back to this instance's own limit.
  */
 export async function sharedRateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
   if (!rateLimit(key, limit, windowMs)) return false;
   try {
-    const { getServiceClient } = await import("@/lib/supabase");
-    const { data, error } = await getServiceClient().rpc("hit_rate_limit", {
-      p_key: key.slice(0, 200),
-      p_max: limit,
-      p_window_seconds: Math.ceil(windowMs / 1000),
-    });
-    if (error) return true;
-    return data !== false;
+    const { sql } = await import("@/lib/db");
+    const rows = await sql()`select hit_rate_limit(${key.slice(0, 200)}, ${limit}, ${Math.ceil(windowMs / 1000)}) as ok`;
+    return rows[0]?.ok !== false;
   } catch {
     return true;
   }

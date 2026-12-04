@@ -75,24 +75,24 @@ export async function sendEmails(messages: EmailMessage[]): Promise<EmailOutcome
 
 async function queueForRetry(messages: EmailMessage[], error: string): Promise<void> {
   try {
-    const { getServiceClient } = await import("@/lib/supabase");
-    const { error: insertError } = await getServiceClient()
-      .from("email_outbox")
-      .insert(
-        messages.map((m) => ({
-          to_email: m.to,
-          subject: m.subject,
-          html: m.html,
-          text: m.text,
-          reply_to: m.replyTo ?? null,
-          attempts: 1,
-          last_error: error.slice(0, 500),
-        })),
-      );
-    if (insertError) console.error("[email] could not queue for retry", insertError.message);
+    const { sql } = await import("@/lib/db");
+    const db = sql();
+    await db.transaction(
+      messages.map(
+        (m) => db`insert into email_outbox (to_email, subject, html, text, reply_to, attempts, last_error)
+                  values (${m.to}, ${m.subject}, ${m.html}, ${m.text}, ${m.replyTo ?? null}, 1, ${error.slice(0, 500)})`,
+      ),
+    );
   } catch (queueError) {
     console.error("[email] could not queue for retry", queueError);
   }
+}
+
+/** True when this address unsubscribed, bounced or complained. Check before every marketing or alert email. */
+export async function isSuppressed(email: string): Promise<boolean> {
+  const { sql } = await import("@/lib/db");
+  const rows = await sql()`select 1 from email_suppressions where email = ${email.trim().toLowerCase()}`;
+  return rows.length > 0;
 }
 
 /** One-click unsubscribe link for an email address (works for marketing and alerts). */

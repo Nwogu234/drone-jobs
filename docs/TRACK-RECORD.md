@@ -10,7 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-04 | *(this PR)* | Starter kit for new projects (`starter-kit/`): security, payments, credits, email, admin, SEO and testing, made generic. Not part of the live site |
+| 2026-12-04 | *(this PR)* | Starter kit for new projects (`starter-kit/`, on a Neon database): security, payments, credits, email, admin, SEO and testing, made generic. Not part of the live site |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |
 | 2026-12-02 15:49 | #19 | Vercel Web Analytics (visitor tracking) |
 | 2026-12-02 15:49 | #21 | Owner's legal name and address on Terms, Privacy and cold emails |

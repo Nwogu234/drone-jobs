@@ -3,7 +3,7 @@ import { promisify } from "util";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { SITE } from "@/config/kit";
-import { getServiceClient } from "@/lib/supabase";
+import { sql } from "@/lib/db";
 
 /**
  * Admin sign-in with three roles (from Hire a Drone, where they are called
@@ -171,11 +171,8 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   if (!payload) return null;
   if (payload.r === "owner") return { role: "owner", userId: null, name: "Owner", email: null };
   try {
-    const { data } = await getServiceClient()
-      .from("admin_users")
-      .select("id, name, email, role, session_version, is_active")
-      .eq("id", payload.u)
-      .maybeSingle();
+    const rows = await sql()`select id, name, email, role, session_version, is_active from admin_users where id = ${payload.u}::uuid`;
+    const data = rows[0];
     if (!data || !data.is_active || data.session_version !== payload.v) return null;
     return { role: data.role as AdminRole, userId: data.id, name: data.name, email: data.email };
   } catch {

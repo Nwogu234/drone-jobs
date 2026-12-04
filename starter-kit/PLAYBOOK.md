@@ -25,30 +25,40 @@ You already have all of these from Hire a Drone. Use the same logins; each proje
 |---|---|---|
 | GitHub | Stores the code | https://github.com |
 | Vercel | Runs the website | https://vercel.com/dashboard |
-| Supabase | The database | https://supabase.com/dashboard |
+| Neon | The database | https://console.neon.tech |
 | Resend | Sends the site's emails | https://resend.com |
 | Stripe | Card payments | https://dashboard.stripe.com |
 
 ---
 
-## Step 2. Database (Supabase), 15 minutes
+## Step 2. Database (Neon), 15 minutes
 
-1. Open https://supabase.com/dashboard and press **New project**. Name it after the project, pick
-   the region closest to your customers (London for the UK), and let it make a database password
-   (you will not need it, but save it in your password manager).
-2. When it is ready, open **SQL Editor** (left menu) and press **New query**.
-3. Paste each file from the `supabase` folder, **in this order**, pressing **Run** after each:
+1. Open https://console.neon.tech and press **New Project**. Name it after the project, pick the
+   region closest to your customers (**AWS Europe (London)** for the UK), and press **Create**.
+   One Neon project per website; never share a database between two projects.
+2. Open **SQL Editor** (left menu). It runs as the project owner, which is what setup needs.
+3. Paste each file from the `sql` folder, **in this order**, pressing **Run** after each:
    1. `01-foundation.sql`
-   2. `02-set-app-secret.sql`: first replace `PASTE-YOUR-SECRET-HERE` on the `values` line with a
-      48-character random secret (ask Claude for one, or use https://www.random.org/strings/).
-      **Keep that secret for Step 4.** It should finish with `secret_saved = true`.
-   3. `03-accounts-and-credits.sql`
-   4. `04-admin-team.sql`
+   2. `02-accounts-and-credits.sql`
+   3. `03-admin-team.sql`
+   4. `04-app-role.sql`: first replace `PASTE-A-NEW-PASSWORD` with a 48-character random password
+      (ask Claude for one, or https://www.random.org/strings/ with letters and digits). It should
+      finish with one row: `app_user | true | false`. **Keep that password for the next step.**
    5. `90-security-check.sql`: every line must say `ok`. If one does not, send Claude a screenshot.
-4. Open **Project Settings → API Keys** and copy:
-   - the **Project URL** (also under **Project Settings → Data API**),
-   - the **anon / publishable** key (the public one; it is safe in web pages),
-   - do **not** copy the `service_role` / secret key. The kit does not need it, which is safer.
+4. Make the website's connection string:
+   - On the project's dashboard press **Connect**, keep **Connection pooling** on, and copy the
+     string. It starts `postgresql://neondb_owner:` followed by the owner password.
+   - In a text editor, replace `neondb_owner:` and the password after it (up to the `@`) with
+     `app_user:` and the password from 04. Example:
+     `postgresql://app_user:YOUR48CHARPASSWORD@ep-cool-name-123456-pooler.eu-west-2.aws.neon.tech/neondb?sslmode=require`
+   - That is your `DATABASE_URL` for Step 4. **Never put the `neondb_owner` string in Vercel**: it can
+     delete everything. The `app_user` one cannot.
+   - Delete the text file afterwards.
+5. Leave Neon's **Data API** switched off (it is off unless you turn it on). The website talks to
+   the database only from its own server.
+
+Do not create the website's login under **Roles** in the Neon Console: roles made there get owner
+powers. Always use `04-app-role.sql`.
 
 ---
 
@@ -71,9 +81,7 @@ notes is in `.env.example`. For the random ones, ask Claude for three different 
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | Your domain, e.g. `https://cespro.co.uk` (the vercel.app address until you have one) |
 | `LEGAL_FOOTER` | Your legal name and postal address, shown in every marketing email (the law requires it) |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL (Step 2.4) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon / publishable key (Step 2.4) |
-| `SUPABASE_APP_SECRET` | The secret you pasted into `02-set-app-secret.sql` |
+| `DATABASE_URL` | The `app_user` connection string you made in Step 2.4 |
 | `ADMIN_PASSWORD` | A long password only you know. Signs you in at `/admin` as the owner |
 | `LINK_SECRET` | Random 48 characters (customer links and unsubscribe links) |
 | `CRON_SECRET` | Random 48 characters (Vercel uses it for the daily jobs by itself) |
@@ -144,7 +152,7 @@ Use **test mode** first (the toggle at the top of the Stripe dashboard).
    are in `docs/OUTSIDE-TESTING.md`.
 2. Every run is written up in `docs/qa/` and every release in `docs/TRACK-RECORD.md`, and a copy is
    saved to the project files `track-record` folder.
-3. Re-run `supabase/90-security-check.sql` after every new table.
+3. Re-run `sql/90-security-check.sql` after every new table.
 
 ---
 
@@ -161,8 +169,8 @@ project; your part is the accounts each one needs (listed there).
 | Service | Free tier covers | Paid when |
 |---|---|---|
 | Vercel Hobby | Personal projects | Commercial use: Vercel's terms ask for Pro ($20/month) once the site makes money |
-| Supabase Free | 2 active projects, 500 MB database each; paused after 1 week with no activity | Pro from $25/month: no pausing, more projects |
+| Neon Free | 100 projects; 1 GB storage and 100 compute hours a month per project (20 GB storage across all); sleeps after 5 minutes idle and wakes on the next visit (a second or so) | Launch plan, pay as you go, no monthly minimum: about $15/month for a small busy site |
 | Resend Free | 3,000 emails a month, 100 a day, 3 domains | Pro $20/month: 50,000 emails, no daily limit, 10 domains |
 | Stripe | No monthly fee | 1.5% + 20p per UK card payment |
 
-Supabase's 2 free projects run out fast with many projects: from the third project, either pay for Supabase Pro or pause an unused project. Claude re-checks these prices whenever you start a project.
+Neon's free plan is enough to start every project on: 100 projects means no need to pay per new project. A project only needs the paid Launch plan when it uses up its 100 compute hours in a month (the database would then pause until the next month) or passes 1 GB. Claude re-checks these prices whenever you start a project.

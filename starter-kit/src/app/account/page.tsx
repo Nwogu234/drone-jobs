@@ -3,7 +3,7 @@ import BuyCredits from "@/components/BuyCredits";
 import { CREDITS, SUBSCRIPTION } from "@/config/kit";
 import { creditBalance } from "@/lib/credits";
 import { readLink } from "@/lib/signed-link";
-import { getServiceClient } from "@/lib/supabase";
+import { sql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false } };
@@ -16,10 +16,9 @@ export const metadata: Metadata = { title: "Your account", robots: { index: fals
 export default async function AccountPage({ searchParams }: { searchParams: { t?: string; paid?: string } }) {
   const accountId = readLink("account", searchParams.t);
   if (!accountId) return <p style={{ padding: 24 }}>This link has expired. Ask for a new one by email.</p>;
-  const supabase = getServiceClient();
-  const { data: account } = await supabase.from("accounts").select("id, name, is_pro").eq("id", accountId).maybeSingle();
+  const [account] = await sql()`select id, name, is_pro from accounts where id = ${accountId}::uuid`;
   if (!account) return <p style={{ padding: 24 }}>Account not found.</p>;
-  const balance = await creditBalance(supabase, account.id);
+  const balance = await creditBalance(account.id);
   return (
     <section style={{ maxWidth: 640, margin: "32px auto", padding: "0 16px" }}>
       <h1>Hello {account.name}</h1>

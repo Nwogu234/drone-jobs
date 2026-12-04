@@ -9,7 +9,7 @@ import {
   verifyPassword,
 } from "@/lib/admin-auth";
 import { clientIp, sharedRateLimit } from "@/lib/rate-limit";
-import { getServiceClient } from "@/lib/supabase";
+import { sql } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,17 +40,13 @@ export async function POST(request: Request) {
     if (checkAdminPassword(password)) role = "owner";
   } else {
     try {
-      const supabase = getServiceClient();
-      const { data } = await supabase
-        .from("admin_users")
-        .select("id, role, password_hash, session_version, is_active")
-        .ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`))
-        .maybeSingle();
+      const [data] = await sql()`select id, role, password_hash, session_version, is_active
+                                 from admin_users where lower(email) = ${email}`;
       if (data && data.is_active && (await verifyPassword(password, data.password_hash))) {
         role = data.role as AdminRole;
         userId = data.id;
         version = data.session_version;
-        await supabase.from("admin_users").update({ last_login_at: new Date().toISOString() }).eq("id", data.id);
+        await sql()`update admin_users set last_login_at = now() where id = ${data.id}`;
       }
     } catch {
       return redirectTo(request, "/admin?error=unavailable");

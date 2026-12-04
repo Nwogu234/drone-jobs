@@ -1,10 +1,10 @@
 -- =============================================================================
--- 04 Admin team logins. Run after 01. Safe to re-run.
+-- 03 Admin team logins. Run after 01. Safe to run more than once.
 --
 -- The owner is NOT stored here: the owner signs in at /admin with
 -- ADMIN_PASSWORD and no email, so nobody in this table can ever change or
--- remove the owner. Managers and workers each get their own email + password.
--- Passwords are stored as scrypt hashes, never as plain text.
+-- remove the owner. Managers and workers each get their own email + password,
+-- stored as scrypt hashes, never as plain text.
 -- =============================================================================
 
 create table if not exists public.admin_users (
@@ -20,11 +20,3 @@ create table if not exists public.admin_users (
   last_login_at    timestamptz
 );
 create unique index if not exists admin_users_email_key on public.admin_users (lower(email));
-
-alter table public.admin_users enable row level security;
-drop policy if exists "Server only" on public.admin_users;
-create policy "Server only" on public.admin_users for all to anon, authenticated
-  using (private.is_server()) with check (private.is_server());
-revoke all on public.admin_users from anon, authenticated;
-grant select, insert, update on public.admin_users to anon, authenticated;
-grant all on public.admin_users to service_role;

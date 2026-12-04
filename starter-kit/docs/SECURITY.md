@@ -6,13 +6,15 @@ Claude checks new code against this list before each pull request.
 
 ## The database
 
-1. **The public key is public.** It is inside every web page. It must never be enough to read or
-   write private data. Every table has row level security on, and every rule checks
-   `private.is_server()` (the app secret). *Hire a Drone F01: anyone could add a pilot with free Pro dates.*
-2. **New table = paste the RLS block** (copy one from `03-accounts-and-credits.sql`) and re-run
-   `supabase/90-security-check.sql`. Every line must say `ok`.
-3. **Prefer the app secret over the service_role key** in Vercel. If a key leaks, the app secret can
-   be changed with one SQL file; the service_role key opens everything.
+1. **Only the server touches the database.** No database key or connection string ever goes into
+   a web page, and Neon's Data API stays off. (On Hire a Drone, Supabase's public key was in every
+   page, which is how F01 happened: anyone could add a pilot with free Pro dates.)
+2. **The website logs in as `app_user`, never as `neondb_owner`.** `app_user` has only the rights the
+   site needs. New table = add its grant line to `sql/04-app-role.sql`, run it, then run
+   `sql/90-security-check.sql`. Every line must say `ok`.
+3. **Create `app_user` with the SQL file, not in the Neon Console.** Roles made in the Console get
+   owner powers (Neon's `neon_superuser`); the security check flags that. And every query uses
+   `sql()` with `${values}`, never SQL glued together from strings, so typed input can never change a query.
 4. **Money and credits are a ledger.** Never update a balance; add a row. External ids
    (Stripe session, invoice) are unique, so nothing is counted twice.
 5. **Anything two people can click at once is one locked database step** (`spend_credits`,

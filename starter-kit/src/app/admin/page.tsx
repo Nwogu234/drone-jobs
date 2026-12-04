@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ROLE_LABELS, can, getAdminSession } from "@/lib/admin-auth";
+import { isDatabaseConfigured } from "@/lib/db";
 import { isEmailConfigured } from "@/lib/email";
 import { indexNowKey } from "@/lib/indexnow";
 import { isStripeConfigured, stripeLiveMode } from "@/lib/stripe";
@@ -11,7 +12,7 @@ const ERRORS: Record<string, string> = {
   invalid: "Wrong email or password.",
   locked: "Too many tries. Wait 15 minutes.",
   config: "ADMIN_PASSWORD is not set in Vercel yet.",
-  unavailable: "The database is not reachable. Check the Supabase settings.",
+  unavailable: "The database is not reachable. Check DATABASE_URL in Vercel.",
 };
 
 /** Sign-in, then a setup checklist that shows which keys are in place. Build the project's own admin pages from here. */
@@ -39,7 +40,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Record
   }
 
   const checks: [string, boolean][] = [
-    ["Database (Supabase) keys", Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.SUPABASE_APP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY))],
+    ["Database (Neon) connection", isDatabaseConfigured()],
     ["Email (Resend) key", isEmailConfigured()],
     ["Sending address (RESEND_FROM_EMAIL)", Boolean(process.env.RESEND_FROM_EMAIL)],
     ["Card payments (Stripe) key", isStripeConfigured()],
