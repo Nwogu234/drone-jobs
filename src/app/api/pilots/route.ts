@@ -1,3 +1,4 @@
+import { recordReferral } from "@/lib/risk-free";
 import { startLaunchOfferClock } from "@/lib/alerts";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
@@ -188,6 +189,9 @@ export async function POST(request: Request) {
       await blockInInstantly(claimedProspect?.business_email ?? null);
       if (claimedProspect?.business_email !== email) await blockInInstantly(email);
     }
+
+    // Invited by another pilot: remember who, so they earn credits on this pilot's first payment.
+    if (body.ref) await recordReferral(supabase, body.ref, pilot);
 
     // Private link to the pilot's automatic bid settings. Signup still
     // succeeds if it cannot be made; the pilot can ask for one later.

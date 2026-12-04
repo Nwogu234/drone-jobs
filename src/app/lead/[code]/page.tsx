@@ -16,6 +16,8 @@ import {
   formatAmount,
   marketPricing,
   quoteCost,
+  REFUND_AFTER_DAYS,
+  REVIEW_REWARD_CREDITS,
 } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { getPriceRange, getService, isServiceSlug, urgencyLabel } from "@/config/services";
@@ -256,7 +258,12 @@ export default async function LeadPage({
               <li>Seeing the job is free. Quoting costs {cost} credits.</li>
               <li>Your price reaches the client instantly, and you get their name, email and phone.</li>
               <li>Only {MAX_QUOTES_PER_JOB} pilots can quote on each job.</li>
+              <li>
+                Low-risk: if the client hasn&apos;t hired anyone {REFUND_AFTER_DAYS} days after your quote, half your
+                credits come back automatically.
+              </li>
               <li>Fake or spam job? We refund your credits.</li>
+              <li>Win the job and get 4 or 5 stars from the client: earn {REVIEW_REWARD_CREDITS} free credits.</li>
               <li>0% commission. The client pays you directly.</li>
             </ul>
           </div>

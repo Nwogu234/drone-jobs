@@ -34,6 +34,10 @@ export interface DashboardRequest {
   details: string | null;
   status: "open" | "hired" | "closed";
   hiredQuoteId: string | null;
+  /** The client's rating of the pilot they chose, once given. */
+  review: { rating: number; comment: string | null } | null;
+  /** Rating the chosen pilot opens a day after choosing (worked out on the server). */
+  reviewOpen: boolean;
   quotes: DashboardQuote[];
 }
 
@@ -315,9 +319,114 @@ function RequestCard({ request }: { request: DashboardRequest }) {
               Your pilot has your details and will be in touch. Something wrong? Reply to any of our emails.
             </p>
           )}
+          {request.status === "hired" && (
+            <RatePilot
+              briefId={request.id}
+              pilotName={request.quotes.find((q) => q.id === request.hiredQuoteId)?.pilot.businessName ?? "your pilot"}
+              review={request.review}
+              open={request.reviewOpen}
+            />
+          )}
         </div>
       </div>
     </article>
+  );
+}
+
+function RatePilot({
+  briefId,
+  pilotName,
+  review,
+  open,
+}: {
+  briefId: string;
+  pilotName: string;
+  review: DashboardRequest["review"];
+  open: boolean;
+}) {
+  const router = useRouter();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  if (review || sent) {
+    const stars = review?.rating ?? rating;
+    return (
+      <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-slate-300">
+        You rated {pilotName} <span className="text-amber-300" aria-label={`${stars} out of 5 stars`}>{"★".repeat(stars)}</span>
+        {"★".repeat(5 - stars) && <span className="text-slate-600" aria-hidden="true">{"★".repeat(5 - stars)}</span>}. Thank you.
+      </p>
+    );
+  }
+  if (!open) {
+    return <p className="mt-3 text-slate-400">Once the job is done, you can rate {pilotName} here.</p>;
+  }
+
+  async function send() {
+    if (rating < 1) {
+      setError("Tap a star first.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/account/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief_id: briefId, rating, comment }),
+      });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? "That did not go through. Try again.");
+      } else {
+        setSent(true);
+        router.refresh();
+      }
+    } catch {
+      setError("We could not reach the server. Check your connection and try again.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="mt-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-slate-300">
+      <p className="font-semibold text-white">How did {pilotName} do?</p>
+      <div className="mt-2 flex gap-1" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={rating === n}
+            aria-label={`${n} star${n === 1 ? "" : "s"}`}
+            onClick={() => setRating(n)}
+            className={`min-h-[44px] min-w-[44px] text-3xl leading-none ${n <= rating ? "text-amber-300" : "text-slate-600 hover:text-slate-400"}`}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      <label className="mt-2 block text-xs text-slate-400" htmlFor={`review-${briefId}`}>
+        Anything to add? (optional)
+      </label>
+      <textarea
+        id={`review-${briefId}`}
+        className="input mt-1 min-h-[72px]"
+        maxLength={1000}
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+      />
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
+      <button type="button" className="btn-primary mt-3 !min-h-[44px] !py-2" disabled={busy} onClick={send}>
+        {busy ? "Sending..." : "Send rating"}
+      </button>
+    </div>
   );
 }
 

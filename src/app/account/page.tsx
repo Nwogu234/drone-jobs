@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { REVIEW_OPENS_AFTER_HOURS } from "@/config/credits";
+import { reviewsForBriefs } from "@/lib/risk-free";
 import ClientRequests, { type DashboardRequest } from "@/components/ClientRequests";
 import ClientSignIn from "@/components/ClientSignIn";
 import ClientSignOut from "@/components/ClientSignOut";
@@ -91,6 +93,10 @@ export default async function AccountPage({
   let loadFailed = false;
   try {
     const { briefs, quotes } = await loadClientDashboard(supabase, me.email);
+    const reviews = await reviewsForBriefs(
+      supabase,
+      briefs.filter((b) => b.client_status === "hired").map((b) => b.id),
+    );
     requests = briefs.map((brief) => ({
       id: brief.id,
       reference: briefReference(brief.id),
@@ -101,6 +107,11 @@ export default async function AccountPage({
       details: brief.project_details,
       status: brief.client_status ?? "open",
       hiredQuoteId: brief.hired_bid_id,
+      review: reviews.get(brief.id) ?? null,
+      reviewOpen:
+        brief.client_status === "hired" &&
+        (!brief.client_decided_at ||
+          Date.parse(brief.client_decided_at) + REVIEW_OPENS_AFTER_HOURS * 60 * 60 * 1000 <= Date.now()),
       quotes: (quotes.get(brief.id) ?? []).map((q) => ({
         id: q.id,
         price: formatBidPrice(q.priceFrom, q.priceTo, brief.country_code),
