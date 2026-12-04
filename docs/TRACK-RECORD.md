@@ -10,7 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-04 | *(open)* | Google search ads, switched off until the Google Ads ID is added: cookie banner (Accept/Reject), conversion on quote request and pilot sign-up, ad keyword saved with each quote request, `/api/ads/feed` for the Google Ads autopilot script (`docs/ads/`) |
+| 2026-12-04 | #31 *(waiting to merge)* | Google search ads, switched off until the Google Ads ID is added: cookie banner (Accept/Reject), conversion on quote request and pilot sign-up, ad keyword saved with each quote request, `/api/ads/feed` for the Google Ads autopilot script (`docs/ads/`) |
 | 2026-12-04 | #29 | Low-risk quoting: half credits back automatically when nobody is hired 14 days after a quote (max 5 a month, expire in 30 days); 3 credits for a good review; 10 + 5 credits for a paid invite; shown on join, job pages, pilot desk and Terms |
 | 2026-12-04 09:05 | #28 | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |
