@@ -10,7 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-04 | *(PR waiting to merge)* | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. Needs `client-accounts-2026-12-04.sql` run first |
+| 2026-12-04 09:05 | #28 | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. (SQL run 09:00) |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |
 | 2026-12-02 15:49 | #19 | Vercel Web Analytics (visitor tracking) |
 | 2026-12-02 15:49 | #21 | Owner's legal name and address on Terms, Privacy and cold emails |
