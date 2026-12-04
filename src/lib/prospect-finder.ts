@@ -3,6 +3,7 @@ import { absoluteUrl } from "@/config/site";
 import type { LegalForm } from "@/lib/outreach";
 import { domainOf, rowToProspect } from "@/lib/outreach";
 import { loadSuppressions } from "@/lib/outreach-db";
+import { MARKETS, type MarketCode } from "@/config/markets";
 
 /**
  * Automatic prospect finder. Runs from the daily cron (/api/cron/prospects)
@@ -10,14 +11,16 @@ import { loadSuppressions } from "@/lib/outreach-db";
  *
  * 1. Discover: read public registers (Australia's CASA ReOC holders list and
  *    ABN Lookup, UK Companies House, Ireland's CRO open data) and queue each business
- *    as a candidate. Canada has no register API that searches by name, so
- *    Canada (and the other markets) rely on job rescue's web search.
+ *    as a candidate. Canada, South Africa, Nigeria, the UAE and Germany have
+ *    no usable register, so a small daily web-search sweep finds drone
+ *    businesses' own websites there (needs BRAVE_SEARCH_API_KEY).
  * 2. Enrich: for a few candidates per run, find the business's own website,
  *    check it is a drone business, read its services and the contact email
  *    it publishes, and add it as a private draft profile.
  *
- * It never uses search engines' or maps' results, social networks or guessed
- * email addresses, and it respects each website's robots.txt.
+ * A web search is only used to find a business's own website; nothing from
+ * the search result itself is stored. It never uses maps listings, social
+ * networks or guessed email addresses, and it respects each website's robots.txt.
  */
 
 const USER_AGENT = `HireADroneDirectoryBot/1.0 (+${absoluteUrl("/")})`;
@@ -31,9 +34,9 @@ const ABN_API = "https://abr.business.gov.au/json/MatchingNames.aspx";
 const ABN_TERMS = ["drone", "drones", "aerial", "uav", "rpas", "unmanned aerial"];
 
 export interface Candidate {
-  source: "casa" | "companies_house" | "abn" | "cro";
+  source: "casa" | "companies_house" | "abn" | "cro" | "web";
   source_ref: string;
-  country_code: "au" | "uk" | "ie";
+  country_code: MarketCode;
   business_name: string;
   legal_form: LegalForm;
   company_number: string | null;
@@ -47,7 +50,53 @@ export interface FinderReport {
   discovered: number;
   checked: number;
   added: number;
+  /** Web searches used this run (each costs a little of the Brave allowance). */
+  searches: number;
   notes: string[];
+}
+
+/**
+ * Brave's free allowance is about US$5 a month (roughly 1,000 searches).
+ * Four finder runs a day x 7 searches stays under it with room for job rescue.
+ */
+export const SEARCHES_PER_RUN = 7;
+
+// -----------------------------------------------------------------------------
+// Web search (Brave). Used only to find a business's own website.
+// -----------------------------------------------------------------------------
+
+export const SKIP_HOSTS =
+  /(facebook|instagram|linkedin|youtube|twitter|x\.com|tiktok|pinterest|yell|checkatrade|yelp|trustpilot|bark\.com|gumtree|google|wikipedia|tripadvisor|indeed|reddit|amazon|ebay|hireadrone|drone-jobs|ratedpeople|mybuilder|thomsonlocal|192\.com|freeindex|cylex|hotfrog|yellowpages|truelocal|airtasker|hipages|gov\.|\.gov|caa\.co\.uk|casa\.gov|upwork|fiverr|droners|zeitview|dronebase|glassdoor|alibaba|aliexpress|dji\.com|jumia|olx|kijiji|craigslist|gelbeseiten|dasoertliche|11880|brabys|snupit|vconnect|businesslist|finelib|dubizzle)/i;
+
+const BRAVE_COUNTRY: Record<string, string> = { uk: "GB", ca: "CA", au: "AU", ie: "IE", za: "ZA", de: "DE", ae: "AE", ng: "NG" };
+
+/** Home pages of the businesses a web search returns (directories, social and job sites skipped). */
+export async function webSearch(query: string, country: string): Promise<string[]> {
+  const key = process.env.BRAVE_SEARCH_API_KEY;
+  if (!key) return [];
+  const params = new URLSearchParams({ q: query, count: "20" });
+  if (BRAVE_COUNTRY[country]) params.set("country", BRAVE_COUNTRY[country]);
+  const result = await fetchText(`https://api.search.brave.com/res/v1/web/search?${params}`, 10000, {
+    "X-Subscription-Token": key,
+    Accept: "application/json",
+  });
+  if (!result.ok) throw new Error(`web search HTTP ${result.status}`);
+  return searchOrigins(result.text);
+}
+
+/** Pulls distinct business home pages out of a Brave search response. */
+export function searchOrigins(json: string): string[] {
+  const parsed = JSON.parse(json || "{}") as { web?: { results?: { url?: string }[] } };
+  const origins = new Set<string>();
+  for (const item of parsed.web?.results ?? []) {
+    try {
+      const url = new URL(item.url ?? "");
+      if (!SKIP_HOSTS.test(url.hostname)) origins.add(url.origin + "/");
+    } catch {
+      // skip
+    }
+  }
+  return Array.from(origins);
 }
 
 // -----------------------------------------------------------------------------
@@ -499,6 +548,75 @@ export async function croNear(place: string, limit = 40): Promise<Candidate[]> {
 }
 
 // -----------------------------------------------------------------------------
+// Discover: web-search sweep for markets without a usable register
+// -----------------------------------------------------------------------------
+
+/** Markets swept by web search. Australia is here while CASA's list only loads in a browser. */
+export const SWEEP_MARKETS: MarketCode[] = ["ca", "au", "za", "ng", "ae", "de"];
+const SWEEP_QUERIES: Record<string, string[]> = {
+  de: ["Drohnen Dienstleister {city}", "Drohnenaufnahmen {city}", "Drohnen Vermessung {city}"],
+  default: ["drone services {city}", "drone company {city}", "aerial drone photography {city}"],
+};
+
+/** Every (market, city, query) the sweep cycles through, interleaved so each market gets searches every day. */
+export function sweepPlan(): { country: MarketCode; city: string; query: string }[] {
+  const byMarket = SWEEP_MARKETS.map((code) => {
+    const list: { country: MarketCode; city: string; query: string }[] = [];
+    for (const query of SWEEP_QUERIES[code] ?? SWEEP_QUERIES.default) {
+      for (const c of MARKETS[code].cities) list.push({ country: code, city: c.name, query: query.replace("{city}", c.name) });
+    }
+    return list;
+  });
+  const out: { country: MarketCode; city: string; query: string }[] = [];
+  for (let i = 0; byMarket.some((list) => i < list.length); i++) {
+    for (const list of byMarket) if (i < list.length) out.push(list[i]);
+  }
+  return out;
+}
+
+export function webCandidates(origins: string[], country: MarketCode, city: string): Candidate[] {
+  const seen = new Set<string>();
+  const unique = origins.filter((origin) => {
+    const key = domainOf(origin) ?? origin;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.map((origin) => ({
+    source: "web" as const,
+    source_ref: domainOf(origin) ?? origin,
+    country_code: country,
+    business_name: domainOf(origin) ?? origin,
+    legal_form: "unknown" as LegalForm,
+    company_number: null,
+    licence_ref: null,
+    city,
+    region: null,
+    source_url: origin,
+  }));
+}
+
+async function discoverWeb(supabase: SupabaseClient, searches: number, report: FinderReport): Promise<number> {
+  if (!process.env.BRAVE_SEARCH_API_KEY || searches <= 0) return 0;
+  const plan = sweepPlan();
+  let cursor = Number(await getState(supabase, "web_sweep")) || 0;
+  let added = 0;
+  for (let n = 0; n < searches; n++) {
+    const step = plan[cursor % plan.length];
+    cursor = (cursor + 1) % plan.length;
+    try {
+      report.searches++;
+      added += await queue(supabase, webCandidates(await webSearch(step.query, step.country), step.country, step.city));
+    } catch (error) {
+      report.notes.push(`Web sweep "${step.query}": ${error instanceof Error ? error.message : "failed"}`);
+      break;
+    }
+  }
+  await setState(supabase, "web_sweep", String(cursor));
+  return added;
+}
+
+// -----------------------------------------------------------------------------
 // Enrich: find and read the business's own website
 // -----------------------------------------------------------------------------
 
@@ -614,7 +732,11 @@ export interface SiteRead {
   pages: string[];
 }
 
-export async function readWebsite(candidate: Candidate): Promise<SiteRead | "no_website" | "not_drone" | "blocked"> {
+export async function readWebsite(
+  candidate: Candidate,
+  /** Called when guessing fails; returns false when no web search is left this run. */
+  takeSearch?: () => boolean,
+): Promise<SiteRead | "no_website" | "not_drone" | "blocked"> {
   let home: { url: string; text: string } | null = null;
   let blocked = false;
   for (const domain of guessDomains(candidate)) {
@@ -632,8 +754,33 @@ export async function readWebsite(candidate: Candidate): Promise<SiteRead | "no_
       // try the next guess
     }
   }
+  if (!home && !blocked && takeSearch && process.env.BRAVE_SEARCH_API_KEY && takeSearch()) {
+    home = await findSiteBySearch(candidate);
+  }
   if (!home) return blocked ? "blocked" : "no_website";
   return readFromHome(home);
+}
+
+/** Searches the business's exact name and keeps the first site that names it. */
+async function findSiteBySearch(candidate: Candidate): Promise<{ url: string; text: string } | null> {
+  const place = candidate.city ? ` ${candidate.city}` : "";
+  let origins: string[] = [];
+  try {
+    origins = await webSearch(`"${candidate.business_name}"${place}`, candidate.country_code);
+  } catch {
+    return null;
+  }
+  for (const origin of origins.slice(0, 3)) {
+    try {
+      const result = await fetchText(origin, 6000);
+      if (!result.ok || !result.text || !nameAppearsOn(result.text, candidate)) continue;
+      if (!(await robotsAllows(new URL(result.url).origin))) continue;
+      return { url: result.url, text: result.text };
+    } catch {
+      // try the next result
+    }
+  }
+  return null;
 }
 
 /** Reads a site we already know the address of (e.g. from a web search). */
@@ -732,7 +879,17 @@ async function readFromHome(home: { url: string; text: string }): Promise<SiteRe
   };
 }
 
-async function enrich(supabase: SupabaseClient, limit: number, deadline: number, report: FinderReport) {
+function cleanName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, 120);
+}
+
+async function enrich(
+  supabase: SupabaseClient,
+  limit: number,
+  deadline: number,
+  report: FinderReport,
+  searchBudget: number,
+) {
   const { data, error } = await supabase
     .from("prospect_candidates")
     .select("*")
@@ -740,8 +897,22 @@ async function enrich(supabase: SupabaseClient, limit: number, deadline: number,
     .order("created_at")
     .limit(limit);
   if (error) throw new Error(error.message);
+  const rows = [...(data ?? [])];
+  // Spare room: give businesses whose website could not be guessed one more
+  // try with a web search (attempts = 1 means only guessing was tried).
+  if (rows.length < limit && process.env.BRAVE_SEARCH_API_KEY) {
+    const { data: retry } = await supabase
+      .from("prospect_candidates")
+      .select("*")
+      .eq("status", "no_website")
+      .eq("attempts", 1)
+      .neq("source", "web")
+      .order("created_at")
+      .limit(limit - rows.length);
+    rows.push(...(retry ?? []));
+  }
   const suppressed = await loadSuppressions(supabase);
-  const queueRows = (data ?? []) as (Candidate & { id: string; attempts: number })[];
+  const queueRows = rows as (Candidate & { id: string; attempts: number })[];
 
   const worker = async () => {
     while (queueRows.length && Date.now() < deadline) {
@@ -750,7 +921,13 @@ async function enrich(supabase: SupabaseClient, limit: number, deadline: number,
       let status = "no_website";
       let website: string | null = null;
       try {
-        const site = await readWebsite(candidate);
+        const takeSearch = () => {
+          if (report.searches >= searchBudget) return false;
+          report.searches++;
+          return true;
+        };
+        const site =
+          candidate.source === "web" ? await readSiteByUrl(candidate.source_url) : await readWebsite(candidate, takeSearch);
         if (typeof site === "string") status = site;
         else {
           website = site.website;
@@ -758,8 +935,8 @@ async function enrich(supabase: SupabaseClient, limit: number, deadline: number,
           if (site.email) {
             const prospect = rowToProspect({
               country_code: candidate.country_code,
-              business_name: candidate.business_name,
-              legal_form: candidate.legal_form,
+              business_name: "name" in site && typeof site.name === "string" ? cleanName(site.name) : candidate.business_name,
+              legal_form: candidate.source === "web" && site.companyHint ? "company" : candidate.legal_form,
               company_number: candidate.company_number ?? "",
               licence_ref: candidate.licence_ref ?? "",
               city: candidate.city ?? "",
@@ -802,14 +979,18 @@ async function enrich(supabase: SupabaseClient, limit: number, deadline: number,
 /** One run of the finder. Keeps inside the time budget so it fits a serverless function. */
 export async function runFinder(
   supabase: SupabaseClient,
-  options: { casaPages?: number; enrichLimit?: number; budgetMs?: number } = {},
+  options: { casaPages?: number; enrichLimit?: number; budgetMs?: number; searches?: number } = {},
 ): Promise<FinderReport> {
   const deadline = Date.now() + (options.budgetMs ?? 50_000);
-  const report: FinderReport = { discovered: 0, checked: 0, added: 0, notes: [] };
+  const report: FinderReport = { discovered: 0, checked: 0, added: 0, searches: 0, notes: [] };
+  const searches = options.searches ?? SEARCHES_PER_RUN;
   report.discovered += await discoverCasa(supabase, options.casaPages ?? 2, report.notes);
   report.discovered += await discoverCompaniesHouse(supabase, report.notes);
   report.discovered += await discoverAbn(supabase, report.notes);
   report.discovered += await discoverCro(supabase, report.notes);
-  await enrich(supabase, options.enrichLimit ?? 30, deadline, report);
+  // About half the search allowance finds new businesses abroad; the rest
+  // looks up websites that could not be guessed.
+  report.discovered += await discoverWeb(supabase, Math.ceil(searches / 2), report);
+  await enrich(supabase, options.enrichLimit ?? 30, deadline, report, searches);
   return report;
 }

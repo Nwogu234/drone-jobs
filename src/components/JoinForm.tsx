@@ -252,6 +252,14 @@ export default function JoinForm({
           Regulator: {market.regulator}. Insurance: {market.insurance}.
         </p>
         {!claim && (
+          <p className="mt-1.5 text-xs text-slate-400">
+            Flying in another country?{" "}
+            <Link href="/join/worldwide" className="underline">
+              Register for your country
+            </Link>
+          </p>
+        )}
+        {!claim && (
           <fieldset className="mt-4">
             <legend className="label">Are you licensed to fly drones for money in {market.name}?</legend>
             <div className="grid grid-cols-2 gap-2">

@@ -169,6 +169,12 @@ export default async function JoinPage({
                 </li>
               ))}
             </ul>
+            <p className="border-t border-slate-800 px-5 py-3 text-sm text-slate-400">
+              Somewhere else?{" "}
+              <Link href="/join/worldwide" className="prose-link">
+                Register for your country
+              </Link>
+            </p>
           </div>
 
           <div className="mt-8">
