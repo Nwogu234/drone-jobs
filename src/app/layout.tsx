@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { SITE } from "@/config/site";
+import CookieBanner from "@/components/CookieBanner";
 import CursorDrone from "@/components/CursorDrone";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -53,6 +54,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CursorDrone />
         {/* Vercel Web Analytics: counts visitors, pages and referrers (no cookies). */}
         <Analytics />
+        {/* Google Ads cookie choice. Renders nothing until NEXT_PUBLIC_GOOGLE_ADS_ID is set. */}
+        <CookieBanner />
       </body>
     </html>
   );
