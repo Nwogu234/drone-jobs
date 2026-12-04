@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import DispatchResult from "@/components/DispatchResult";
 import InstantBids from "@/components/InstantBids";
 import type { PublicBid } from "@/lib/types";
+import { captureAdClick, trackConversion } from "@/lib/ad-tracking";
 import JobTicket from "@/components/JobTicket";
 import ServiceArt from "@/components/ServiceArt";
 import { OTHER_COUNTRIES, getOtherCountry } from "@/config/countries";
@@ -153,6 +154,10 @@ export default function QuoteWizard({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  // Which ad (if any) brought the visitor here. Read from the address, kept in memory.
+  useEffect(() => {
+    captureAdClick();
+  }, []);
   const locationRef = useRef<HTMLInputElement>(null);
   const [siteState, setSiteState] = useState<SiteState>({ key: "", checking: false, check: null });
   const siteCache = useRef(new Map<string, Promise<SiteCheck>>());
@@ -528,6 +533,7 @@ export default function QuoteWizard({
           client_phone: phone,
           website,
           submission_id: submissionId.current || undefined,
+          ad: captureAdClick() ?? undefined,
         }),
       });
       const data = (await response.json().catch(() => null)) as
@@ -539,6 +545,7 @@ export default function QuoteWizard({
         setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
+      trackConversion("quote", data.reference);
       setResult({
         matched: data.matched ?? 0,
         usedFallback: Boolean(data.usedFallback),

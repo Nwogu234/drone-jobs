@@ -4,6 +4,7 @@ import { ContactBlock, LegalShell, Section } from "@/components/LegalPage";
 import { DISPUTE_RULES } from "@/config/disputes";
 import { LEGAL, operatorLine } from "@/config/legal";
 import { SITE } from "@/config/site";
+import { ADS_ENABLED } from "@/lib/ad-tracking";
 
 export const metadata: Metadata = {
   title: "Privacy Policy and Cookies",
@@ -33,6 +34,9 @@ const PROVIDERS = [
   ["Meta (WhatsApp)", "WhatsApp job alerts, if you turn them on"],
   ["Your browser's push service (for example Google or Apple)", "Browser job alerts, if you turn them on"],
   ["Komoot (Photon) and postcodes.io", "Suggesting and checking addresses as you type"],
+  ...(ADS_ENABLED
+    ? [["Google (Google Ads)", "Showing our search ads and, only if you accept the cookie, measuring which ads lead to a quote request or sign-up"]]
+    : []),
 ];
 
 export default function PrivacyPage() {
@@ -174,15 +178,37 @@ export default function PrivacyPage() {
       </Section>
 
       <Section id="cookies" n={next()} title="Cookies and similar technology">
-        <p>We only use cookies and browser storage that the site needs to work or that remember a choice you made. We do not use advertising or tracking cookies, so we do not show a cookie banner.</p>
+        {ADS_ENABLED ? (
+          <p>We use cookies and browser storage that the site needs to work or that remember a choice you made. We also use one kind of advertising cookie, from Google Ads, but only if you press Accept on our cookie banner.</p>
+        ) : (
+          <p>We only use cookies and browser storage that the site needs to work or that remember a choice you made. We do not use advertising or tracking cookies, so we do not show a cookie banner.</p>
+        )}
         <ul>
           <li><strong>Admin sign-in cookie</strong>: keeps our team signed in to the admin pages (12 hours).</li>
           <li><strong>Case gallery cookie</strong> (dl_voter): a random code so each visitor votes once on a case (1 year).</li>
           <li><strong>Country choice</strong>: your chosen country is remembered in your browser&apos;s local storage.</li>
           <li><strong>Payments</strong>: Stripe sets its own cookies on its checkout page to prevent fraud.</li>
+          {ADS_ENABLED && (
+            <>
+              <li><strong>Cookie choice</strong>: whether you accepted or rejected the Google Ads cookie, in your browser&apos;s local storage.</li>
+              <li>
+                <strong>Google Ads conversion cookies</strong> (_gcl_au, _gcl_aw), only if you accept: tell Google that a visit that started from one
+                of our ads went on to send a quote request or sign up, so we know which ads are worth paying for (up to 90 days). We switch off
+                ad personalisation, so they are not used to show you ads elsewhere. You can change your mind with &quot;Cookie settings&quot; at the
+                bottom of every page.
+              </li>
+            </>
+          )}
         </ul>
+        {ADS_ENABLED && (
+          <p>
+            When you arrive from one of our Google ads, the link carries the ad&apos;s campaign, keyword and a click code. If you then send a quote
+            request, we save those details with it, whatever your cookie choice, so we can see which searches bring real jobs. This uses our
+            legitimate interest in spending our advertising budget sensibly, and nothing is stored on your device for it.
+          </p>
+        )}
         <p>We count visits with Vercel Web Analytics, which sets no cookies and stores nothing on your device. It records the page you viewed, the site that referred you, and your rough country, browser and device type, and it does not identify you or follow you across other sites.</p>
-        <p>If we ever add analytics or advertising cookies, we will ask for your consent first.</p>
+        {!ADS_ENABLED && <p>If we ever add analytics or advertising cookies, we will ask for your consent first.</p>}
       </Section>
 
       <Section id="security" n={next()} title="Security and changes">

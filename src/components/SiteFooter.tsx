@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CookieSettingsLink } from "@/components/CookieBanner";
+import { ADS_ENABLED } from "@/lib/ad-tracking";
 import { MARKET_LIST } from "@/config/markets";
 import { CORE_SERVICE_LIST, SERVICE_LIST } from "@/config/services";
 import { SITE } from "@/config/site";
@@ -115,6 +117,11 @@ export default function SiteFooter() {
                 Privacy and cookies
               </Link>
             </li>
+            {ADS_ENABLED && (
+              <li>
+                <CookieSettingsLink className="tap text-left text-slate-400 hover:text-brand-300" />
+              </li>
+            )}
           </ul>
         </div>
       </div>

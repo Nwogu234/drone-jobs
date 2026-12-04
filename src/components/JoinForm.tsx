@@ -1,5 +1,6 @@
 "use client";
 
+import { trackConversion } from "@/lib/ad-tracking";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -136,6 +137,7 @@ export default function JoinForm({
         setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
+      trackConversion("pilot");
       setDone({
         located: data.located,
         credits: data.credits,

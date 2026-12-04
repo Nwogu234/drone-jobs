@@ -20,6 +20,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { isTestName } from "@/config/test-data";
 import { CUSTOM_SERVICE_SLUG } from "@/lib/brief-assist";
 import { briefReference } from "@/lib/brief-text";
+import { recordAdAttribution } from "@/lib/ad-attribution";
 import { isClientSuspended } from "@/lib/disputes";
 import { dashboardLinkFor } from "@/lib/client-accounts";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -260,6 +261,9 @@ export async function POST(request: Request) {
       return alreadySaved({ id: brief.id, matched_pilot_ids: brief.matched_pilot_ids, country_code: countryCode });
     }
     if (insertError) throw new Error(insertError.message);
+
+    // Which ad brought this request (if any). Never blocks the request.
+    await recordAdAttribution(supabase, brief.id, body.ad, isTestName(clientName));
 
     // 3b. Send automatic quotes. Each one spends the pilot's credits, and a job
     //     takes at most MAX_QUOTES_PER_JOB. Pilots short of credits are alerted instead.
