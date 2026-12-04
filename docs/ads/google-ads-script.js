@@ -71,13 +71,13 @@ var AD_GROUPS = [
     ],
     headlines: [
       'Drone Roof Surveys', 'Compare Local Drone Pilots', 'Free To Post Your Job',
-      'Up To 5 Quotes, No Obligation', 'No Ladders Or Scaffolding', 'Roof Photos & Video From Above',
+      'Compare Quotes, No Obligation', 'No Ladders Or Scaffolding', 'Roof Photos & Video From Above',
       'Typical Cost £180 to £450', 'Post Your Roof Job In 2 Min', 'Drone Roof Inspection',
       'Get Drone Roof Quotes',
     ],
     descriptions: [
       'Tell us the address and what you need. Local drone pilots send you their price.',
-      'Free for clients. Compare up to 5 quotes, check each pilot, then choose. No obligation.',
+      'Free for clients. Compare quotes, check each pilot, then choose. No obligation.',
       'Close-up roof photos and video without scaffolding. Typical UK price £180 to £450.',
     ],
   },
@@ -92,12 +92,12 @@ var AD_GROUPS = [
     ],
     headlines: [
       'Construction Drone Surveys', 'Site Progress From The Air', 'Compare Local Drone Pilots',
-      'Free To Post Your Job', 'Up To 5 Quotes, No Obligation', 'Monthly Progress Flights',
+      'Free To Post Your Job', 'Compare Quotes, No Obligation', 'Monthly Progress Flights',
       'Typical Cost £300 to £850', 'Drone Pilots For Your Site', 'Post Your Site In 2 Minutes',
     ],
     descriptions: [
       'Regular progress photos and video for your site. Local drone pilots send you their price.',
-      'Free for clients. Compare up to 5 quotes, check each pilot, then choose. No obligation.',
+      'Free for clients. Compare quotes, check each pilot, then choose. No obligation.',
       'One-off or repeat flights for builders and developers. Typical UK price £300 to £850.',
     ],
   },
@@ -112,12 +112,12 @@ var AD_GROUPS = [
     ],
     headlines: [
       'Drone Land & Topo Surveys', 'LiDAR & Mapping By Drone', 'Compare Local Drone Pilots',
-      'Free To Post Your Job', 'Up To 5 Quotes, No Obligation', 'Survey Sites Fast From The Air',
+      'Free To Post Your Job', 'Compare Quotes, No Obligation', 'Survey Sites Fast From The Air',
       'Post Your Survey In 2 Min', 'Drone Survey Near You',
     ],
     descriptions: [
       'Topographic, LiDAR and mapping surveys by local drone operators. Tell us the site.',
-      'Free for clients. Compare up to 5 quotes, check each pilot, then choose. No obligation.',
+      'Free for clients. Compare quotes, check each pilot, then choose. No obligation.',
       'Typical UK price £900 to £2,800 depending on area and outputs. Get prices first.',
     ],
   },
@@ -131,12 +131,12 @@ var AD_GROUPS = [
     ],
     headlines: [
       'Thermal Drone Surveys', 'Solar Panel Drone Inspection', 'Compare Local Drone Pilots',
-      'Free To Post Your Job', 'Up To 5 Quotes, No Obligation', 'Find Faults And Heat Loss',
+      'Free To Post Your Job', 'Compare Quotes, No Obligation', 'Find Faults And Heat Loss',
       'Typical Cost £350 to £950', 'Post Your Job In 2 Minutes',
     ],
     descriptions: [
       'Thermal imaging for solar panels, roofs and heat loss. Local drone pilots quote you.',
-      'Free for clients. Compare up to 5 quotes, check each pilot, then choose. No obligation.',
+      'Free for clients. Compare quotes, check each pilot, then choose. No obligation.',
       'Typical UK price £350 to £950. Tell us the site and get prices before you commit.',
     ],
   },
@@ -150,12 +150,12 @@ var AD_GROUPS = [
     ],
     headlines: [
       'Hire A Local Drone Pilot', 'Compare Drone Pilot Quotes', 'Free To Post Your Job',
-      'Up To 5 Quotes, No Obligation', 'Surveys, Inspections & Filming', 'Post Your Job In 2 Minutes',
+      'Compare Quotes, No Obligation', 'Surveys, Inspections & Filming', 'Post Your Job In 2 Minutes',
       'Hire a Drone', 'Drone Pilots Near You',
     ],
     descriptions: [
       'Roof surveys, site progress, mapping, thermal and filming. Local drone pilots quote you.',
-      'Free for clients. Compare up to 5 quotes, check each pilot, then choose. No obligation.',
+      'Free for clients. Compare quotes, check each pilot, then choose. No obligation.',
     ],
   },
 ];
