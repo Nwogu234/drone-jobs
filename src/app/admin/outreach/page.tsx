@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { MARKET_LIST, getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
 import { isDispatchAdmin } from "@/lib/admin-auth";
-import { isInstantlyConfigured } from "@/lib/instantly";
+import { claimCampaignSummary, isInstantlyConfigured } from "@/lib/instantly";
+import { requireAdmin } from "@/lib/admin-auth";
 import { OUTREACH_RULES, emailEligibility, type Prospect } from "@/lib/outreach";
 import { DRAFT_RETENTION_DAYS, loadSuppressions, purgeStaleProspects } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
@@ -54,6 +55,11 @@ function Notice({ searchParams }: { searchParams: Search }) {
     const [found, checked, added] = searchParams.found.split(":");
     lines.push(`Finder: ${found} new businesses from public registers, ${checked} websites read, ${added} drafts added.`);
   }
+  if (searchParams.campaign === "paused") lines.push("Claim campaign paused. No more emails will go out until you start it again.");
+  if (searchParams.campaign?.startsWith("started:")) {
+    const [, day, per] = searchParams.campaign.split(":");
+    lines.push(`Claim campaign switched on. Sending starts ${day} at ${per} emails a day per mailbox.`);
+  }
   if (searchParams.pushed !== undefined) lines.push(`Sent ${searchParams.pushed} to the Instantly campaign.`);
   if (searchParams.deleted) lines.push("Draft deleted and added to the do-not-contact list.");
   if (searchParams.problems) lines.push(`Problems: ${searchParams.problems}`);
@@ -72,6 +78,8 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
   if (!(await isDispatchAdmin())) redirect("/admin");
   const { prospects, suppressed, finderCounts, error } = await load();
   const instantly = isInstantlyConfigured();
+  const owner = Boolean(await requireAdmin("settings"));
+  const campaign = instantly ? await claimCampaignSummary() : null;
 
   const rows = prospects.map((p) => ({ p, eligibility: emailEligibility(p, suppressed) }));
   const byCountry = MARKET_LIST.map((market) => {
@@ -158,6 +166,52 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
         </button>
       </form>
 
+
+      {campaign && (
+        <div className="card mt-8 p-5">
+          <p className="text-lg font-semibold text-white">Claim email campaign (Instantly)</p>
+          {"error" in campaign ? (
+            <p className="mt-1 text-sm text-red-300">Could not read the campaign: {campaign.error}</p>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-slate-300">
+                Status: <strong className="text-white">{campaign.state === "active" ? "On" : campaign.state === "draft" ? "Not started" : campaign.state === "paused" ? "Paused" : campaign.state}</strong>
+                {campaign.startDate ? ` · first sending day ${campaign.startDate}` : ""}
+                {campaign.dailyLimit ? ` · up to ${campaign.dailyLimit} emails a day across ${campaign.mailboxes} mailboxes` : ""}
+                {campaign.hasPlaceholder ? " · footer address not filled in yet" : ""}
+              </p>
+              {owner && campaign.state !== "active" && (
+                <form method="post" action="/api/admin/outreach/campaign" className="mt-4 flex flex-wrap items-end gap-3">
+                  <input type="hidden" name="action" value="start" />
+                  <label className="text-sm text-slate-300">
+                    First sending day
+                    <input name="start_date" type="date" required className="input mt-1" />
+                  </label>
+                  <label className="text-sm text-slate-300">
+                    Emails a day per mailbox
+                    <input name="per_mailbox" type="number" min={1} max={30} defaultValue={10} className="input mt-1 w-28" />
+                  </label>
+                  <button type="submit" className="btn-primary">
+                    Start campaign
+                  </button>
+                  <p className="w-full text-xs text-slate-500">
+                    Adds your postal address from the Terms page to the email footer, then switches the campaign on. Only
+                    drafts you have added with step 2 get emails.
+                  </p>
+                </form>
+              )}
+              {owner && campaign.state === "active" && (
+                <form method="post" action="/api/admin/outreach/campaign" className="mt-4">
+                  <input type="hidden" name="action" value="pause" />
+                  <button type="submit" className="btn-secondary">
+                    Pause campaign
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <form method="post" action="/api/admin/outreach/import" encType="multipart/form-data" className="card p-5">
           <p className="text-lg font-semibold text-white">1. Import drafts</p>

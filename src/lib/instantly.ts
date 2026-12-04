@@ -101,3 +101,110 @@ export async function retryInstantlyBlocks(): Promise<{ done: number; waiting: n
   }
   return { done, waiting: (data ?? []).length - done };
 }
+
+// -----------------------------------------------------------------------------
+// Campaign control: status, start and pause, using the key the site holds.
+// -----------------------------------------------------------------------------
+
+/** The footer placeholder left in the campaign until a real postal address is known. */
+export const ADDRESS_PLACEHOLDER = "[POSTAL ADDRESS - add before launch]";
+
+export type CampaignState = "draft" | "active" | "paused" | "completed" | "unknown";
+
+interface InstantlyCampaign {
+  id: string;
+  name?: string;
+  status?: number;
+  daily_limit?: number;
+  email_list?: string[];
+  campaign_schedule?: { start_date?: string | null; end_date?: string | null; schedules?: unknown[] };
+  sequences?: { steps?: { variants?: { subject?: string; body?: string }[] }[] }[];
+}
+
+async function request<T>(method: "GET" | "PATCH" | "POST", path: string, body?: unknown): Promise<T> {
+  const key = process.env.INSTANTLY_API_KEY;
+  if (!key) throw new Error("INSTANTLY_API_KEY is not set");
+  const response = await fetch(`${API}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? (method === "POST" ? "{}" : undefined) : JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+    cache: "no-store",
+  });
+  const text = await response.text().catch(() => "");
+  if (!response.ok) throw new Error(`Instantly ${response.status}: ${text.slice(0, 200)}`);
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
+function stateOf(status: number | undefined): CampaignState {
+  return status === 0 ? "draft" : status === 1 ? "active" : status === 2 ? "paused" : status === 3 ? "completed" : "unknown";
+}
+
+export interface CampaignSummary {
+  state: CampaignState;
+  name: string;
+  dailyLimit: number | null;
+  mailboxes: number;
+  startDate: string | null;
+  hasPlaceholder: boolean;
+}
+
+export async function claimCampaignSummary(): Promise<CampaignSummary | { error: string }> {
+  const id = process.env.INSTANTLY_CAMPAIGN_ID;
+  if (!id || !process.env.INSTANTLY_API_KEY) return { error: "Instantly is not connected" };
+  try {
+    const c = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+    return {
+      state: stateOf(c.status),
+      name: c.name ?? "Claim your profile",
+      dailyLimit: c.daily_limit ?? null,
+      mailboxes: c.email_list?.length ?? 0,
+      startDate: c.campaign_schedule?.start_date ?? null,
+      hasPlaceholder: JSON.stringify(c.sequences ?? []).includes(ADDRESS_PLACEHOLDER),
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Instantly request failed" };
+  }
+}
+
+/** Puts the real postal address into every email of the sequence. */
+export function fillAddress(sequences: InstantlyCampaign["sequences"], address: string): InstantlyCampaign["sequences"] {
+  return (sequences ?? []).map((sequence) => ({
+    ...sequence,
+    steps: (sequence.steps ?? []).map((step) => ({
+      ...step,
+      variants: (step.variants ?? []).map((variant) => ({
+        ...variant,
+        body: (variant.body ?? "").split(ADDRESS_PLACEHOLDER).join(address),
+      })),
+    })),
+  }));
+}
+
+/**
+ * Starts the claim campaign: fills in the footer address, sets the daily cap
+ * (per mailbox x mailboxes) and the first sending day, then switches it on.
+ */
+export async function startClaimCampaign(options: { address: string; perMailbox: number; startDate: string }) {
+  const id = process.env.INSTANTLY_CAMPAIGN_ID;
+  if (!id) throw new Error("INSTANTLY_CAMPAIGN_ID is not set");
+  if (!options.address.trim()) throw new Error("No postal address set in src/config/legal.ts");
+  const campaign = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+  const mailboxes = Math.max(campaign.email_list?.length ?? 0, 1);
+  await request("PATCH", `/campaigns/${id}`, {
+    sequences: fillAddress(campaign.sequences, options.address),
+    daily_limit: options.perMailbox * mailboxes,
+    campaign_schedule: { ...(campaign.campaign_schedule ?? {}), start_date: options.startDate },
+  });
+  const check = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+  if (JSON.stringify(check.sequences ?? []).includes(ADDRESS_PLACEHOLDER)) {
+    throw new Error("The footer address did not save in Instantly, so the campaign was not started");
+  }
+  await request("POST", `/campaigns/${id}/activate`);
+}
+
+export async function pauseClaimCampaign() {
+  const id = process.env.INSTANTLY_CAMPAIGN_ID;
+  if (!id) throw new Error("INSTANTLY_CAMPAIGN_ID is not set");
+  await request("POST", `/campaigns/${id}/pause`);
+}
