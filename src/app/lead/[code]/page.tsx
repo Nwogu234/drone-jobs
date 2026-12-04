@@ -16,6 +16,8 @@ import {
   formatAmount,
   marketPricing,
   quoteCost,
+  REFUND_AFTER_DAYS,
+  REVIEW_REWARD_CREDITS,
 } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { getPriceRange, getService, isServiceSlug, urgencyLabel } from "@/config/services";
@@ -88,6 +90,10 @@ export default async function LeadPage({
     brief.latitude !== null && brief.longitude !== null
       ? Math.round(haversineKm({ latitude: brief.latitude, longitude: brief.longitude }, pilot))
       : null;
+  // What the client decided from their dashboard (client accounts). Older rows have no status.
+  const decision = (brief as JobBrief & { client_status?: string | null; hired_bid_id?: string | null });
+  const clientStatus = decision.client_status ?? "open";
+  const hiredMe = clientStatus === "hired" && Boolean(mine) && decision.hired_bid_id === mine?.id;
   const pricing = marketPricing(pilot.country_code);
   const launchDeadline = launchOfferDeadline(pilot);
   const ageMinutes = Math.max(0, Math.round((Date.now() - new Date(brief.created_at).getTime()) / 60000));
@@ -176,7 +182,28 @@ export default async function LeadPage({
             </div>
           )}
 
-          {!freeJob && (
+          {clientStatus !== "open" && (
+            <div
+              className={`rounded-2xl border p-4 text-sm leading-relaxed ${
+                hiredMe ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100" : "border-slate-700 bg-slate-900 text-slate-300"
+              }`}
+            >
+              <p className="font-semibold text-white">
+                {hiredMe
+                  ? "The client chose you for this job"
+                  : clientStatus === "hired"
+                    ? "The client has chosen a pilot"
+                    : "The client has closed this job"}
+              </p>
+              <p className="mt-1">
+                {hiredMe
+                  ? "Get in touch today to confirm the date, the site details and the final price."
+                  : "It no longer takes quotes, so nobody spends credits on it."}
+              </p>
+            </div>
+          )}
+
+          {!freeJob && (clientStatus === "open" || mine) && (
           <LeadQuote
             code={params.code}
             cost={cost}
@@ -231,7 +258,12 @@ export default async function LeadPage({
               <li>Seeing the job is free. Quoting costs {cost} credits.</li>
               <li>Your price reaches the client instantly, and you get their name, email and phone.</li>
               <li>Only {MAX_QUOTES_PER_JOB} pilots can quote on each job.</li>
+              <li>
+                Low-risk: if the client hasn&apos;t hired anyone {REFUND_AFTER_DAYS} days after your quote, half your
+                credits come back automatically.
+              </li>
               <li>Fake or spam job? We refund your credits.</li>
+              <li>Win the job and get 4 or 5 stars from the client: earn {REVIEW_REWARD_CREDITS} free credits.</li>
               <li>0% commission. The client pays you directly.</li>
             </ul>
           </div>

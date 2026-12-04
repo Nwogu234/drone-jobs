@@ -7,6 +7,14 @@ import {
   JOB_CREDIT_EXPIRY_MONTHS,
   MARKET_PRICING,
   PRO_MONTHLY_CREDITS,
+  REFERRAL_CREDITS,
+  REFERRAL_REWARDS_PER_30_DAYS,
+  REFERRAL_WELCOME_BONUS,
+  EARNED_CREDIT_EXPIRY_DAYS,
+  REFUND_AFTER_DAYS,
+  REFUNDS_PER_30_DAYS,
+  REVIEW_REWARD_CREDITS,
+  REVIEW_REWARDS_PER_30_DAYS,
   WELCOME_CREDITS,
 } from "@/config/credits";
 import { DISPUTE_RULES } from "@/config/disputes";
@@ -177,9 +185,25 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Credits you buy, welcome and Founding credits, and Pro monthly credits never expire</strong>, and unused Pro credits
-            carry over from month to month for as long as your account is open. Only credits earned through Job for credits or a free job
-            expire, {JOB_CREDIT_EXPIRY_MONTHS} months after they are added, and we email you before they do. We always spend the credits
+            carry over from month to month for as long as your account is open. Credits earned through Job for credits or a free job
+            expire {JOB_CREDIT_EXPIRY_MONTHS} months after they are added, and credits given back or earned from a review or an
+            invite expire {EARNED_CREDIT_EXPIRY_DAYS} days after they are added, and we email you before they do. We always spend the credits
             that expire soonest first.
+          </li>
+          <li>
+            <strong>Low-risk quoting:</strong> if the client has not hired any pilot {REFUND_AFTER_DAYS} days after you quoted, we
+            automatically give you back half the credits you spent on that quote (rounded up), up to {REFUNDS_PER_30_DAYS} refunds per pilot
+            in any 30 days. If the client chooses a pilot, credits spent on that job stay spent, including for the pilots who were not chosen.
+            If the client chooses you after your quote was part-refunded, we take those credits back. Credits given back expire {EARNED_CREDIT_EXPIRY_DAYS} days after
+            they are added. This applies to quotes sent from 4 December 2026.
+          </li>
+          <li>
+            <strong>Earned credits:</strong> when the client who chose you rates you 4 or 5 stars, you earn {REVIEW_REWARD_CREDITS} credits (at
+            most {REVIEW_REWARDS_PER_30_DAYS} times in any 30 days). When a pilot joins with your invite link and makes their first payment,
+            you earn {REFERRAL_CREDITS} credits and they get {REFERRAL_WELCOME_BONUS} extra (at most {REFERRAL_REWARDS_PER_30_DAYS} invite
+            rewards in any 30 days). Earned credits expire {EARNED_CREDIT_EXPIRY_DAYS} days after they are added. Reviews from yourself,
+            your own accounts or anyone acting for you, and invites to yourself, do not earn credits; if we find them we remove the credits
+            and may close the accounts involved.
           </li>
           <li>
             Credits have no cash value. You cannot withdraw, sell or transfer them, and they are not refunded when an account is closed for

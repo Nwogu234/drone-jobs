@@ -82,6 +82,11 @@ export interface JobBrief {
    * job plainly is, or "custom" when it is not one of ours.
    */
   custom_title?: string | null;
+  /** What the client decided from their dashboard (supabase/client-accounts-2026-12-04.sql). */
+  client_status?: "open" | "hired" | "closed" | null;
+  /** The quote the client chose. */
+  hired_bid_id?: string | null;
+  client_decided_at?: string | null;
 }
 
 /** A pilot's standing quote for one service (see supabase/schema.sql). */

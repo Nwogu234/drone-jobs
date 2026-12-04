@@ -2,12 +2,20 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import JoinForm from "@/components/JoinForm";
-import { FOUNDING_WELCOME_CREDITS, MARKET_PRICING, PRO_MONTHLY_CREDITS, formatAmount } from "@/config/credits";
+import RiskFreePromise from "@/components/RiskFreePromise";
+import {
+  FOUNDING_WELCOME_CREDITS,
+  MARKET_PRICING,
+  PRO_MONTHLY_CREDITS,
+  REFERRAL_WELCOME_BONUS,
+  formatAmount,
+} from "@/config/credits";
 import { MARKET_LIST, getMarket } from "@/config/markets";
 import { SITE } from "@/config/site";
 import { isServiceSlug } from "@/config/services";
 import type { ClaimPrefill } from "@/components/JoinForm";
 import { prospectFromToken } from "@/lib/outreach-db";
+import { REFERRAL_CODE_SHAPE } from "@/lib/referral-code";
 
 export const metadata: Metadata = {
   title: "Join as a Founding Drone Pilot (0% Commission)",
@@ -31,6 +39,10 @@ const BENEFITS = [
   {
     title: "Alerts the second a job lands",
     body: "Jobs reach you by email, WhatsApp and phone notification. Only 5 pilots quote per job, so speed wins.",
+  },
+  {
+    title: "Low-risk quoting",
+    body: `If the client never chooses anyone, half your quote credits come back automatically. Good reviews and inviting pilots earn you free credits.`,
   },
 ];
 
@@ -67,8 +79,11 @@ async function loadClaim(
 export default async function JoinPage({
   searchParams,
 }: {
-  searchParams?: { country?: string; claim?: string; job?: string };
+  searchParams?: { country?: string; claim?: string; job?: string; ref?: string };
 }) {
+  const ref = REFERRAL_CODE_SHAPE.test(String(searchParams?.ref ?? "").toLowerCase())
+    ? String(searchParams?.ref).toLowerCase()
+    : undefined;
   const claimed = await loadClaim(searchParams?.claim, searchParams?.job);
   const initialCountry = getMarket(claimed?.country ?? searchParams?.country)?.code ?? "uk";
   const proIsExternal = /^https?:\/\//.test(SITE.proUpgradeUrl);
@@ -115,7 +130,12 @@ export default async function JoinPage({
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <JoinForm initialCountry={initialCountry} claim={claimed?.claim} />
+          {ref && (
+            <p className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+              A pilot invited you. Join below and you get {REFERRAL_WELCOME_BONUS} extra credits with your first top-up.
+            </p>
+          )}
+          <JoinForm initialCountry={initialCountry} claim={claimed?.claim} referralCode={ref} />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
@@ -149,6 +169,10 @@ export default async function JoinPage({
                 </li>
               ))}
             </ul>
+          </div>
+
+          <div className="mt-8">
+            <RiskFreePromise />
           </div>
 
           <section

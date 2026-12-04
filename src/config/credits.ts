@@ -176,3 +176,54 @@ export function addMonths(from: Date | string, months: number): Date {
   d.setUTCDate(Math.min(day, lastDay));
   return d;
 }
+
+// ---------------------------------------------------------------------------
+// Low-risk quoting (supabase/risk-free-quoting-2026-12-04.sql)
+// Takes the fear out of paying to quote without giving the product away:
+//   - If the client closes the request without hiring anyone, or has not
+//     chosen anyone within REFUND_AFTER_DAYS, each pilot who quoted gets
+//     REFUND_SHARE of the quote's credits back. If the client chose a pilot,
+//     nothing comes back: every pilot had a fair chance at a real job.
+//   - Refunded and earned credits expire after EARNED_CREDIT_EXPIRY_DAYS and
+//     are spent first, so they cannot be stockpiled instead of buying.
+//   - At most REFUNDS_PER_30_DAYS refunds per pilot in 30 days.
+//   - Credits only, never cash.
+// ---------------------------------------------------------------------------
+
+/** Days a client has to choose a pilot before quotes are part-refunded. */
+export const REFUND_AFTER_DAYS = 14;
+/** Share of a quote's credits that comes back (rounded up to a whole credit). */
+export const REFUND_SHARE = 0.5;
+/** Most automatic refunds a pilot can get in 30 days. */
+export const REFUNDS_PER_30_DAYS = 5;
+/** Refunded and earned (review, invite) credits expire this many days after they are added. */
+export const EARNED_CREDIT_EXPIRY_DAYS = 30;
+/** Days after a request is sent that the client is asked (once) whether they chose a pilot. */
+export const DECISION_NUDGE_DAYS = 7;
+/** Only quotes sent from this date are covered, so old quotes are not refunded all at once. */
+export const RISK_FREE_FROM = "2026-12-04T00:00:00Z";
+
+export function refundCredits(spent: number): number {
+  return Math.max(1, Math.ceil(spent * REFUND_SHARE));
+}
+
+export function earnedCreditExpiry(from: Date = new Date()): string {
+  return new Date(from.getTime() + EARNED_CREDIT_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/** Credits a pilot earns when the client who chose them leaves a 4 or 5 star review. */
+export const REVIEW_REWARD_CREDITS = 3;
+export const REVIEW_REWARD_MIN_RATING = 4;
+/** Most review rewards a pilot can earn in 30 days (stops fake-job farming). */
+export const REVIEW_REWARDS_PER_30_DAYS = 3;
+/** A client can rate their pilot this many hours after choosing them, at the earliest. */
+export const REVIEW_OPENS_AFTER_HOURS = 24;
+/** Days after choosing a pilot that the client is asked (once) to rate them. */
+export const REVIEW_REQUEST_DAYS = 5;
+
+/** Credits a pilot earns when a pilot they invited makes their first payment. */
+export const REFERRAL_CREDITS = 10;
+/** Extra credits the invited pilot gets with their first payment. */
+export const REFERRAL_WELCOME_BONUS = 5;
+/** Most referral rewards a pilot can earn in 30 days. */
+export const REFERRAL_REWARDS_PER_30_DAYS = 5;

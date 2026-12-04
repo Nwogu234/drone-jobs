@@ -29,9 +29,12 @@ export interface ClaimPrefill {
 export default function JoinForm({
   initialCountry = "uk",
   claim,
+  referralCode,
 }: {
   initialCountry?: MarketCode;
   claim?: ClaimPrefill;
+  /** Invite code from /join?ref=, so the pilot who invited them earns credits. */
+  referralCode?: string;
 }) {
   const router = useRouter();
   const [country, setCountry] = useState<MarketCode>(initialCountry);
@@ -123,6 +126,7 @@ export default function JoinForm({
           website,
           claim_token: claim?.token,
           job_token: claim?.jobToken,
+          ref: referralCode,
         }),
       });
       const data = (await response.json().catch(() => null)) as
