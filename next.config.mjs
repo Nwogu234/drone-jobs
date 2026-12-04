@@ -8,6 +8,9 @@ const nextConfig = {
     // API routes stay reachable on the old address for webhooks and crons.
     const oldHost = [{ type: "host", value: "drone-jobs.vercel.app" }];
     return [
+      // Google sometimes reads a "$" marker in Next.js page data as a link and
+      // tries hireadrone.co/$ (404). Send it to the home page instead.
+      { source: "/\\$", destination: "/", permanent: true },
       { source: "/", has: oldHost, destination: "https://hireadrone.co/", permanent: true },
       {
         source: "/:path((?!api/|_next/|_vercel/).+)",
