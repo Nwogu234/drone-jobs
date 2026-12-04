@@ -50,7 +50,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | File | Result |
 |---|---|---|
-| 2026-12-04 | `supabase/risk-free-quoting-2026-12-04.sql` (reviews, invites, new credit reasons) | Waiting to be run |
+| 2026-12-04 09:43 | `supabase/risk-free-quoting-2026-12-04.sql` (reviews, invites, new credit reasons) | Run; all four checks "ok" |
 | 2026-12-04 09:00 | `supabase/client-accounts-2026-12-04.sql` (client accounts) | Run; all four checks "ok" |
 | 2026-12-02 | `cleanup-stripe-test-2026-12-02.sql` (removes the Stripe test pilot) | Waiting to be run |
 | 2026-12-01 21:07 | `supabase/launch-fixes-2026-12-01.sql` | Run; all six checks "ok" |
