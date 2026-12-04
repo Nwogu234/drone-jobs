@@ -1,6 +1,6 @@
 import { type AdminSession, ROLE_LABELS, can } from "@/lib/admin-auth";
 
-type Section = "dispatch" | "radar" | "domains" | "handbook" | "team" | "agents" | "assistant";
+type Section = "dispatch" | "backlinks" | "radar" | "domains" | "handbook" | "team" | "agents" | "assistant";
 
 /** Top bar shared by every admin page: the pages this role may open, and sign out. */
 export default function AdminNav({
@@ -14,6 +14,7 @@ export default function AdminNav({
 }) {
   const links: { key: Section; href: string; label: string }[] = [];
   if (can(session, "dispatch")) links.push({ key: "dispatch", href: "/admin", label: "Dispatch" });
+  if (can(session, "dispatch")) links.push({ key: "backlinks", href: "/admin/backlinks", label: "Backlinks" });
   links.push({ key: "radar", href: "/admin/radar", label: "Job Radar" });
   if (can(session, "domains")) links.push({ key: "domains", href: "/admin/domains", label: "Sending domains" });
   links.push({ key: "handbook", href: "/admin/handbook", label: "Handbook" });
