@@ -1,5 +1,5 @@
 import { SITE, absoluteUrl } from "@/config/site";
-import { JOB_CREDIT_EXPIRY_MONTHS, LAUNCH_OFFER_DAYS } from "@/config/credits";
+import { EARNED_CREDIT_EXPIRY_DAYS, JOB_CREDIT_EXPIRY_MONTHS, LAUNCH_OFFER_DAYS } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
 import { briefReference, briefServiceLabel, countryName, serviceName } from "@/lib/brief-text";
@@ -755,9 +755,15 @@ export function pilotNotChosenEmail(
   brief: BriefForEmail,
   pilot: Pick<Pilot, "email" | "contact_name">,
   reason: "other_pilot" | "closed",
+  /** Credits that will come back automatically 14 days after quoting (0 for none). */
+  comingBack = 0,
 ): EmailMessage {
   const service = briefServiceLabel(brief);
   const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const refundLine =
+    comingBack > 0
+      ? `Low-risk quoting: since nobody was hired, ${comingBack} credits come back to you automatically 14 days after you quoted (up to 5 refunds a month).`
+      : "";
   const subject =
     reason === "other_pilot"
       ? `Job update: the client chose another pilot (${service}, ${brief.job_location_query})`
@@ -770,6 +776,7 @@ export function pilotNotChosenEmail(
     "Job update",
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
      <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${refundLine ? `<p style="margin:0 0 12px;font-weight:600;color:#047857;">${escapeHtml(refundLine)}</p>` : ""}
      ${table([
        ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
        row("Job", escapeHtml(service)),
@@ -777,7 +784,15 @@ export function pilotNotChosenEmail(
      ])}
      <p style="margin:0;color:#64748b;">Fast, clear quotes win more often. You will keep getting job alerts as usual.</p>`,
   );
-  const text = [`Hi ${firstName},`, "", line, "", `Job: ${service}`, `Location: ${brief.job_location_query}`].join("\n");
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    line,
+    ...(refundLine ? ["", refundLine] : []),
+    "",
+    `Job: ${service}`,
+    `Location: ${brief.job_location_query}`,
+  ].join("\n");
   return { to: pilot.email, subject, html, text };
 }
 
@@ -817,4 +832,88 @@ export function clientHiredEmail(
     `Your quotes: ${dashboardUrl}`,
   ].join("\n");
   return { to: brief.client_email, subject, html, text, replyTo: pilot.email };
+}
+
+// ---------------------------------------------------------------------------
+// Low-risk quoting
+// ---------------------------------------------------------------------------
+
+/** To a pilot: the client hired nobody within 14 days, so half the quote's credits are back. */
+export function pilotCreditsRefundedEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  credits: number,
+  days: number,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `${credits} credits back: no pilot hired for ${service.toLowerCase()} in ${brief.job_location_query}`;
+  const line = `The client did not hire a pilot within ${days} days of your quote, so we have given you back ${credits} credits. That is our low-risk quoting promise. These credits last ${EARNED_CREDIT_EXPIRY_DAYS} days and are used first on your next quotes.`;
+  const html = layout(
+    "Credits back",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${table([
+       ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
+       row("Job", escapeHtml(service)),
+       row("Location", escapeHtml(brief.job_location_query)),
+       row("Credits back", String(credits)),
+     ])}
+     <p style="margin:0;color:#64748b;">If the client chooses you later, the job is yours as normal and these credits are taken back.</p>`,
+  );
+  const text = [`Hi ${firstName},`, "", line, "", `Job: ${service}`, `Location: ${brief.job_location_query}`].join("\n");
+  return { to: pilot.email, subject, html, text };
+}
+
+/** To a client a week after asking: have they chosen a pilot? */
+export function clientDecisionNudgeEmail(brief: BriefForEmail, quotes: number, dashboardUrl: string): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const subject = `Did you choose a pilot for your ${service.toLowerCase()}?`;
+  const line = `You have ${quotes} quote${quotes === 1 ? "" : "s"} for your ${service.toLowerCase()} in ${brief.job_location_query}. If you have picked a pilot, tap "Choose this pilot" so they know to go ahead and the others stop following up. If you no longer need it, close the request in one tap.`;
+  const html = layout(
+    "Have you chosen a pilot?",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${button("Open my quotes", dashboardUrl)}
+     <p style="margin:0;color:#64748b;">Still deciding? No problem, your quotes stay on your dashboard.</p>`,
+  );
+  const text = [`Hi ${firstName},`, "", line, "", dashboardUrl].join("\n");
+  return { to: brief.client_email, subject, html, text };
+}
+
+/** To a client a few days after choosing a pilot: rate them. */
+export function clientReviewRequestEmail(brief: BriefForEmail, pilotName: string, dashboardUrl: string): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const subject = `How did ${pilotName} do?`;
+  const line = `Once ${pilotName} has done your ${service.toLowerCase()}, please give them a quick star rating. It takes ten seconds and helps good pilots win more work.`;
+  const html = layout(
+    "Rate your pilot",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${button("Rate my pilot", dashboardUrl)}
+     <p style="margin:0;color:#64748b;">Something went wrong? Reply to this email and we will help.</p>`,
+  );
+  const text = [`Hi ${firstName},`, "", line, "", dashboardUrl].join("\n");
+  return { to: brief.client_email, subject, html, text };
+}
+
+/** To a pilot who earned credits (a good review or an invite). */
+export function pilotEarnedCreditsEmail(
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  credits: number,
+  why: string,
+): EmailMessage {
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `You earned ${credits} free credits`;
+  const line = `${why} We have added ${credits} credits to your balance. Earned credits last ${EARNED_CREDIT_EXPIRY_DAYS} days and are used first.`;
+  const html = layout(
+    "Free credits earned",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     <p style="margin:0;"><a href="${escapeHtml(absoluteUrl("/pilot/bids"))}">Open your pilot desk</a></p>`,
+  );
+  const text = [`Hi ${firstName},`, "", line, "", absoluteUrl("/pilot/bids")].join("\n");
+  return { to: pilot.email, subject, html, text };
 }

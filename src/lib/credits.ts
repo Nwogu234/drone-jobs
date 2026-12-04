@@ -28,7 +28,16 @@ export async function creditBalances(supabase: SupabaseClient): Promise<Map<stri
   return balances;
 }
 
-export type CreditReason = "welcome" | "purchase" | "pro_monthly" | "refund" | "admin" | "job" | "expired";
+export type CreditReason =
+  | "welcome"
+  | "purchase"
+  | "pro_monthly"
+  | "refund"
+  | "admin"
+  | "job"
+  | "expired"
+  | "review"
+  | "referral";
 
 // ---------------------------------------------------------------------------
 // Expiring credits

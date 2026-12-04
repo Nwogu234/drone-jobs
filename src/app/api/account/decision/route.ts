@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { formatBidPrice } from "@/lib/bids";
 import { currentClient, dashboardLinkFor, isSameOrigin } from "@/lib/client-accounts";
-import { clientHiredEmail, pilotChosenEmail, pilotNotChosenEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import {
+  adminNotificationEmail,
+  clientHiredEmail,
+  pilotChosenEmail,
+  pilotNotChosenEmail,
+  sendEmails,
+  type EmailMessage,
+} from "@/lib/email";
+import { refundCredits } from "@/config/credits";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { reverseRefundOnHire } from "@/lib/risk-free";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Bid, JobBrief, Pilot } from "@/lib/types";
 import { cleanString } from "@/lib/validation";
@@ -20,7 +29,8 @@ function fail(message: string, status: number) {
  * The client decides on one of their requests from the dashboard:
  *   hire:   choose one pilot's quote. That pilot gets the client's details and
  *           a "you got the job" email; the other pilots who quoted are told.
- *   close:  no longer needed. Pilots who quoted are told.
+ *   close:  no longer needed. Pilots who quoted are told, and get the credits
+ *           half their credits come back 14 days after quoting (low-risk quoting).
  *   reopen: undo "close" (a chosen pilot cannot be undone here; the client
  *           replies to our email for that).
  * Only the client whose email is on the request can do this.
@@ -56,10 +66,10 @@ export async function POST(request: Request) {
 
     const { data: bidRows, error: bidError } = await supabase
       .from("bids")
-      .select("id, pilot_id, price_from, price_to")
+      .select("id, pilot_id, price_from, price_to, credits_spent")
       .eq("brief_id", brief.id);
     if (bidError) throw new Error(bidError.message);
-    const bids = (bidRows ?? []) as Pick<Bid, "id" | "pilot_id" | "price_from" | "price_to">[];
+    const bids = (bidRows ?? []) as Pick<Bid, "id" | "pilot_id" | "price_from" | "price_to" | "credits_spent">[];
     const now = new Date().toISOString();
 
     if (action === "reopen") {
@@ -99,6 +109,23 @@ export async function POST(request: Request) {
     if (updateError) throw new Error(updateError.message);
     if (!updated || updated.length === 0) return fail("This request changed. Refresh the page.", 409);
 
+    // Low-risk quoting: a pilot whose quote was already part-refunded and is then chosen gives the credits back.
+    if (chosen) {
+      try {
+        const taken = await reverseRefundOnHire(supabase, brief.id, chosen.pilot_id);
+        if (taken > 0) {
+          const alert = adminNotificationEmail(`Refund reversed on ${brief.id}`, [
+            `The client chose a pilot whose quote on this job had already been part-refunded.`,
+            `Pilot: ${chosen.pilot_id}. ${taken} credits taken back automatically.`,
+            `Usually just a late decision. If one pilot keeps doing this with the same clients, look into it.`,
+          ]);
+          if (alert) await sendEmails([alert]);
+        }
+      } catch (reverseError) {
+        console.error("[client-decision] refund reversal failed", brief.id, reverseError);
+      }
+    }
+
     // Tell the pilots who quoted.
     const pilotIds = Array.from(new Set(bids.map((b) => b.pilot_id)));
     const pilots = new Map<string, Pilot>();
@@ -128,7 +155,10 @@ export async function POST(request: Request) {
     for (const id of pilotIds) {
       if (chosen && id === chosen.pilot_id) continue;
       const pilot = pilots.get(id);
-      if (pilot) messages.push(pilotNotChosenEmail(brief, pilot, chosen ? "other_pilot" : "closed"));
+      if (pilot) {
+        const spent = bids.find((b) => b.pilot_id === id && "credits_spent" in b) as { credits_spent?: number } | undefined;
+        messages.push(pilotNotChosenEmail(brief, pilot, chosen ? "other_pilot" : "closed", chosen ? 0 : refundCredits(spent?.credits_spent ?? 0)));
+      }
     }
     if (messages.length > 0) await sendEmails(messages);
 
