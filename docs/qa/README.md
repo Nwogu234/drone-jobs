@@ -29,3 +29,4 @@ Rules:
 | 2026-12-01 | Claude | Local end-to-end run before launch (private copy, fake Stripe and email) | launch-fixes branch | 1 bug | 1 fixed | [2026-12-01-local-e2e.md](2026-12-01-local-e2e.md) |
 | 2026-12-02 | Manus | Stripe test-mode payments on a private preview | `e6bf4e5` | 6 | 3 fixed, 3 not a bug | [2026-12-02-manus-stripe.md](2026-12-02-manus-stripe.md) |
 | 2026-12-04 | Claude | Client accounts and quotes dashboard, local end-to-end (private copy, fake email) | `claude/project-thread-l86zf3` | 0 bugs | 40/40 checks pass | [2026-12-04-client-accounts.md](2026-12-04-client-accounts.md) |
+| 2026-12-04 | Claude | Full end-to-end before launch: every flow on a private copy of `main` + read-only live checks | `07fd603` | 0 bugs | 192/192 checks pass | [2026-12-04-full-e2e.md](2026-12-04-full-e2e.md) |
