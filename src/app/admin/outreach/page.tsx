@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MARKET_LIST, getMarket } from "@/config/markets";
+import { anyCountryName } from "@/config/countries";
+import { isTestName } from "@/config/test-data";
 import { getService } from "@/config/services";
 import { isDispatchAdmin } from "@/lib/admin-auth";
 import { isInstantlyConfigured } from "@/lib/instantly";
@@ -32,12 +34,37 @@ async function load() {
     for (const row of (finder.data ?? []) as { status: string }[]) {
       finderCounts[row.status] = (finderCounts[row.status] ?? 0) + 1;
     }
-    return { prospects: (data ?? []) as Prospect[], suppressed, finderCounts, error: null as string | null };
+    // Signed-up pilots per launch market, and registrations from everywhere else.
+    const [pilotRows, registrationRows] = await Promise.all([
+      supabase.from("pilots").select("country_code, business_name").limit(20000),
+      supabase.from("pilot_registrations").select("country_code").limit(50000),
+    ]);
+    const pilotCounts: Record<string, number> = {};
+    for (const row of (pilotRows.data ?? []) as { country_code: string; business_name: string }[]) {
+      if (isTestName(row.business_name)) continue;
+      pilotCounts[row.country_code] = (pilotCounts[row.country_code] ?? 0) + 1;
+    }
+    const registrationCounts: Record<string, number> = {};
+    for (const row of (registrationRows.data ?? []) as { country_code: string }[]) {
+      registrationCounts[row.country_code] = (registrationCounts[row.country_code] ?? 0) + 1;
+    }
+    return {
+      prospects: (data ?? []) as Prospect[],
+      suppressed,
+      finderCounts,
+      pilotCounts,
+      registrationCounts,
+      registrationsReady: !registrationRows.error,
+      error: null as string | null,
+    };
   } catch (error) {
     return {
       prospects: [] as Prospect[],
       suppressed: new Set<string>(),
       finderCounts: {} as Record<string, number>,
+      pilotCounts: {} as Record<string, number>,
+      registrationCounts: {} as Record<string, number>,
+      registrationsReady: false,
       error: error instanceof Error ? error.message : "Could not load prospects.",
     };
   }
@@ -70,7 +97,8 @@ function Notice({ searchParams }: { searchParams: Search }) {
 
 export default async function OutreachPage({ searchParams = {} }: { searchParams?: Search }) {
   if (!(await isDispatchAdmin())) redirect("/admin");
-  const { prospects, suppressed, finderCounts, error } = await load();
+  const { prospects, suppressed, finderCounts, pilotCounts, registrationCounts, registrationsReady, error } = await load();
+  const worldwide = Object.entries(registrationCounts).sort((a, b) => b[1] - a[1]);
   const instantly = isInstantlyConfigured();
 
   const rows = prospects.map((p) => ({ p, eligibility: emailEligibility(p, suppressed) }));
@@ -82,6 +110,7 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
       sendable: mine.filter((r) => r.p.status === "ready" && r.eligibility.ok).length,
       emailed: mine.filter((r) => r.p.status === "emailed").length,
       claimed: mine.filter((r) => r.p.status === "claimed").length,
+      pilots: pilotCounts[market.code] ?? 0,
     };
   });
   const filter = searchParams.country;
@@ -119,11 +148,12 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
               <th className="py-2 pr-4">Ready to email</th>
               <th className="py-2 pr-4">Emailed</th>
               <th className="py-2 pr-4">Claimed</th>
+              <th className="py-2 pr-4">Pilots signed up (goal 100)</th>
               <th className="py-2">Rule</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800 text-slate-200">
-            {byCountry.map(({ market, total, sendable, emailed, claimed }) => (
+            {byCountry.map(({ market, total, sendable, emailed, claimed, pilots }) => (
               <tr key={market.code}>
                 <td className="py-2 pr-4">
                   <Link href={`/admin/outreach?country=${market.code}`} className="prose-link">
@@ -134,6 +164,7 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
                 <td className="py-2 pr-4">{sendable}</td>
                 <td className="py-2 pr-4">{emailed}</td>
                 <td className="py-2 pr-4">{claimed}</td>
+                <td className="py-2 pr-4">{pilots}</td>
                 <td className={`py-2 text-xs ${OUTREACH_RULES[market.code].open ? "text-slate-400" : "text-amber-300"}`}>
                   {OUTREACH_RULES[market.code].rule}
                 </td>
@@ -143,12 +174,37 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
         </table>
       </div>
 
+      <div className="card mt-8 p-5">
+        <p className="text-lg font-semibold text-white">Registered in other countries</p>
+        <p className="mt-1 text-sm text-slate-400">
+          Pilots outside the launch countries who registered at{" "}
+          <Link href="/join/worldwide" className="prose-link">
+            /join/worldwide
+          </Link>
+          . They are not public and get no jobs yet.
+        </p>
+        {!registrationsReady ? (
+          <p className="mt-3 text-sm text-amber-300">Run supabase/pilot-registrations-2026-12-04.sql in Supabase to turn this on.</p>
+        ) : worldwide.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">No registrations yet.</p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm text-slate-200 sm:grid-cols-4">
+            {worldwide.map(([code, count]) => (
+              <li key={code}>
+                {anyCountryName(code)}: {count}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <form method="post" action="/api/admin/outreach/find" className="card mt-8 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <p className="text-lg font-semibold text-white">Automatic finder</p>
           <p className="mt-1 text-sm text-slate-400">
-            Runs every night. Reads Australia&apos;s CASA operator register and Companies House, then each
-            company&apos;s own website. Queue: {finderCounts.pending ?? 0} waiting · {finderCounts.added ?? 0} added ·{" "}
+            Runs four times a day. Reads Companies House, Ireland&apos;s company register and Australia&apos;s CASA list,
+            searches the web for drone businesses in Canada, Australia, South Africa, Nigeria, the UAE and Germany, then
+            reads each business&apos;s own website. Queue: {finderCounts.pending ?? 0} waiting · {finderCounts.added ?? 0} added ·{" "}
             {finderCounts.no_email ?? 0} no published email · {(finderCounts.no_website ?? 0) + (finderCounts.not_drone ?? 0)}{" "}
             no drone website found.
           </p>

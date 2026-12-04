@@ -18,11 +18,11 @@ import { loadSuppressions } from "@/lib/outreach-db";
 import {
   companiesHouseNear,
   croNear,
-  fetchText,
   readSiteByUrl,
   readWebsite,
   type Candidate,
   type SiteRead,
+  webSearch,
 } from "@/lib/prospect-finder";
 import type { JobBrief } from "@/lib/types";
 
@@ -88,34 +88,6 @@ export function jobArea(brief: Pick<JobBrief, "job_location_query">): string {
   // not claimed yet only gets the town.
   const place = parts.find((p) => !/^\d/.test(p) && !STREET.test(p));
   return (place || UNKNOWN_AREA).slice(0, 60);
-}
-
-const SKIP_HOSTS =
-  /(facebook|instagram|linkedin|youtube|twitter|x\.com|tiktok|pinterest|yell|checkatrade|yelp|trustpilot|bark\.com|gumtree|google|wikipedia|tripadvisor|indeed|reddit|amazon|ebay|hireadrone|drone-jobs|ratedpeople|mybuilder|thomsonlocal|192\.com|freeindex|cylex|hotfrog|yellowpages|truelocal|airtasker|hipages|gov\.|\.gov|caa\.co\.uk|casa\.gov)/i;
-
-const BRAVE_COUNTRY: Record<string, string> = { uk: "GB", ca: "CA", au: "AU", ie: "IE", za: "ZA", de: "DE", ae: "AE", ng: "NG" };
-
-async function webSearch(query: string, country: string): Promise<string[]> {
-  const key = process.env.BRAVE_SEARCH_API_KEY;
-  if (!key) return [];
-  const params = new URLSearchParams({ q: query, count: "20" });
-  if (BRAVE_COUNTRY[country]) params.set("country", BRAVE_COUNTRY[country]);
-  const result = await fetchText(`https://api.search.brave.com/res/v1/web/search?${params}`, 10000, {
-    "X-Subscription-Token": key,
-    Accept: "application/json",
-  });
-  if (!result.ok) throw new Error(`web search HTTP ${result.status}`);
-  const json = JSON.parse(result.text || "{}") as { web?: { results?: { url?: string }[] } };
-  const origins = new Set<string>();
-  for (const item of json.web?.results ?? []) {
-    try {
-      const url = new URL(item.url ?? "");
-      if (!SKIP_HOSTS.test(url.hostname)) origins.add(url.origin + "/");
-    } catch {
-      // skip
-    }
-  }
-  return Array.from(origins);
 }
 
 interface Found {

@@ -917,3 +917,38 @@ export function pilotEarnedCreditsEmail(
   const text = [`Hi ${firstName},`, "", line, "", absoluteUrl("/pilot/bids")].join("\n");
   return { to: pilot.email, subject, html, text };
 }
+
+/** Confirms a registration from a country outside the launch markets. */
+export function pilotRegistrationEmail(registration: {
+  email: string;
+  contact_name: string;
+  business_name: string;
+  countryName: string;
+  launchUpdates: boolean;
+}): EmailMessage {
+  const firstName = registration.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `You're registered for ${registration.countryName} on ${SITE.name}`;
+  const updates = registration.launchUpdates
+    ? `We'll email you when jobs open in ${registration.countryName}. Reply "stop" at any time and we won't.`
+    : `You asked not to get launch news, so this is the only email we'll send about it.`;
+  const html = layout(
+    `Registered for ${registration.countryName}`,
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(registration.business_name)} is registered as a drone pilot for ${escapeHtml(registration.countryName)}.</p>
+     <p style="margin:0 0 12px;">We don't send jobs in ${escapeHtml(registration.countryName)} yet. Your registration isn't public and costs nothing. When enough pilots and clients are there, we open the country and your profile can go live with founding pilot terms.</p>
+     <p style="margin:0 0 12px;">${escapeHtml(updates)}</p>
+     <p style="margin:0;color:#64748b;">Know another pilot in ${escapeHtml(registration.countryName)}? Send them ${escapeHtml(absoluteUrl("/join/worldwide"))}</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `${registration.business_name} is registered as a drone pilot for ${registration.countryName}.`,
+    "",
+    `We don't send jobs in ${registration.countryName} yet. Your registration isn't public and costs nothing. When enough pilots and clients are there, we open the country and your profile can go live with founding pilot terms.`,
+    "",
+    updates,
+    "",
+    `Know another pilot in ${registration.countryName}? Send them ${absoluteUrl("/join/worldwide")}`,
+  ].join("\n");
+  return { to: registration.email, subject, html, text };
+}

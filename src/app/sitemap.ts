@@ -21,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/", 1),
     entry("/pilots", 0.8, "daily"),
     entry("/join", 0.7, "monthly"),
+    entry("/join/worldwide", 0.5, "monthly"),
     entry("/services", 0.8),
     entry("/guides", 0.7),
     entry("/dispute-lab", 0.5, "monthly"),
