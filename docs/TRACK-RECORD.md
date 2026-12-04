@@ -10,6 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
+| 2026-12-04 | *(PR waiting to merge)* | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. Needs `client-accounts-2026-12-04.sql` run first |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |
 | 2026-12-02 15:49 | #19 | Vercel Web Analytics (visitor tracking) |
 | 2026-12-02 15:49 | #21 | Owner's legal name and address on Terms, Privacy and cold emails |
@@ -47,6 +48,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | File | Result |
 |---|---|---|
+| 2026-12-04 09:00 | `supabase/client-accounts-2026-12-04.sql` (client accounts) | Run; all four checks "ok" |
 | 2026-12-02 | `cleanup-stripe-test-2026-12-02.sql` (removes the Stripe test pilot) | Waiting to be run |
 | 2026-12-01 21:07 | `supabase/launch-fixes-2026-12-01.sql` | Run; all six checks "ok" |
 | 2026-11-29 05:20 | `supabase/security-fixes-2026-11-29.sql` | Run |

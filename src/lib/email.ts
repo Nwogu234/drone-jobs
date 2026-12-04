@@ -149,6 +149,12 @@ function table(rows: string[]): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;border-collapse:separate;margin:16px 0;">${rows.join("")}</table>`;
 }
 
+function button(label: string, url: string, color = "#0891b2"): string {
+  return `<p style="margin:16px 0;">
+       <a href="${escapeHtml(url)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;">${escapeHtml(label)}</a>
+     </p>`;
+}
+
 function multiline(value: string): string {
   return escapeHtml(value).replace(/\n/g, "<br />");
 }
@@ -263,6 +269,8 @@ export function clientConfirmationEmail(
   brief: BriefForEmail,
   matchedCount: number,
   bidCount = 0,
+  /** Private sign-in link to the client's quotes dashboard. */
+  dashboardUrl?: string,
 ): EmailMessage {
   const service = briefServiceLabel(brief);
   const market = getMarket(brief.country_code);
@@ -301,6 +309,8 @@ export function clientConfirmationEmail(
     market ? "Brief received" : "Brief received. We are checking our network",
     `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
      <p style="margin:0 0 12px;">${status}</p>
+     ${dashboardUrl ? `${button("See and compare my quotes", dashboardUrl)}
+     <p style="margin:0 0 12px;color:#64748b;font-size:13px;">This opens your free ${escapeHtml(SITE.name)} account, where every quote for this job lands side by side and you can choose your pilot. No password needed. The link is private to you.</p>` : ""}
      ${table(rows)}
      ${compliance}
      <p style="margin:0;color:#64748b;">This service is free for clients. You agree the price with your chosen pilot and pay them directly.</p>`,
@@ -319,6 +329,8 @@ export function clientConfirmationEmail(
     `Location: ${brief.job_location_query}, ${countryName(brief.country_code)}`,
     `Timing: ${urgencyLabel(brief.urgency)}`,
     `Project details: ${brief.project_details || "Not provided"}`,
+    "",
+    ...(dashboardUrl ? ["", `See and compare your quotes (your free account, no password): ${dashboardUrl}`] : []),
     "",
     "This service is free for clients. You pay your chosen pilot directly.",
   ].join("\n");
@@ -440,6 +452,8 @@ export function bidToClientEmail(
   bid: PublicBid,
   /** True for an automatic quote sent the moment the brief arrived; false for one the pilot wrote. */
   automatic = true,
+  /** Private sign-in link to the client's quotes dashboard. */
+  dashboardUrl?: string,
 ): EmailMessage {
   const service = briefServiceLabel(brief);
   const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
@@ -458,6 +472,7 @@ export function bidToClientEmail(
      <p style="margin:0 0 12px;">${escapeHtml(bid.pilotName)} quoted for your job in ${escapeHtml(brief.job_location_query)}${automatic ? " as soon as you sent it, using their standard price" : ""}.</p>
      ${table(rows)}
      <p style="margin:0 0 12px;">Reply to this email to talk to ${escapeHtml(bid.pilotName)} directly. The final price depends on the site, so confirm the details with them before you book.</p>
+     ${dashboardUrl ? button("Compare all my quotes", dashboardUrl) : ""}
      <p style="margin:0;color:#64748b;">Free for clients. You pay your chosen pilot directly.</p>`,
   );
   const text = [
@@ -471,6 +486,7 @@ export function bidToClientEmail(
     bid.message ? `Message: ${bid.message}` : "",
     "",
     `Reply to this email to talk to ${bid.pilotName} directly.`,
+    ...(dashboardUrl ? ["", `Compare all your quotes: ${dashboardUrl}`] : []),
   ].join("\n");
   return { to: brief.client_email, subject, html, text, replyTo: pilot.email };
 }
@@ -668,4 +684,137 @@ export function freeJobOfferEmail(
   );
   const text = [`Hi ${firstName},`, "", line, "", `Job: ${service}`, `Location: ${brief.job_location_query}`, "", jobUrl].join("\n");
   return { to: pilot.email, subject, html, text };
+}
+
+// ---------------------------------------------------------------------------
+// Client accounts
+// ---------------------------------------------------------------------------
+
+/** A client asked for a link to their quotes dashboard. */
+export function clientSignInEmail(email: string, url: string, hours: number): EmailMessage {
+  const subject = `Your ${SITE.name} sign-in link`;
+  const html = layout(
+    "Your quotes dashboard",
+    `<p style="margin:0 0 12px;">Here is your private link to see your job requests and every quote pilots sent you.</p>
+     ${button("Open my quotes", url)}
+     <p style="margin:0;color:#64748b;">The link works for ${hours} hours. If you did not ask for it, you can ignore this email: nobody can sign in without it.</p>`,
+  );
+  const text = [
+    "Your private link to see your job requests and quotes:",
+    url,
+    "",
+    `The link works for ${hours} hours. If you did not ask for it, ignore this email.`,
+  ].join("\n");
+  return { to: email, subject, html, text };
+}
+
+/** To the pilot the client chose. */
+export function pilotChosenEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  price: string,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const clientFirst = brief.client_name.trim().split(/\s+/)[0] || "The client";
+  const subject = `You got the job: ${service} in ${brief.job_location_query}`;
+  const rows = [
+    ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
+    row("Job", escapeHtml(service)),
+    row("Location", escapeHtml(brief.job_location_query)),
+    row("Timing", escapeHtml(urgencyLabel(brief.urgency))),
+    row("Your quote", escapeHtml(price)),
+    row("Client", escapeHtml(brief.client_name)),
+    row("Email", `<a href="mailto:${escapeHtml(brief.client_email)}" style="color:#0891b2;">${escapeHtml(brief.client_email)}</a>`),
+    ...(brief.client_phone ? [row("Phone", escapeHtml(brief.client_phone))] : []),
+  ];
+  const html = layout(
+    "You got the job",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(clientFirst)} chose your quote on ${escapeHtml(SITE.name)}. Get in touch today to confirm the date, the site details and the final price.</p>
+     ${table(rows)}
+     <p style="margin:0;color:#64748b;">Reply to this email to reach the client directly. No commission: the client pays you directly.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `${clientFirst} chose your quote. Get in touch today to confirm the date, the site details and the final price.`,
+    "",
+    `Job: ${service}`,
+    `Location: ${brief.job_location_query}`,
+    `Your quote: ${price}`,
+    `Client: ${brief.client_name}, ${brief.client_email}${brief.client_phone ? `, ${brief.client_phone}` : ""}`,
+    "",
+    "Reply to this email to reach the client directly.",
+  ].join("\n");
+  return { to: pilot.email, subject, html, text, replyTo: brief.client_email };
+}
+
+/** To a pilot who quoted but was not chosen, or whose job the client closed. */
+export function pilotNotChosenEmail(
+  brief: BriefForEmail,
+  pilot: Pick<Pilot, "email" | "contact_name">,
+  reason: "other_pilot" | "closed",
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject =
+    reason === "other_pilot"
+      ? `Job update: the client chose another pilot (${service}, ${brief.job_location_query})`
+      : `Job update: the client no longer needs this job (${service}, ${brief.job_location_query})`;
+  const line =
+    reason === "other_pilot"
+      ? "Thanks for quoting. This time the client went with another pilot, so there is no need to follow up."
+      : "Thanks for quoting. The client has closed this request and no longer needs a pilot for it, so there is no need to follow up.";
+  const html = layout(
+    "Job update",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">${escapeHtml(line)}</p>
+     ${table([
+       ...(brief.id ? [row("Job reference", escapeHtml(briefReference(brief.id)))] : []),
+       row("Job", escapeHtml(service)),
+       row("Location", escapeHtml(brief.job_location_query)),
+     ])}
+     <p style="margin:0;color:#64748b;">Fast, clear quotes win more often. You will keep getting job alerts as usual.</p>`,
+  );
+  const text = [`Hi ${firstName},`, "", line, "", `Job: ${service}`, `Location: ${brief.job_location_query}`].join("\n");
+  return { to: pilot.email, subject, html, text };
+}
+
+/** To the client after choosing a pilot: who to expect and how to reach them. */
+export function clientHiredEmail(
+  brief: BriefForEmail,
+  pilot: { businessName: string; email: string; phone: string | null },
+  price: string,
+  dashboardUrl: string,
+): EmailMessage {
+  const service = briefServiceLabel(brief);
+  const firstName = brief.client_name.trim().split(/\s+/)[0] || "there";
+  const subject = `You chose ${pilot.businessName} for your ${service.toLowerCase()}`;
+  const rows = [
+    row("Pilot", escapeHtml(pilot.businessName)),
+    row("Quote", escapeHtml(price)),
+    row("Email", `<a href="mailto:${escapeHtml(pilot.email)}" style="color:#0891b2;">${escapeHtml(pilot.email)}</a>`),
+    ...(pilot.phone ? [row("Phone", escapeHtml(pilot.phone))] : []),
+  ];
+  const html = layout(
+    "Pilot chosen",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">We have told ${escapeHtml(pilot.businessName)} you chose them. They will get in touch to confirm the date and the final price. We have also let the other pilots know, so they will not chase you.</p>
+     ${table(rows)}
+     ${button("Open my quotes", dashboardUrl)}
+     <p style="margin:0;color:#64748b;">Reply to this email to reach ${escapeHtml(pilot.businessName)} directly. You pay your pilot directly.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `We have told ${pilot.businessName} you chose them. They will get in touch to confirm the date and the final price.`,
+    "",
+    `Quote: ${price}`,
+    `Email: ${pilot.email}`,
+    pilot.phone ? `Phone: ${pilot.phone}` : "",
+    "",
+    `Your quotes: ${dashboardUrl}`,
+  ].join("\n");
+  return { to: brief.client_email, subject, html, text, replyTo: pilot.email };
 }
