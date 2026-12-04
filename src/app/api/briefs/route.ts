@@ -21,6 +21,7 @@ import { isTestName } from "@/config/test-data";
 import { CUSTOM_SERVICE_SLUG } from "@/lib/brief-assist";
 import { briefReference } from "@/lib/brief-text";
 import { isClientSuspended } from "@/lib/disputes";
+import { dashboardLinkFor } from "@/lib/client-accounts";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import type { Pilot, PilotBidRule } from "@/lib/types";
 import { cleanMultiline, cleanString, isEmail, normalizePhone } from "@/lib/validation";
@@ -297,11 +298,13 @@ export async function POST(request: Request) {
       brief,
       alertOnly.map((n) => ({ ...n, missedAutoBid: shortOfCredits.has(n.pilot.id) })),
     );
+    // One private link to the client's quotes dashboard, used in every email to them.
+    const dashboardUrl = await dashboardLinkFor(supabase, clientEmail);
     const messages: EmailMessage[] = [
-      clientConfirmationEmail(brief, notifiedCount, placed.length),
+      clientConfirmationEmail(brief, notifiedCount, placed.length, dashboardUrl),
       ...placed.flatMap((b, i) => [
         autoBidPilotEmail(brief, b.pilot, publicBids[i]),
-        bidToClientEmail(brief, b.pilot, publicBids[i]),
+        bidToClientEmail(brief, b.pilot, publicBids[i], true, dashboardUrl),
       ]),
     ];
     const adminCopy = adminNotificationEmail(

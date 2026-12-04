@@ -610,6 +610,22 @@ export default function QuoteWizard({
         </div>
         {result.bids.length > 0 && <InstantBids bids={result.bids} delayMs={lines.length * 850} />}
         <JobTicket reference={result.reference || "Sent"} fields={ticketFields} className="mt-6" />
+        <div className="mt-5 rounded-xl border border-brand-400/40 bg-brand-500/10 p-4">
+          <p className="readout-label !text-brand-300">Next: your quotes dashboard</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+            {result.confirmationSent ? (
+              <>
+                We have emailed <span className="text-white">{email}</span> a private link to your free account. Open it
+                to see every quote side by side and choose your pilot. No password needed.
+              </>
+            ) : (
+              <>See every quote side by side and choose your pilot in your free account. No password needed.</>
+            )}
+          </p>
+          <a href={`/account?email=${encodeURIComponent(email)}`} className="btn-secondary mt-3 !min-h-[44px] !py-2">
+            Go to my quotes
+          </a>
+        </div>
         <p className="mt-4 text-sm leading-relaxed text-slate-400">
           {result.confirmationSent ? (
             <>

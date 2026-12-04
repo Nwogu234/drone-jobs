@@ -8,6 +8,7 @@ import { quoteHref } from "@/components/QuoteLink";
 const LINKS = [
   { href: "/#quote", label: "Get quotes", match: "/" },
   { href: "/pilots", label: "Find pilots", match: "/pilots" },
+  { href: "/account", label: "My quotes", match: "/account" },
   { href: "/join", label: "For pilots: claim a free spot", match: "/join" },
 ];
 
