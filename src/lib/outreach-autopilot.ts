@@ -6,6 +6,7 @@ import {
   OUTREACH_RAMP,
   OUTREACH_WARMUP_STARTED,
   RESCUE_DAILY_LIMIT,
+  RESCUE_MAX_AGE_DAYS,
 } from "@/config/agents";
 import { LEGAL, operatorLine } from "@/config/legal";
 import { SITE } from "@/config/site";
@@ -173,6 +174,36 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
       await log.add("outreach", "done", `Took ${p.business_name} out of Instantly (${removed} lead${removed === 1 ? "" : "s"}): ${poorMatchReason(p)}.`);
     } catch (err) {
       await log.add("outreach", "failed", `Could not take ${p.business_name} out of Instantly: ${err instanceof Error ? err.message : "error"}`);
+    }
+  }
+
+  // 2b. Job invitations for jobs older than RESCUE_MAX_AGE_DAYS (or test jobs)
+  // are out of date: take them out of the job rescue campaign before it sends.
+  if (rescueId) {
+    const cutoff = new Date(Date.now() - RESCUE_MAX_AGE_DAYS * 86_400_000).toISOString();
+    const { data: sentRows } = await supabase
+      .from("job_rescues")
+      .select("id, email, business_name, brief_id")
+      .eq("status", "sent")
+      .limit(500);
+    const sentList = (sentRows ?? []) as { id: string; email: string | null; business_name: string; brief_id: string }[];
+    const briefIds = Array.from(new Set(sentList.map((r) => r.brief_id)));
+    const { data: briefRows } = briefIds.length
+      ? await supabase.from("job_briefs").select("id, created_at").in("id", briefIds)
+      : { data: [] };
+    const oldBriefs = new Set(
+      ((briefRows ?? []) as { id: string; created_at: string }[]).filter((b) => b.created_at < cutoff).map((b) => b.id),
+    );
+    const stale = sentList.filter((r) => oldBriefs.has(r.brief_id) || !briefIds.includes(r.brief_id)).slice(0, 50);
+    for (const row of stale) {
+      try {
+        const removed = row.email ? await removeLeadEverywhere(row.email, rescueId) : 0;
+        await supabase.from("job_rescues").update({ status: "expired", reason: "Job too old to invite to" }).eq("id", row.id);
+        await log.add("outreach", "done", `Withdrew an out-of-date job invitation to ${row.business_name} (${removed} lead${removed === 1 ? "" : "s"} removed).`);
+      } catch (err) {
+        await log.add("outreach", "failed", `Could not withdraw the job invitation to ${row.business_name}: ${err instanceof Error ? err.message : "error"}`);
+        return; // do not switch the rescue campaign on while an old invitation is still in it
+      }
     }
   }
 
