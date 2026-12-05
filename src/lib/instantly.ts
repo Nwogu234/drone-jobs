@@ -236,11 +236,15 @@ export async function campaignStats(id: string): Promise<CampaignStats> {
   };
 }
 
-/** Takes an address out of every Instantly campaign (used for poor matches). Returns how many were removed. */
-export async function removeLeadEverywhere(email: string): Promise<number> {
+/**
+ * Takes an address out of Instantly: out of one campaign when `campaign` is
+ * given, otherwise out of every campaign (used for poor matches). Returns how many were removed.
+ */
+export async function removeLeadEverywhere(email: string, campaign?: string): Promise<number> {
   const found = await request<{ items?: { id: string; email?: string }[] }>("POST", "/leads/list", {
     search: email,
     limit: 20,
+    ...(campaign ? { campaign } : {}),
   });
   let removed = 0;
   for (const lead of found.items ?? []) {
