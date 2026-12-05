@@ -182,3 +182,22 @@ Rescue campaign variables: `{{company_name}}`, `{{job_service}}`, `{{job_area}}`
 > Clemence, Hire a Drone
 > Clemence Nwogu, 43 Aylands Road, Enfield, EN3 6PW, United Kingdom
 > Unsubscribe in one click: {{unsubscribe_url}}
+
+
+## Outreach autopilot (Worker AI)
+
+Owner switches it on in Admin > Outreach ("Switch autopilot on", with a first sending day). From then the
+Worker AI's daily run (06:00 UTC, `src/lib/outreach-autopilot.ts`) does, in order:
+
+1. Safety: reads each campaign's sent / bounced / unsubscribed counts from Instantly. After 40 sent, a bounce
+   rate over 4% or unsubscribe rate over 3% pauses both campaigns, sets the autopilot to "paused for safety",
+   opens an urgent finding and emails the admin. Only the owner can switch it back on.
+2. Poor matches (`poorMatchReason` in `src/lib/outreach.ts`: wrong names taken from page titles, shops,
+   marketplaces, no drone services) are never emailed, and any already in Instantly are removed.
+3. Footer postal address (from `src/config/legal.ts`) replaces the placeholder; daily caps follow the
+   warm-up ramp in `src/config/agents.ts` (10 a day per mailbox, 15 from day 21, up to 30 from day 42);
+   job rescue gets 6 a day of that.
+4. Adds the day's new drafts that pass `emailEligibility` (PECR / CASL / Spam Act rules) to the claim campaign.
+5. Switches both campaigns on.
+
+Every step is in the Worker AI's track record (Admin > AI agents). "Pause all cold email" is the kill-switch.
