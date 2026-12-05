@@ -27,6 +27,10 @@
     {
       "path": "/api/cron/outbox",
       "schedule": "30 9 * * *"
+    },
+    {
+      "path": "/api/cron/risk-free",
+      "schedule": "0 8 * * *"
     }
   ]
 }

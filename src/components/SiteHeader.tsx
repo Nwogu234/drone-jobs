@@ -55,6 +55,12 @@ export default function SiteHeader() {
           >
             For Pilots
           </Link>
+          <Link
+            href="/account"
+            className="rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white"
+          >
+            My Quotes
+          </Link>
           <QuoteLink className="btn-primary !px-4 !py-2">Get Quotes</QuoteLink>
         </nav>
       </div>

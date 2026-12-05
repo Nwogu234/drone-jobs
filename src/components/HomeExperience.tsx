@@ -26,7 +26,7 @@ const HOME_TOUR: TourStep[] = [
   {
     target: '[data-guide="how"]',
     title: "Pilots quote you directly",
-    body: "Replies come by email or phone, often within 30 minutes in working hours. Compare them, pick one and pay the pilot. We take no commission.",
+    body: "Quotes arrive by email and in your free quotes dashboard (no password), often within 30 minutes in working hours. Compare them side by side, pick one and pay the pilot. We take no commission.",
   },
   {
     target: '[data-guide="pilot-path"]',

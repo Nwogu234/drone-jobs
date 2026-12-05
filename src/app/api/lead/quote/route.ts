@@ -3,6 +3,7 @@ import { quoteCost } from "@/config/credits";
 import { getMarket } from "@/config/markets";
 import { formatBidPrice } from "@/lib/bids";
 import { placeQuote, readLeadCode } from "@/lib/credits";
+import { dashboardLinkFor } from "@/lib/client-accounts";
 import { bidToClientEmail, quoteSentPilotEmail, sendEmails } from "@/lib/email";
 import { haversineKm } from "@/lib/geo";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -54,6 +55,10 @@ export async function POST(request: Request) {
     if (me.is_verified === false || (pilot as { suspended_at?: string | null }).suspended_at) {
       return fail("Your listing is paused, so you cannot quote right now. Reply to any of our emails if you think this is wrong.", 403);
     }
+    // Nobody spends credits on a job the client has already decided (client accounts).
+    const clientStatus = (job as JobBrief & { client_status?: string | null }).client_status;
+    if (clientStatus === "hired") return fail("The client has already chosen a pilot for this job.", 409, { reason: "decided" });
+    if (clientStatus === "closed") return fail("The client has closed this job. It no longer needs quotes.", 409, { reason: "decided" });
     const market = getMarket(job.country_code);
     const distanceKm =
       job.latitude !== null && job.longitude !== null
@@ -86,7 +91,8 @@ export async function POST(request: Request) {
       insured: Boolean(me.has_commercial_insurance),
       isPro: Boolean(me.is_pro),
     };
-    await sendEmails([bidToClientEmail(job, me, bid, false), quoteSentPilotEmail(job, me, bid)]);
+    const dashboardUrl = await dashboardLinkFor(supabase, job.client_email);
+    await sendEmails([bidToClientEmail(job, me, bid, false, dashboardUrl), quoteSentPilotEmail(job, me, bid)]);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof ConfigError) return fail("Quoting is not switched on yet.", 503);

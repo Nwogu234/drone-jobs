@@ -610,37 +610,21 @@ export default function QuoteWizard({
         </div>
         {result.bids.length > 0 && <InstantBids bids={result.bids} delayMs={lines.length * 850} />}
         <JobTicket reference={result.reference || "Sent"} fields={ticketFields} className="mt-6" />
-        <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/40 p-4">
-          <p className="readout-label !text-brand-300">What happens next</p>
-          <ol className="mt-3 space-y-3 text-sm leading-relaxed">
-            {(result.handMatch || result.matched === 0
-              ? [
-                  ["We find your pilots", "We check our network by hand and email you with licensed, insured pilots who can do the job."],
-                  ["Compare and check", "Look at price, timing, licence and insurance. Ask each pilot anything you need."],
-                  ["Book and pay the pilot", "You agree the job and pay the pilot directly. It costs you nothing to use us."],
-                ]
-              : [
-                  [
-                    "Pilots contact you",
-                    result.bids.length > 0
-                      ? "The quotes above are already in. More pilots may email or call you on the details you gave."
-                      : "Pilots email or call you on the details you gave, with their price.",
-                  ],
-                  ["Compare and check", "Look at price, timing, licence and insurance. Ask each pilot anything you need."],
-                  ["Book and pay the pilot", "Pick one, agree the job and pay the pilot directly. It costs you nothing to use us."],
-                ]
-            ).map(([title, body], i) => (
-              <li key={title} className="flex gap-3">
-                <span className="readout mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-500/40 text-xs text-brand-300">
-                  {i + 1}
-                </span>
-                <span>
-                  <span className="block font-semibold text-white">{title}</span>
-                  <span className="text-slate-400">{body}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+        <div className="mt-5 rounded-xl border border-brand-400/40 bg-brand-500/10 p-4">
+          <p className="readout-label !text-brand-300">Next: your quotes dashboard</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+            {result.confirmationSent ? (
+              <>
+                We have emailed <span className="text-white">{email}</span> a private link to your free account. Open it
+                to see every quote side by side and choose your pilot. No password needed.
+              </>
+            ) : (
+              <>See every quote side by side and choose your pilot in your free account. No password needed.</>
+            )}
+          </p>
+          <a href={`/account?email=${encodeURIComponent(email)}`} className="btn-secondary mt-3 !min-h-[44px] !py-2">
+            Go to my quotes
+          </a>
         </div>
         <p className="mt-4 text-sm leading-relaxed text-slate-400">
           {result.confirmationSent ? (

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { CREDIT_PACKS, LAUNCH_OFFER_MONTHS, PRO_MONTHLY_CREDITS, addMonths, jobCreditExpiry } from "@/config/credits";
 import { addCredits } from "@/lib/credits";
+import { pilotEarnedCreditsEmail, sendEmails, type EmailMessage } from "@/lib/email";
+import { rewardReferral } from "@/lib/risk-free";
 import { minorUnits, refundPayment, stripeLiveMode, verifyStripeSignature } from "@/lib/stripe";
 import { getServiceClient } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -77,6 +79,15 @@ export async function POST(request: Request) {
     }
 
     if (event.type === "invoice.paid") await proInvoicePaid(supabase, object);
+
+    // A pilot's first real payment pays the pilot who invited them (once ever).
+    const payer =
+      PAID_CHECKOUT_EVENTS.has(event.type) && object.payment_status === "paid" && object.metadata?.kind !== "job_payment"
+        ? object.metadata?.pilot_id
+        : event.type === "invoice.paid"
+          ? proInvoicePilot(object)
+          : undefined;
+    if (payer && UUID.test(payer)) await payReferral(supabase, payer);
 
     if (event.type === "customer.subscription.deleted" || event.type === "customer.subscription.updated") {
       await proSubscriptionChanged(supabase, event.type, object);
@@ -201,6 +212,52 @@ async function launchDeal(supabase: SupabaseClient, object: StripeObject) {
     .eq("id", pilotId)
     .is("launch_offer_used_at", null);
   if (error) throw new Error(error.message);
+}
+
+function proInvoicePilot(object: StripeObject): string | undefined {
+  const meta =
+    object.parent?.subscription_details?.metadata ??
+    object.subscription_details?.metadata ??
+    object.lines?.data?.[0]?.metadata;
+  return meta?.kind === "pro" ? meta.pilot_id : undefined;
+}
+
+/**
+ * Referral reward on a pilot's first payment. Never fails the webhook: the
+ * payment itself is already credited, and a lost referral can be added by hand.
+ */
+async function payReferral(supabase: SupabaseClient, pilotId: string) {
+  try {
+    const reward = await rewardReferral(supabase, pilotId);
+    if (!reward) return;
+    const ids = [pilotId, reward.referrerId];
+    const { data: rows } = await supabase.from("pilots").select("id, email, contact_name, business_name").in("id", ids);
+    const byId = new Map((rows ?? []).map((r) => [r.id as string, r]));
+    const newPilot = byId.get(pilotId);
+    const referrer = byId.get(reward.referrerId);
+    const messages: EmailMessage[] = [];
+    if (newPilot && reward.newPilotCredits > 0) {
+      messages.push(
+        pilotEarnedCreditsEmail(
+          newPilot as { email: string; contact_name: string },
+          reward.newPilotCredits,
+          "Thanks for your first top-up. You joined with an invite, so here is your bonus.",
+        ),
+      );
+    }
+    if (referrer && reward.referrerCredits > 0) {
+      messages.push(
+        pilotEarnedCreditsEmail(
+          referrer as { email: string; contact_name: string },
+          reward.referrerCredits,
+          `${String(newPilot?.business_name ?? "A pilot you invited")} joined with your invite link and made their first top-up.`,
+        ),
+      );
+    }
+    if (messages.length > 0) await sendEmails(messages);
+  } catch (error) {
+    console.error(`[stripe] referral reward for ${pilotId} failed`, error);
+  }
 }
 
 /** A credit pack. Only our own pack sizes count; anything else is ignored. */

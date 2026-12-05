@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
+import RiskFreePromise from "@/components/RiskFreePromise";
 import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import DeskStartHere from "@/components/guide/DeskStartHere";
 import LaunchOffer from "@/components/LaunchOffer";
@@ -19,6 +20,7 @@ import {
   marketPricing,
 } from "@/config/credits";
 import { creditBalance, expireCredits } from "@/lib/credits";
+import { referralCodeFor, referralUrl, riskFreeSummary } from "@/lib/risk-free";
 import { getProRenewal, isStripeConfigured } from "@/lib/stripe";
 import { businessWhatsAppNumber } from "@/lib/whatsapp";
 import { getMarket } from "@/config/markets";
@@ -96,6 +98,10 @@ export default async function PilotBidsPage({
   const balance = await creditBalance(supabase, pilot.id).catch(() => 0);
   const nextExpiry = expiry?.upcoming[0];
   const expiringCredits = Math.min(balance, expiry?.upcoming.reduce((sum, u) => sum + u.credits, 0) ?? 0);
+  const [riskFree, referralCode] = await Promise.all([
+    riskFreeSummary(supabase, pilot.id).catch(() => null),
+    referralCodeFor(supabase, pilot.id).catch(() => null),
+  ]);
   const pricing = marketPricing(pilot.country_code);
   const launchDeadline = launchOfferDeadline(pilot);
   const bids = (bidRows ?? []) as Bid[];
@@ -197,8 +203,10 @@ export default async function PilotBidsPage({
                 .sort((a, b) => a - b)
                 .join(", ")}{" "}
               credits depending on the size of the job (bigger jobs cost more; each job alert shows its cost). Automatic bids
-              only spend credits when a quote is sent. Credits from a job paid through us (job for credits) last{" "}
-              {JOB_CREDIT_EXPIRY_MONTHS} months and are spent first; welcome credits and bought credits never expire.
+              only spend credits when a quote is sent. If the client hasn&apos;t hired anyone 14 days after your quote,
+              half the credits come back automatically (they last 30 days). Credits from job for
+              credits last {JOB_CREDIT_EXPIRY_MONTHS} months. Expiring credits are spent first; welcome credits and bought
+              credits never expire.
             </p>
             <div className="mt-4">
               <BuyCredits
@@ -232,6 +240,45 @@ export default async function PilotBidsPage({
               )}
             </div>
           </div>
+          <RiskFreePromise compact />
+          {(riskFree || referralCode) && (
+            <div className="card p-5 text-sm">
+              <p className="readout-label !text-emerald-300">Free credits so far</p>
+              {riskFree && (
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <dt className="text-xs text-slate-400">Refunded</dt>
+                    <dd className="text-xl font-bold text-white">{riskFree.refunded}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-slate-400">From reviews</dt>
+                    <dd className="text-xl font-bold text-white">{riskFree.earnedReviews}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-slate-400">From invites</dt>
+                    <dd className="text-xl font-bold text-white">{riskFree.earnedReferrals}</dd>
+                  </div>
+                </dl>
+              )}
+              {referralCode && (
+                <div className="mt-4">
+                  <label htmlFor="invite-link" className="text-xs text-slate-400">
+                    Your invite link. Send it to pilots you know
+                    {riskFree && riskFree.invited > 0
+                      ? ` (${riskFree.invited} joined, ${riskFree.invitedPaid} topped up)`
+                      : ""}
+                    :
+                  </label>
+                  <input
+                    id="invite-link"
+                    readOnly
+                    className="input mt-1 font-mono text-xs"
+                    value={referralUrl(referralCode)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           {launchDeadline && isStripeConfigured() && (
             <LaunchOffer
               token={params.token}
