@@ -3,6 +3,7 @@ import Link from "next/link";
 import FoundingBanner from "@/components/FoundingBanner";
 import HomeExperience from "@/components/HomeExperience";
 import JsonLd from "@/components/JsonLd";
+import { TourButton } from "@/components/guide/SiteTour";
 import ServiceArt from "@/components/ServiceArt";
 import { MARKET_LIST, totalCityCount } from "@/config/markets";
 import { CORE_SERVICE_LIST, MORE_SERVICE_LIST, SERVICE_LIST } from "@/config/services";
@@ -60,12 +61,14 @@ export default function HomePage() {
       <HomeExperience />
 
       <section className="container-page section-pad">
-        <FoundingBanner />
-      </section>
-
-      <section className="container-page section-pad">
+        <div data-guide="how">
         <p className="eyebrow">How it works</p>
-        <h2 className="section-title mt-2">From brief to booked pilot in three steps</h2>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <h2 className="section-title">From brief to booked pilot in three steps</h2>
+          <TourButton id="home" className="text-slate-400">
+            Show me around the page
+          </TourButton>
+        </div>
         <ol className="mt-8 grid gap-5 md:grid-cols-3">
           {HOW_IT_WORKS.map((item, index) => (
             <li key={item.title} className="card p-6">
@@ -77,6 +80,7 @@ export default function HomePage() {
             </li>
           ))}
         </ol>
+        </div>
       </section>
 
       <section className="container-page section-pad">
@@ -129,6 +133,11 @@ export default function HomePage() {
             See all {SERVICE_LIST.length} services
           </Link>
         </div>
+      </section>
+
+      {/* Pilot recruitment sits after the client's story, so a client reads one flow first. */}
+      <section className="container-page section-pad">
+        <FoundingBanner />
       </section>
 
       <section className="container-page section-pad" id="countries">
