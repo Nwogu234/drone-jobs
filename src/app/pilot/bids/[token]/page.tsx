@@ -28,6 +28,7 @@ import { SERVICES, getPriceRange, getService, isServiceSlug, URGENCY_OPTIONS } f
 import { formatBidPrice, pilotFromToken } from "@/lib/bids";
 import { briefReference } from "@/lib/brief-text";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
+import { whatsappDigits } from "@/lib/validation";
 import type { Bid, JobBrief, PilotBidRule } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -102,6 +103,10 @@ export default async function PilotBidsPage({
     riskFreeSummary(supabase, pilot.id).catch(() => null),
     referralCodeFor(supabase, pilot.id).catch(() => null),
   ]);
+  const waDigits = whatsappDigits(pilot.whatsapp_phone);
+  const { data: waContact } = waDigits
+    ? await supabase.from("whatsapp_contacts").select("tips_opt_in").eq("phone", waDigits).maybeSingle()
+    : { data: null };
   const pricing = marketPricing(pilot.country_code);
   const launchDeadline = launchOfferDeadline(pilot);
   const bids = (bidRows ?? []) as Bid[];
@@ -295,6 +300,7 @@ export default async function PilotBidsPage({
             <WhatsAppAlertsToggle
               token={params.token}
               initialOn={Boolean(pilot.whatsapp_opt_in)}
+              initialTips={Boolean((waContact as { tips_opt_in?: boolean } | null)?.tips_opt_in)}
               phone={pilot.whatsapp_phone}
               businessNumber={businessWhatsAppNumber()}
             />

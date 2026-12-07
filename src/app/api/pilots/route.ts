@@ -2,6 +2,7 @@ import { recordReferral } from "@/lib/risk-free";
 import { startLaunchOfferClock } from "@/lib/alerts";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { onWhatsAppOptIn } from "@/lib/whatsapp-bot";
 import { getMarket } from "@/config/markets";
 import { isServiceSlug } from "@/config/services";
 import { adminNotificationEmail, pilotAlertEmail, pilotWelcomeEmail, sendEmails, type EmailMessage } from "@/lib/email";
@@ -99,6 +100,8 @@ export async function POST(request: Request) {
 
   // Job alerts on WhatsApp need a number and a clear yes.
   const whatsappOptIn = Boolean(whatsappPhone) && body.whatsapp_opt_in === true;
+  // Feature tips are a separate, optional yes (marketing needs its own consent).
+  const whatsappTips = whatsappOptIn && body.whatsapp_tips === true;
 
   const droneModels = cleanString(body.drone_models, 300);
   const rawPortfolio = cleanString(body.portfolio_url, 300);
@@ -250,7 +253,7 @@ export async function POST(request: Request) {
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
       `Licence: ${licenseId} (${certification})`,
       `Services: ${specialties.join(", ")}`,
-      `WhatsApp job alerts: ${whatsappOptIn ? "yes" : "no"}`,
+      `WhatsApp job alerts: ${whatsappOptIn ? "yes" : "no"}${whatsappTips ? " (and weekly tips)" : ""}`,
       `Free credits: ${creditsGiven}${isFounding ? " (Founding Pilot)" : ""}`,
       ...(prospectId ? ["Claimed a pre-built profile: founder offer applies (5 years no commission, founder credits)."] : []),
       ...(rescuedJob ? [`Claimed from a job invitation: the brief ${rescuedJob.job_location_query} was emailed to them.`] : []),
@@ -259,6 +262,9 @@ export async function POST(request: Request) {
     const outcomes = await sendEmails(messages);
     // The rescued job is this pilot's first job alert: start the Founders' window if it arrived (F32).
     if (rescuedJob && outcomes[1]?.ok) await startLaunchOfferClock(supabase, [pilot.id]);
+
+    // WhatsApp: remember the tips choice and send the "alerts are on" welcome.
+    if (whatsappOptIn) await onWhatsAppOptIn(supabase, pilot, { alertsTurnedOn: true, tips: whatsappTips });
 
     // The private desk link goes by email only, so only the owner of that mailbox can control the listing.
     return NextResponse.json({ ok: true, pilotId: pilot.id, located: point.label, credits: creditsGiven, whatsappOptIn });

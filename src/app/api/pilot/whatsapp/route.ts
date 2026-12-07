@@ -3,6 +3,7 @@ import { pilotFromToken } from "@/lib/bids";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import { normalizePhone } from "@/lib/validation";
+import { onWhatsAppOptIn } from "@/lib/whatsapp-bot";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,12 @@ export async function POST(request: Request) {
     };
     const { error } = await supabase.from("pilots").update(update).eq("id", pilot.id);
     if (error) throw new Error(error.message);
+    // Tips need job alerts on and their own yes. Welcome message only when alerts were just switched on.
+    await onWhatsAppOptIn(
+      supabase,
+      { ...pilot, whatsapp_phone: phone || null },
+      { alertsTurnedOn: on && !pilot.whatsapp_opt_in, tips: on && body.tips === true },
+    );
     return NextResponse.json({ ok: true, on });
   } catch (error) {
     if (error instanceof ConfigError) return fail("Not switched on yet.", 503);
