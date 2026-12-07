@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { isTestName } from "@/config/test-data";
 import HeroBackdrop from "@/components/HeroBackdrop";
-import PilotDirectory from "@/components/PilotDirectory";
+import PilotDirectory, { type CardWork } from "@/components/PilotDirectory";
 import { getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
+import { loadPortfolios } from "@/lib/portfolio";
 import { getPublicClient } from "@/lib/supabase";
 import { PUBLIC_PILOT_COLUMNS, type PublicPilot } from "@/lib/types";
 
@@ -40,6 +41,14 @@ export default async function PilotsPage({
   searchParams?: { country?: string; service?: string; status?: string; licence?: string };
 }) {
   const pilots = await loadPilots();
+  const portfolios = await loadPortfolios(
+    null,
+    pilots.map((p) => p.id),
+  );
+  const work: Record<string, CardWork> = {};
+  portfolios.forEach((items, id) => {
+    work[id] = { count: items.length, thumbs: items.slice(0, 3).map((i) => ({ url: i.thumb_url, video: i.kind === "video" })) };
+  });
   const initialCountry = getMarket(searchParams?.country)?.code ?? "";
   const initialService = getService(searchParams?.service)?.slug ?? "";
   const initialStatus =
@@ -98,6 +107,7 @@ export default async function PilotsPage({
           initialService={initialService}
           initialStatus={initialStatus}
           initialLicence={(searchParams?.licence ?? "").slice(0, 80)}
+          work={work}
         />
       </div>
     </div>

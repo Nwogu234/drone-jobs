@@ -349,6 +349,13 @@ export default function TermsPage() {
           to store, show and use it to run the site, for example to show your profile, send your quote, or review a dispute. You must have
           the right to share anything you upload. The site&apos;s design, text and software belong to us.
         </p>
+        <p>
+          Pilots can add photos and short videos of past jobs to their profile. Before upload, each one is resized and marked with the
+          pilot&apos;s business name and hireadrone.co, and sound and hidden location details are removed; only that marked copy is stored
+          and shown. By adding work you confirm it is yours, that the client agreed to it being shown, and that it does not show anyone&apos;s
+          face, number plate or private property without their consent. We may hide or delete any item. Deleting an item from your pilot
+          desk removes it from the site.
+        </p>
       </Section>
 
       <Section id="liability" n={next()} title="Our liability">

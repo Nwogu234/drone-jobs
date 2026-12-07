@@ -2,9 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { MARKET_LIST, findCityByName, getMarket, type MarketCode } from "@/config/markets";
+import { MARKET_LIST, getMarket, type MarketCode } from "@/config/markets";
 import { SERVICE_LIST, getService, type ServiceSlug } from "@/config/services";
+import { profileHref, quoteHref } from "@/lib/pilot-links";
 import type { PublicPilot } from "@/lib/types";
+
+/** A pilot's portfolio summary for their card: how many items and the first few thumbnails. */
+export interface CardWork {
+  count: number;
+  thumbs: { url: string; video: boolean }[];
+}
 
 type StatusFilter = "all" | "verified" | "pro";
 
@@ -14,13 +21,8 @@ interface PilotDirectoryProps {
   initialService?: ServiceSlug | "";
   initialStatus?: StatusFilter;
   initialLicence?: string;
-}
-
-function quoteHref(pilot: PublicPilot): string {
-  const market = getMarket(pilot.country_code);
-  if (!market) return "/#quote";
-  const city = findCityByName(market, pilot.city);
-  return city ? `/${market.code}/${city.slug}#quote` : `/${market.code}#quote`;
+  /** Portfolio summaries by pilot id. */
+  work?: Record<string, CardWork>;
 }
 
 export default function PilotDirectory({
@@ -29,6 +31,7 @@ export default function PilotDirectory({
   initialService = "",
   initialStatus = "all",
   initialLicence = "",
+  work = {},
 }: PilotDirectoryProps) {
   const [country, setCountry] = useState<MarketCode | "">(initialCountry);
   const [service, setService] = useState<ServiceSlug | "">(initialService);
@@ -225,7 +228,9 @@ export default function PilotDirectory({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-lg font-semibold leading-snug text-white">
-                        {pilot.business_name}
+                        <Link href={profileHref(pilot.id)} className="hover:text-brand-200">
+                          {pilot.business_name}
+                        </Link>
                       </h2>
                       <p className="mt-0.5 text-sm text-slate-400">
                         {pilot.city}
@@ -287,6 +292,31 @@ export default function PilotDirectory({
                       </li>
                     ))}
                   </ul>
+
+                  {work[pilot.id] && work[pilot.id].count > 0 && (
+                    <Link
+                      href={profileHref(pilot.id)}
+                      className="mt-4 block"
+                      aria-label={`See ${work[pilot.id].count} photos and videos by ${pilot.business_name}`}
+                    >
+                      <span className="grid grid-cols-3 gap-1.5">
+                        {work[pilot.id].thumbs.map((thumb) => (
+                          <span key={thumb.url} className="relative block aspect-[4/3] overflow-hidden rounded-md bg-slate-900">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={thumb.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            {thumb.video && (
+                              <span className="absolute inset-0 flex items-center justify-center text-white">
+                                <span className="rounded-full bg-slate-950/70 px-2 py-0.5 text-xs">▶</span>
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="mt-1.5 block text-sm font-medium text-brand-300">
+                        See their work ({work[pilot.id].count}) <span aria-hidden="true">→</span>
+                      </span>
+                    </Link>
+                  )}
 
                   <div className="mt-5 flex items-center gap-3">
                     <Link href={quoteHref(pilot)} className="btn-primary flex-1 !py-2.5">

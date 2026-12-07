@@ -12,6 +12,7 @@ export interface DashboardQuote {
   distanceKm: number | null;
   automatic: boolean;
   pilot: {
+    id: string;
     businessName: string;
     city: string;
     certification: string;
@@ -19,6 +20,7 @@ export interface DashboardQuote {
     isPro: boolean;
     portfolioUrl: string | null;
     droneModels: string | null;
+    work: { count: number; thumbs: { url: string; video: boolean }[] };
     email: string;
     phone: string | null;
   };
@@ -204,6 +206,32 @@ function RequestCard({ request }: { request: DashboardRequest }) {
                     </div>
                     {quote.message && (
                       <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">“{quote.message}”</p>
+                    )}
+                    {quote.pilot.work.count > 0 && (
+                      <a
+                        href={`/pilots/${quote.pilot.id}`}
+                        target="_blank"
+                        rel="noopener"
+                        className="mt-3 block max-w-sm"
+                        aria-label={`See ${quote.pilot.work.count} photos and videos by ${quote.pilot.businessName}`}
+                      >
+                        <span className="grid grid-cols-3 gap-1.5">
+                          {quote.pilot.work.thumbs.map((thumb) => (
+                            <span key={thumb.url} className="relative block aspect-[4/3] overflow-hidden rounded-md bg-slate-900">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={thumb.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                              {thumb.video && (
+                                <span className="absolute inset-0 flex items-center justify-center text-white">
+                                  <span className="rounded-full bg-slate-950/70 px-2 py-0.5 text-xs">▶</span>
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </span>
+                        <span className="mt-1 block text-sm font-medium text-brand-300">
+                          See their work ({quote.pilot.work.count}) <span aria-hidden="true">→</span>
+                        </span>
+                      </a>
                     )}
                     {(quote.pilot.droneModels || quote.pilot.portfolioUrl) && (
                       <p className="mt-2 text-xs text-slate-400">

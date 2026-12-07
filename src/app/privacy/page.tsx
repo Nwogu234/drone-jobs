@@ -26,7 +26,7 @@ const SECTIONS = [
 
 const PROVIDERS = [
   ["Supabase", "Database and private file storage"],
-  ["Vercel", "Hosting the website and counting visits (Web Analytics, no cookies)"],
+  ["Vercel", "Hosting the website, storing pilots' portfolio photos and videos, and counting visits (Web Analytics, no cookies)"],
   ["Resend", "Sending emails"],
   ["Anthropic", "AI that reviews dispute evidence and drafts messages for our team"],
   ["Stripe", "Taking payments for credits and Pro"],
@@ -65,7 +65,7 @@ export default function PrivacyPage() {
           <li><strong>Clients:</strong> name, email, phone number (optional), the job&apos;s location, service, timing and details.</li>
           <li>
             <strong>Pilots:</strong> business and contact name, email, WhatsApp number (optional), base location and travel radius, licence
-            and certification details, insurance status, services, equipment, portfolio link, credits and payment history, bid settings.
+            and certification details, insurance status, services, equipment, portfolio link and the watermarked photos and videos you add, credits and payment history, bid settings.
           </li>
           <li>
             <strong>Pre-built profiles:</strong> business information that is already public, such as a drone business&apos;s name, website,

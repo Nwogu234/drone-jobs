@@ -30,6 +30,8 @@ export interface Pilot {
   launch_offer_used_at?: string | null;
   /** Pro paid up front (launch deal) runs until this date. */
   pro_until?: string | null;
+  /** Set when dispute strikes suspend the pilot. */
+  suspended_at?: string | null;
 }
 
 /** Columns of the public pilot_directory view (see supabase/schema.sql). */
