@@ -497,6 +497,9 @@ export default async function AdminPage({
         <a href="/admin/disputes" className="btn-secondary !px-4 !py-2">
           Disputes
         </a>
+        <a href="/admin/portfolio" className="btn-secondary !px-4 !py-2">
+          Portfolios
+        </a>
         {can(session, "settings") && (
           <form method="post" action="/api/admin/indexnow">
             <button

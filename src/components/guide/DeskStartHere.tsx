@@ -16,6 +16,8 @@ interface DeskStartHereProps {
   credits: number;
   /** Credits the smallest job costs to quote. */
   cheapestQuote: number;
+  /** At least one photo or video in the pilot's portfolio. */
+  hasWork: boolean;
   className?: string;
 }
 
@@ -95,6 +97,7 @@ export default function DeskStartHere({
   hasQuoted,
   credits,
   cheapestQuote,
+  hasWork,
   className = "",
 }: DeskStartHereProps) {
   const [bookmarked, setBookmarked] = useState(false);
@@ -117,7 +120,7 @@ export default function DeskStartHere({
   }
 
   const quotesLeft = cheapestQuote > 0 ? Math.floor(credits / cheapestQuote) : 0;
-  const steps = [bookmarked, alertsOn, credits > 0 || hasQuoted, autoBidsOn, hasQuoted];
+  const steps = [bookmarked, alertsOn, credits > 0 || hasQuoted, hasWork, autoBidsOn, hasQuoted];
   const doneCount = steps.filter(Boolean).length;
 
   return (
@@ -187,6 +190,13 @@ export default function DeskStartHere({
           }
           href="#credits"
           action="Credits"
+        />
+        <Row
+          done={hasWork}
+          title={hasWork ? "Your work is on your profile" : "Show clients your work"}
+          body="Add photos and a short video of past jobs. Each one is watermarked with your name and hireadrone.co, so clients see what you can do and nobody can reuse it."
+          href="#portfolio"
+          action="Add work"
         />
         <Row
           done={autoBidsOn}

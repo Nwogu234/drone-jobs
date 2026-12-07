@@ -6,6 +6,7 @@ import { hashToken, isTokenShape } from "@/lib/bids";
 import { linkSecret } from "@/lib/credits";
 import { getServiceClient } from "@/lib/supabase";
 import type { Bid, JobBrief, Pilot } from "@/lib/types";
+import { loadPortfolios, type PortfolioItem } from "@/lib/portfolio";
 
 /**
  * Client accounts. A client signs in with a private link emailed to them (no
@@ -270,6 +271,8 @@ export interface ClientQuote {
     isPro: boolean;
     portfolioUrl: string | null;
     droneModels: string | null;
+    /** Watermarked photos and video from the pilot's profile (verified pilots only). */
+    work: { count: number; thumbs: { url: string; video: boolean }[] };
     /** Contact details: the pilot already has the client's, by quoting. */
     email: string;
     phone: string | null;
@@ -315,6 +318,7 @@ export async function loadClientDashboard(
     if (pilotError) throw new Error(pilotError.message);
     for (const p of (pilotRows ?? []) as Pilot[]) pilots.set(p.id, p);
   }
+  const portfolios = await loadPortfolios(supabase, pilotIds).catch(() => new Map<string, PortfolioItem[]>());
   for (const bid of bids) {
     const pilot = pilots.get(bid.pilot_id);
     if (!pilot) continue;
@@ -337,6 +341,10 @@ export async function loadClientDashboard(
         isPro: Boolean(pilot.is_pro),
         portfolioUrl: pilot.portfolio_url,
         droneModels: pilot.drone_models,
+        work: {
+          count: portfolios.get(pilot.id)?.length ?? 0,
+          thumbs: (portfolios.get(pilot.id) ?? []).slice(0, 3).map((i) => ({ url: i.thumb_url, video: i.kind === "video" })),
+        },
         email: pilot.email,
         phone: pilot.whatsapp_phone ?? null,
       },

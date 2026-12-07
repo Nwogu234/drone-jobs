@@ -7,6 +7,7 @@ import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import DeskStartHere from "@/components/guide/DeskStartHere";
 import LaunchOffer from "@/components/LaunchOffer";
 import EmailAlertsToggle from "@/components/EmailAlertsToggle";
+import PortfolioManager from "@/components/PortfolioManager";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
 import {
   CREDIT_PACKS,
@@ -20,6 +21,7 @@ import {
   marketPricing,
 } from "@/config/credits";
 import { creditBalance, expireCredits } from "@/lib/credits";
+import { isPortfolioConfigured, listPilotMedia } from "@/lib/portfolio";
 import { referralCodeFor, referralUrl, riskFreeSummary } from "@/lib/risk-free";
 import { getProRenewal, isStripeConfigured } from "@/lib/stripe";
 import { businessWhatsAppNumber } from "@/lib/whatsapp";
@@ -102,6 +104,7 @@ export default async function PilotBidsPage({
     riskFreeSummary(supabase, pilot.id).catch(() => null),
     referralCodeFor(supabase, pilot.id).catch(() => null),
   ]);
+  const media = await listPilotMedia(supabase, pilot.id).catch(() => null);
   const pricing = marketPricing(pilot.country_code);
   const launchDeadline = launchOfferDeadline(pilot);
   const bids = (bidRows ?? []) as Bid[];
@@ -144,8 +147,8 @@ export default async function PilotBidsPage({
         Your pilot desk
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
-        Everything for winning jobs is on this page: your job alerts, your credits and your automatic
-        bids. New here? Work down the list below.
+        Everything for winning jobs is on this page: your job alerts, your credits, your automatic
+        bids and the photos and videos of your work. New here? Work down the list below.
       </p>
 
       <DeskStartHere
@@ -156,6 +159,7 @@ export default async function PilotBidsPage({
         hasQuoted={bids.length > 0}
         credits={balance}
         cheapestQuote={Math.min(...Object.values(QUOTE_COST))}
+        hasWork={(media?.length ?? 0) > 0}
       />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -339,6 +343,26 @@ export default async function PilotBidsPage({
             </p>
           </div>
         </aside>
+      </div>
+
+      <div className="mt-8">
+        <PortfolioManager
+          token={params.token}
+          pilotId={pilot.id}
+          businessName={pilot.business_name}
+          isListed={Boolean(pilot.is_verified)}
+          enabled={isPortfolioConfigured() && media !== null}
+          initialItems={(media ?? []).map((m) => ({
+            id: m.id,
+            kind: m.kind,
+            url: m.url,
+            thumb_url: m.thumb_url,
+            caption: m.caption,
+            service_slug: m.service_slug,
+            duration_s: m.duration_s,
+            hidden: Boolean(m.hidden_at),
+          }))}
+        />
       </div>
     </div>
   );
