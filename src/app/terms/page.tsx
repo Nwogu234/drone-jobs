@@ -270,7 +270,9 @@ export default function TermsPage() {
           </li>
           <li>
             Job alerts by email, WhatsApp or browser notifications are only sent if you have asked for them. Stop WhatsApp alerts by replying
-            STOP, and browser alerts in your browser settings. We may still email you about jobs you quoted on, your account and disputes.
+            STOP, and browser alerts in your browser settings. WhatsApp tips and offers (at most one a week) are only sent if you ticked the
+            separate box for them or asked for tips on WhatsApp; reply STOP TIPS to stop them. Answers from our WhatsApp bot are automated and
+            only cover how Hire a Drone works; if a bot answer and these Terms differ, these Terms apply. We may still email you about jobs you quoted on, your account and disputes.
           </li>
         </ul>
       </Section>

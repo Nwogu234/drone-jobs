@@ -8,7 +8,7 @@ import { DEFAULT_TRAVEL_RADIUS_KM } from "@/lib/geo";
 import { sendPushToPilot } from "@/lib/push";
 import { isStripeConfigured } from "@/lib/stripe";
 import type { JobBrief, Pilot } from "@/lib/types";
-import { sendWhatsAppJobAlert } from "@/lib/whatsapp";
+import { logWhatsApp, sendWhatsAppJobAlert } from "@/lib/whatsapp";
 
 type BriefForAlert = Pick<
   JobBrief,
@@ -82,10 +82,21 @@ export async function alertPilotsOfJob(
             timing: timing.toLowerCase(),
             credits,
             leadCode: code,
-          }).then((outcome) => {
-            if (!outcome.ok && outcome.error !== "WhatsApp is not configured") {
-              console.error(`[alerts] WhatsApp to pilot ${pilot.id} failed: ${outcome.error}`);
-            }
+          }).then(async (outcome) => {
+            if (outcome.error === "WhatsApp is not configured") return;
+            if (!outcome.ok) console.error(`[alerts] WhatsApp to pilot ${pilot.id} failed: ${outcome.error}`);
+            await logWhatsApp(supabase, {
+              phone: pilot.whatsapp_phone as string,
+              pilotId: pilot.id,
+              direction: "out",
+              kind: "job_alert",
+              template: "new_job_alert",
+              // Counted as paid; it is free if the pilot wrote to us in the last 24 hours.
+              paid: outcome.ok,
+              ok: outcome.ok,
+              body: `New ${serviceLabel} job in ${brief.job_location_query}`,
+              error: outcome.error,
+            });
           }),
         );
       }

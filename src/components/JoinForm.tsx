@@ -46,6 +46,7 @@ export default function JoinForm({
   const [whatsapp, setWhatsapp] = useState("");
   // Unticked by default: a pre-ticked box is not valid consent under UK GDPR and PECR.
   const [whatsappAlerts, setWhatsappAlerts] = useState(false);
+  const [whatsappTips, setWhatsappTips] = useState(false);
   const [city, setCity] = useState(claim?.city ?? "");
   const [postalCode, setPostalCode] = useState("");
   const [radius, setRadius] = useState(50);
@@ -114,6 +115,7 @@ export default function JoinForm({
           email,
           whatsapp_phone: whatsapp,
           whatsapp_opt_in: Boolean(whatsapp.trim()) && whatsappAlerts,
+          whatsapp_tips: Boolean(whatsapp.trim()) && whatsappAlerts && whatsappTips,
           city,
           postal_code: postalCode,
           travel_radius_km: radius,
@@ -366,6 +368,20 @@ export default function JoinForm({
               <span>
                 Send me new jobs near me on WhatsApp, with a link to quote. Reply STOP any time to
                 turn them off.
+              </span>
+            </label>
+          )}
+          {whatsapp.trim() && whatsappAlerts && (
+            <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-slate-300">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-cyan-500"
+                checked={whatsappTips}
+                onChange={(e) => setWhatsappTips(e.target.checked)}
+              />
+              <span>
+                Also send me tips and offers from Hire a Drone on WhatsApp to help me win more jobs, at
+                most one a week. Optional. Reply STOP TIPS any time.
               </span>
             </label>
           )}

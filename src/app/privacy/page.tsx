@@ -28,9 +28,9 @@ const PROVIDERS = [
   ["Supabase", "Database and private file storage"],
   ["Vercel", "Hosting the website and counting visits (Web Analytics, no cookies)"],
   ["Resend", "Sending emails"],
-  ["Anthropic", "AI that reviews dispute evidence and drafts messages for our team"],
+  ["Anthropic", "AI that reviews dispute evidence, drafts messages for our team and answers questions sent to our WhatsApp number"],
   ["Stripe", "Taking payments for credits and Pro"],
-  ["Meta (WhatsApp)", "WhatsApp job alerts, if you turn them on"],
+  ["Meta (WhatsApp)", "WhatsApp job alerts and tips if you turn them on, and replies when you message our WhatsApp number"],
   ["Your browser's push service (for example Google or Apple)", "Browser job alerts, if you turn them on"],
   ["Komoot (Photon) and postcodes.io", "Suggesting and checking addresses as you type"],
 ];
@@ -102,7 +102,7 @@ export default function PrivacyPage() {
             <strong>Pre-built profiles</strong> from public business information: our <em>legitimate interest</em> in helping clients find pilots.
             The business can claim or remove the profile at any time.
           </li>
-          <li><strong>WhatsApp and browser alerts:</strong> your <em>consent</em>, which you can withdraw at any time.</li>
+          <li><strong>WhatsApp and browser alerts, and WhatsApp tips and offers:</strong> your <em>consent</em>, which you can withdraw at any time (reply STOP, or STOP TIPS for tips only). When you message our WhatsApp number, we keep the conversation to answer you.</li>
           <li><strong>Accounting, tax and legal claims:</strong> our <em>legal obligations</em> and <em>legitimate interests</em>.</li>
           <li>
             <strong>The public case gallery:</strong> we only publish anonymous summaries with no names, contact details, photos or videos,

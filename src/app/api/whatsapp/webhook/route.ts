@@ -1,11 +1,11 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
-import type { Pilot } from "@/lib/types";
-import { whatsappDigits } from "@/lib/validation";
+import { handleInbound } from "@/lib/whatsapp-bot";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /** Meta checks the webhook with WHATSAPP_VERIFY_TOKEN when it is first set up. */
 export async function GET(request: Request) {
@@ -31,10 +31,19 @@ function validSignature(payload: string, header: string | null): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-const STOP_WORDS = /^\s*(stop|unsubscribe|cancel|stop alerts|end)\s*$/i;
-const START_WORDS = /^\s*(start|subscribe|yes|unstop)\s*$/i;
+interface WebhookMessage {
+  id?: string;
+  from?: string;
+  type?: string;
+  text?: { body?: string };
+  button?: { text?: string; payload?: string };
+  interactive?: { button_reply?: { id?: string; title?: string }; list_reply?: { id?: string; title?: string } };
+}
 
-/** Pilots reply STOP to turn WhatsApp job alerts off, and START to turn them back on. */
+/**
+ * Messages people send to our WhatsApp number. The bot (src/lib/whatsapp-bot.ts)
+ * handles STOP/START, tips, the menu and questions. Delivery receipts are ignored.
+ */
 export async function POST(request: Request) {
   const payload = await request.text();
   if (!validSignature(payload, request.headers.get("x-hub-signature-256"))) {
@@ -42,28 +51,27 @@ export async function POST(request: Request) {
   }
   try {
     const body = JSON.parse(payload) as {
-      entry?: { changes?: { value?: { messages?: { from?: string; text?: { body?: string }; button?: { text?: string } }[] } }[] }[];
+      entry?: { changes?: { value?: { messages?: WebhookMessage[] } }[] }[];
     };
     const messages = (body.entry ?? []).flatMap((e) => (e.changes ?? []).flatMap((c) => c.value?.messages ?? []));
     if (messages.length === 0) return NextResponse.json({ ok: true });
 
     const supabase = getServiceClient();
-    const { data } = await supabase.from("pilots").select("id, whatsapp_phone").not("whatsapp_phone", "is", null);
-    const pilots = (data ?? []) as Pick<Pilot, "id" | "whatsapp_phone">[];
     for (const message of messages) {
-      const text = message.text?.body ?? message.button?.text ?? "";
-      const stop = STOP_WORDS.test(text);
-      const start = START_WORDS.test(text);
-      if (!stop && !start) continue;
-      const from = whatsappDigits(message.from);
-      // STOP or START applies to every listing that uses this number.
-      const ids = pilots.filter((p) => whatsappDigits(p.whatsapp_phone) === from).map((p) => p.id);
-      if (ids.length === 0) continue;
-      const { error } = await supabase
-        .from("pilots")
-        .update({ whatsapp_opt_in: start, whatsapp_opt_in_at: start ? new Date().toISOString() : null })
-        .in("id", ids);
-      if (error) throw new Error(error.message);
+      if (!message.from) continue;
+      // Meta can deliver the same message twice: handle each one once.
+      const key = message.id ? `wa-in:${message.id}` : null;
+      if (key) {
+        const { error } = await supabase.from("sent_notices").insert({ key });
+        if (error?.code === "23505") continue;
+      }
+      try {
+        await handleMessage(supabase, message);
+      } catch (error) {
+        // Let Meta's retry through.
+        if (key) await supabase.from("sent_notices").delete().eq("key", key);
+        throw error;
+      }
     }
   } catch (error) {
     // A STOP that was not saved must be retried, so tell Meta to send it again.
@@ -71,4 +79,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
+}
+
+async function handleMessage(supabase: ReturnType<typeof getServiceClient>, message: WebhookMessage): Promise<void> {
+  if (!message.from) return;
+  const tapped = message.interactive?.list_reply ?? message.interactive?.button_reply;
+  const text = message.text?.body ?? message.button?.text ?? tapped?.title ?? "";
+  const choice = tapped?.id ?? message.button?.payload ?? message.button?.text;
+  // A photo, voice note or sticker has no text: the bot shows the menu.
+  await handleInbound(supabase, { id: message.id, from: message.from, text, choice });
 }
