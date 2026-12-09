@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { RunLog } from "@/lib/agents/store";
 import { requireAdmin } from "@/lib/admin-auth";
+import { usCampaignId } from "@/lib/outreach-db";
 import { getAutopilot, pauseAllOutreach, runOutreachAutopilot, setAutopilot } from "@/lib/outreach-autopilot";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     if (action === "pause") {
       const current = await getAutopilot(supabase);
       await setAutopilot(supabase, { ...current, mode: "off", reason: "Paused by the owner" });
-      const problems = await pauseAllOutreach();
+      const problems = await pauseAllOutreach([await usCampaignId(supabase)]);
       return back(problems.length ? { error: `Autopilot off, but Instantly said: ${problems.join("; ")}` } : { campaign: "paused" });
     }
     if (action !== "on") return back({ error: "Unknown action" });

@@ -253,7 +253,7 @@ export default function JoinForm({
         </p>
         {!claim && (
           <fieldset className="mt-4">
-            <legend className="label">Are you licensed to fly drones for money in {market.name}?</legend>
+            <legend className="label">Are you licensed to fly drones for money in {market.nameInSentence}?</legend>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -282,7 +282,7 @@ export default function JoinForm({
           <p className="mt-2 text-xs text-slate-400">
             Licensed in another country? That licence usually does not cover paid work in {market.nameInSentence}.{" "}
             <Link href={`/${country}/drone-regulations#foreign-licence`} className="text-brand-300 underline">
-              What visiting pilots need in {market.name}
+              What visiting pilots need in {market.nameInSentence}
             </Link>
           </p>
         )}

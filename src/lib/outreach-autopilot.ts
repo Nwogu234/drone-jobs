@@ -7,6 +7,8 @@ import {
   OUTREACH_WARMUP_STARTED,
   RESCUE_DAILY_LIMIT,
   RESCUE_MAX_AGE_DAYS,
+  US_SHARE_MAX,
+  US_SHARE_MIN,
 } from "@/config/agents";
 import { LEGAL, operatorLine } from "@/config/legal";
 import { SITE } from "@/config/site";
@@ -16,14 +18,17 @@ import {
   activateCampaign,
   addLeadToCampaign,
   campaignStats,
+  createUsCampaign,
+  ensureDisclosure,
   getCampaign,
   pauseCampaign,
   prepareCampaign,
   removeLeadEverywhere,
 } from "@/lib/instantly";
 import { emailEligibility, poorMatchReason, type Prospect } from "@/lib/outreach";
-import { loadSuppressions } from "@/lib/outreach-db";
+import { US_CAMPAIGN_KEY, loadSuppressions, usCampaignId } from "@/lib/outreach-db";
 import { leadVariables } from "@/lib/outreach-leads";
+import { type Hotspot, demandScore, lastDemandMap, loadGeoCache, pointFor, prospectIso, prospectPlace, rankByDemand } from "@/lib/demand";
 
 /**
  * Outreach autopilot, run by the Worker AI every morning once the owner has
@@ -35,8 +40,14 @@ import { leadVariables } from "@/lib/outreach-leads";
  *   2. Takes poor matches (wrong names, shops, marketplaces) out of Instantly.
  *   3. Keeps the footer postal address filled in and the daily cap on the
  *      warm-up ramp (10 a day per mailbox, rising to 30 from week 6).
- *   4. Adds the day's batch of new drafts that pass the legal check.
- *   5. Makes sure both campaigns are switched on.
+ *   4. Adds the day's batch of new drafts that pass the legal check, those
+ *      near places where jobs are appearing first (src/lib/demand.ts).
+ *   5. Makes sure the campaigns are switched on.
+ *
+ * US businesses get their own claim campaign (US working hours, and a line
+ * saying the email is an advertisement, as CAN-SPAM asks). The site creates
+ * it in Instantly the first time a US draft passes the legal check, and the
+ * day's emails are split between it and the other campaign by demand.
  *
  * Every step is logged in the Worker AI's track record. The owner's Pause
  * button (or a safety pause) stops it until the owner switches it on again.
@@ -86,10 +97,34 @@ export function footerAddress(): string {
   return `${operatorLine(SITE.name)}. ${LEGAL.address}`;
 }
 
-/** Stops both campaigns now. Used by the owner's Pause button and the safety check. */
-export async function pauseAllOutreach(): Promise<string[]> {
+/**
+ * Share of the day's claim emails for the US campaign: US demand against
+ * demand in the other countries we email, kept between US_SHARE_MIN and
+ * US_SHARE_MAX. Half each when there is no demand data.
+ */
+export function usShare(hotspots: Hotspot[] | null | undefined): number {
+  let us = 0;
+  let other = 0;
+  for (const h of hotspots ?? []) {
+    if (!h.emailable || h.pilotsInRange > 0) continue;
+    if (h.isoCode === "us") us += h.score;
+    else other += h.score;
+  }
+  if (us + other <= 0) return 0.5;
+  return Math.min(US_SHARE_MAX, Math.max(US_SHARE_MIN, us / (us + other)));
+}
+
+/** Splits the day's claim email cap between the US campaign and the other one. */
+export function splitDailyCap(total: number, share: number, usOpen: boolean): { us: number; other: number } {
+  if (!usOpen || total < 2) return { us: 0, other: Math.max(total, 1) };
+  const us = Math.min(total - 1, Math.max(1, Math.round(total * share)));
+  return { us, other: total - us };
+}
+
+/** Stops every campaign now. Used by the owner's Pause button and the safety check. */
+export async function pauseAllOutreach(extraIds: (string | null | undefined)[] = []): Promise<string[]> {
   const problems: string[] = [];
-  for (const id of [process.env.INSTANTLY_CAMPAIGN_ID, process.env.INSTANTLY_RESCUE_CAMPAIGN_ID]) {
+  for (const id of [process.env.INSTANTLY_CAMPAIGN_ID, process.env.INSTANTLY_RESCUE_CAMPAIGN_ID, ...extraIds]) {
     if (!id) continue;
     try {
       await pauseCampaign(id);
@@ -101,7 +136,7 @@ export async function pauseAllOutreach(): Promise<string[]> {
 }
 
 async function safetyPause(supabase: SupabaseClient, log: RunLog, setting: AutopilotSetting, reason: string) {
-  const problems = await pauseAllOutreach();
+  const problems = await pauseAllOutreach([await usCampaignId(supabase)]);
   await setAutopilot(supabase, { ...setting, mode: "safety_paused", reason });
   await log.add("outreach", "failed", `Paused all cold email for safety: ${reason}${problems.length ? ` (pause problems: ${problems.join("; ")})` : ""}`);
   await openFinding(supabase, {
@@ -109,11 +144,11 @@ async function safetyPause(supabase: SupabaseClient, log: RunLog, setting: Autop
     severity: "urgent",
     about: "business",
     title: "Cold email paused for safety",
-    body: `${reason}. The Worker AI paused both Instantly campaigns so the sending domain stays healthy. Check the addresses and the domain health page, then switch the outreach autopilot back on from Admin > Outreach.`,
+    body: `${reason}. The Worker AI paused all the Instantly campaigns so the sending domain stays healthy. Check the addresses and the domain health page, then switch the outreach autopilot back on from Admin > Outreach.`,
   });
   const alert = adminNotificationEmail("Cold email paused for safety", [
     reason,
-    "Both Instantly campaigns are paused. Switch the outreach autopilot back on from Admin > Outreach once it is fixed.",
+    "All the Instantly campaigns are paused. Switch the outreach autopilot back on from Admin > Outreach once it is fixed.",
   ]);
   if (alert) await sendEmails([alert]).catch(() => undefined);
 }
@@ -140,8 +175,10 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
     return;
   }
 
+  let usId = await usCampaignId(supabase);
+
   // 1. Safety check on what has gone out so far.
-  for (const [label, id] of [["Claim", claimId], ["Job rescue", rescueId]] as const) {
+  for (const [label, id] of [["Claim", claimId], ["US claim", usId], ["Job rescue", rescueId]] as const) {
     if (!id) continue;
     const stats = await campaignStats(id);
     if (stats.sent < OUTREACH_MIN_SENT) continue;
@@ -207,15 +244,46 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
     }
   }
 
-  // 3. Footer address and today's caps.
+  // 3. Today's drafts that pass the legal check, and the day's caps.
+  const [{ data: readyRows }, suppressed] = await Promise.all([
+    supabase.from("prospects").select("*").eq("status", "ready").order("created_at").limit(2000),
+    loadSuppressions(supabase),
+  ]);
+  const ready = (readyRows ?? []) as Prospect[];
+  const eligible = ready.filter((p) => emailEligibility(p, suppressed).ok);
+  const usReady = eligible.filter((p) => p.country_code === "us");
+  const otherReady = eligible.filter((p) => p.country_code !== "us");
+  const [demand, geo] = await Promise.all([lastDemandMap(supabase), loadGeoCache(supabase)]);
+
   const per = perMailboxToday();
   let claim: Awaited<ReturnType<typeof prepareCampaign>>;
-  let claimCap: number;
+  let totalCap: number;
   let mailboxes: number;
   try {
     const current = await getCampaign(claimId);
     mailboxes = Math.max(current.email_list?.length ?? 0, 1);
-    claimCap = Math.max(per * mailboxes - (rescueId ? RESCUE_DAILY_LIMIT : 0), 1);
+    totalCap = Math.max(per * mailboxes - (rescueId ? RESCUE_DAILY_LIMIT : 0), 1);
+  } catch (err) {
+    await log.add("outreach", "failed", `Claim campaign settings: ${err instanceof Error ? err.message : "error"}`);
+    return;
+  }
+  const share = usShare(demand?.hotspots);
+  const caps = splitDailyCap(totalCap, share, Boolean(usId) || usReady.length > 0);
+
+  // The US campaign: created the first time a US draft passes the legal check.
+  if (!usId && caps.us > 0) {
+    try {
+      usId = await createUsCampaign(claimId, footerAddress(), caps.us);
+      await supabase.from("outreach_state").upsert({ key: US_CAMPAIGN_KEY, value: usId }, { onConflict: "key" });
+      await log.add("outreach", "done", "Created the US claim campaign in Instantly: same emails and mailboxes, US Central working hours, and a line saying it is an advertisement (CAN-SPAM).");
+    } catch (err) {
+      await log.add("outreach", "failed", `Could not create the US claim campaign, so no US emails today: ${err instanceof Error ? err.message : "error"}`);
+    }
+  }
+  const usCap = usId ? caps.us : 0;
+  const claimCap = totalCap - usCap;
+
+  try {
     claim = await prepareCampaign(claimId, { address: footerAddress(), dailyLimit: claimCap, startDate: setting.from ?? today });
   } catch (err) {
     await log.add("outreach", "failed", `Claim campaign settings: ${err instanceof Error ? err.message : "error"}`);
@@ -224,30 +292,44 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   await log.add(
     "outreach",
     "done",
-    `Claim campaign: ${claim.filledAddress ? "footer address filled in, " : ""}cap ${claimCap} emails a day (${per} per mailbox x ${mailboxes} mailboxes, warm-up ramp).`,
+    `Claim campaign: ${claim.filledAddress ? "footer address filled in, " : ""}cap ${claimCap} emails a day${usCap ? ` and US claim campaign ${usCap} a day (${Math.round(share * 100)}% by where jobs are appearing)` : ""} (${per} per mailbox x ${mailboxes} mailboxes, warm-up ramp).`,
   );
+  let us: Awaited<ReturnType<typeof prepareCampaign>> | null = null;
+  if (usId && usCap > 0) {
+    try {
+      us = await prepareCampaign(usId, { address: footerAddress(), dailyLimit: usCap, startDate: setting.from ?? today });
+      if (await ensureDisclosure(usId)) await log.add("outreach", "done", "Added the advertisement line to the US claim emails.");
+    } catch (err) {
+      us = null;
+      await log.add("outreach", "failed", `US claim campaign settings, so no US emails today: ${err instanceof Error ? err.message : "error"}`);
+    }
+  }
   if (rescueId) {
     try {
       const rescue = await prepareCampaign(rescueId, { address: footerAddress(), dailyLimit: RESCUE_DAILY_LIMIT, startDate: setting.from ?? today });
+      // Job invitations can go to US businesses too, so they carry the advertisement line.
+      const added = await ensureDisclosure(rescueId);
       if (rescue.state !== "active") await activateCampaign(rescueId);
-      await log.add("outreach", "done", `Job rescue campaign on, cap ${RESCUE_DAILY_LIMIT} a day${rescue.filledAddress ? ", footer address filled in" : ""}.`);
+      await log.add("outreach", "done", `Job rescue campaign on, cap ${RESCUE_DAILY_LIMIT} a day${rescue.filledAddress ? ", footer address filled in" : ""}${added ? ", advertisement line added" : ""}.`);
     } catch (err) {
       await log.add("outreach", "failed", `Job rescue campaign: ${err instanceof Error ? err.message : "error"}`);
     }
   }
 
-  // 4. Today's batch of new drafts that pass the legal check.
-  const [{ data: readyRows }, suppressed] = await Promise.all([
-    supabase.from("prospects").select("*").eq("status", "ready").order("created_at").limit(2000),
-    loadSuppressions(supabase),
-  ]);
-  const ready = (readyRows ?? []) as Prospect[];
-  const batch = ready.filter((p) => emailEligibility(p, suppressed).ok).slice(0, claimCap);
+  // 4. Today's batch: drafts near live demand with no pilot go first; the rest stay first in, first out.
+  const scoreOf = (p: Prospect) =>
+    demand ? demandScore(pointFor(geo, prospectIso(p), prospectPlace(p)), prospectIso(p), demand.hotspots) : 0;
+  const plan: { prospect: Prospect; campaign: string | undefined }[] = [
+    ...rankByDemand(otherReady, scoreOf).slice(0, claimCap).map((prospect) => ({ prospect, campaign: undefined })),
+    ...(us && usId ? rankByDemand(usReady, scoreOf).slice(0, usCap).map((prospect) => ({ prospect, campaign: usId! })) : []),
+  ];
+  const batch = plan.map((x) => x.prospect);
+  const nearDemand = batch.filter((p) => scoreOf(p) > 0);
   const added: string[] = [];
   const failures: string[] = [];
-  for (const p of batch) {
+  for (const { prospect: p, campaign } of plan) {
     const v = leadVariables(p);
-    const result = await addLeadToCampaign({ email: v.email, companyName: v.company_name, website: p.website, variables: v });
+    const result = await addLeadToCampaign({ email: v.email, companyName: v.company_name, website: p.website, variables: v }, campaign);
     if (result.ok) added.push(p.id);
     else failures.push(`${p.business_name}: ${result.error}`);
   }
@@ -257,16 +339,21 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
       .update({ status: "emailed", emailed_at: new Date().toISOString(), email_count: 1 })
       .in("id", added);
   }
+  const addedUs = plan.filter((x) => x.campaign && added.includes(x.prospect.id)).length;
   const held = ready.length - batch.length;
   await log.add(
     "outreach",
     failures.length ? "failed" : "done",
-    `Added ${added.length} new drafts to the claim campaign.${held > 0 ? ` ${held} drafts held back (legal check, poor match or tomorrow's batch).` : ""}${failures.length ? ` Problems: ${failures.slice(0, 3).join("; ")}` : ""}`,
+    `Added ${added.length} new drafts to the claim campaigns${addedUs ? ` (${addedUs} in the US)` : ""}${nearDemand.length ? ` (${nearDemand.length} near places where jobs are appearing: ${Array.from(new Set(nearDemand.map((p) => p.city ?? p.region))).slice(0, 5).join(", ")})` : ""}.${held > 0 ? ` ${held} drafts held back (legal check, poor match or tomorrow's batch).` : ""}${failures.length ? ` Problems: ${failures.slice(0, 3).join("; ")}` : ""}`,
   );
 
   // 5. Switched on.
   if (claim.state !== "active") {
     await activateCampaign(claimId);
     await log.add("outreach", "done", "Switched the claim campaign on.");
+  }
+  if (us && usId && us.state !== "active") {
+    await activateCampaign(usId);
+    await log.add("outreach", "done", "Switched the US claim campaign on.");
   }
 }
