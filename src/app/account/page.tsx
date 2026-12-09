@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { REVIEW_OPENS_AFTER_HOURS } from "@/config/credits";
 import { reviewsForBriefs } from "@/lib/risk-free";
+import AccountTabs, { CLIENT_TABS } from "@/components/AccountTabs";
 import ClientRequests, { type DashboardRequest } from "@/components/ClientRequests";
 import ClientSignIn from "@/components/ClientSignIn";
 import ClientSignOut from "@/components/ClientSignOut";
@@ -146,6 +147,7 @@ export default async function AccountPage({
         </div>
         <QuoteLink className="btn-primary">Get quotes for another job</QuoteLink>
       </div>
+      <AccountTabs tabs={CLIENT_TABS} current="quotes" />
 
       {searchParams?.welcome === "1" && (
         <div className="mt-8">

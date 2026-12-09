@@ -1,3 +1,4 @@
+import { clientEmailChoices } from "@/lib/account-settings";
 import { NextResponse } from "next/server";
 import { DECISION_NUDGE_DAYS, REFUND_AFTER_DAYS, REVIEW_REQUEST_DAYS, RISK_FREE_FROM } from "@/config/credits";
 import { dashboardLinkFor } from "@/lib/client-accounts";
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
     try {
       const { count } = await supabase.from("bids").select("id", { count: "exact", head: true }).eq("brief_id", brief.id);
       if (!count) continue;
+      if (!(await clientEmailChoices(supabase, brief.client_email)).reminders) continue;
       if (!(await claimNotice(supabase, `decision-nudge:${brief.id}`))) continue;
       const outcome = await sendEmail(clientDecisionNudgeEmail(brief, count, await dashboardLinkFor(supabase, brief.client_email)));
       if (outcome.ok) result.nudges += 1;
@@ -127,6 +129,7 @@ export async function GET(request: Request) {
       if (!bid) continue;
       const { data: pilot } = await supabase.from("pilots").select("business_name").eq("id", bid.pilot_id).maybeSingle();
       if (!pilot) continue;
+      if (!(await clientEmailChoices(supabase, brief.client_email)).reminders) continue;
       if (!(await claimNotice(supabase, `review-request:${brief.id}`))) continue;
       const outcome = await sendEmail(
         clientReviewRequestEmail(brief, pilot.business_name as string, await dashboardLinkFor(supabase, brief.client_email)),

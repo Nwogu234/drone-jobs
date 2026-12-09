@@ -1,3 +1,4 @@
+import { clientEmailChoices } from "@/lib/account-settings";
 import { NextResponse } from "next/server";
 import { quoteCost } from "@/config/credits";
 import { getMarket } from "@/config/markets";
@@ -92,7 +93,12 @@ export async function POST(request: Request) {
       isPro: Boolean(me.is_pro),
     };
     const dashboardUrl = await dashboardLinkFor(supabase, job.client_email);
-    await sendEmails([bidToClientEmail(job, me, bid, false, dashboardUrl), quoteSentPilotEmail(job, me, bid)]);
+    // The client may have turned quote emails off in their Settings; the quote still shows on their dashboard.
+    const choices = await clientEmailChoices(supabase, job.client_email);
+    await sendEmails([
+      ...(choices.quotes ? [bidToClientEmail(job, me, bid, false, dashboardUrl)] : []),
+      quoteSentPilotEmail(job, me, bid),
+    ]);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof ConfigError) return fail("Quoting is not switched on yet.", 503);

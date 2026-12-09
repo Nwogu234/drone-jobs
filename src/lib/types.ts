@@ -32,6 +32,10 @@ export interface Pilot {
   pro_until?: string | null;
   /** Set when dispute strikes suspend the pilot. */
   suspended_at?: string | null;
+  /** Short "about us" on the public profile (account-settings SQL). */
+  bio?: string | null;
+  /** Set when the pilot paused their own listing from Settings. */
+  listing_paused_at?: string | null;
 }
 
 /** Columns of the public pilot_directory view (see supabase/schema.sql). */

@@ -917,3 +917,31 @@ export function pilotEarnedCreditsEmail(
   const text = [`Hi ${firstName},`, "", line, "", absoluteUrl("/pilot/bids")].join("\n");
   return { to: pilot.email, subject, html, text };
 }
+
+// ---------------------------------------------------------------------------
+// Account closure
+// ---------------------------------------------------------------------------
+
+/** Confirms to a pilot or client that their account was closed and their data deleted. */
+export function accountClosedEmail(to: string, name: string | null, type: "pilot" | "client"): EmailMessage {
+  const firstName = (name ?? "").trim().split(/\s+/)[0] || "there";
+  const subject = `Your ${SITE.name} account is closed`;
+  const what =
+    type === "pilot"
+      ? "Your listing is down, your photos and contact details are deleted and you will get no more job emails. Records of payments are kept for 6 years because UK tax law requires it, without your contact details."
+      : "Your account is deleted and your name, email, phone and site address are removed from every request you sent.";
+  const html = layout(
+    "Account closed",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(firstName)},</p>
+     <p style="margin:0 0 12px;">As you asked, we have closed your ${SITE.name} account. ${escapeHtml(what)}</p>
+     <p style="margin:0;color:#64748b;">This is the last email we will send you. Thank you for using ${SITE.name}.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `As you asked, we have closed your ${SITE.name} account. ${what}`,
+    "",
+    "This is the last email we will send you.",
+  ].join("\n");
+  return { to, subject, html, text };
+}

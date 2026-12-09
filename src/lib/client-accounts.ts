@@ -31,6 +31,9 @@ export interface ClientAccount {
   phone: string | null;
   session_version: number;
   last_seen_at: string | null;
+  /** Email choices from Settings (account-settings SQL). */
+  quote_emails_off_at?: string | null;
+  reminder_emails_off_at?: string | null;
 }
 
 export type ClientStatus = "open" | "hired" | "closed";

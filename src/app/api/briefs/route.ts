@@ -1,3 +1,4 @@
+import { clientEmailChoices } from "@/lib/account-settings";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { getOtherCountry } from "@/config/countries";
@@ -300,11 +301,13 @@ export async function POST(request: Request) {
     );
     // One private link to the client's quotes dashboard, used in every email to them.
     const dashboardUrl = await dashboardLinkFor(supabase, clientEmail);
+    // A returning client may have turned quote emails off in their Settings.
+    const quoteEmailsOn = placed.length > 0 ? (await clientEmailChoices(supabase, clientEmail)).quotes : true;
     const messages: EmailMessage[] = [
       clientConfirmationEmail(brief, notifiedCount, placed.length, dashboardUrl),
       ...placed.flatMap((b, i) => [
         autoBidPilotEmail(brief, b.pilot, publicBids[i]),
-        bidToClientEmail(brief, b.pilot, publicBids[i], true, dashboardUrl),
+        ...(quoteEmailsOn ? [bidToClientEmail(brief, b.pilot, publicBids[i], true, dashboardUrl)] : []),
       ]),
     ];
     const adminCopy = adminNotificationEmail(

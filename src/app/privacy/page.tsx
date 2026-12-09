@@ -167,7 +167,12 @@ export default function PrivacyPage() {
           <li>withdraw consent where we rely on it, such as alerts.</li>
         </ul>
         <p>
-          Contact us to use these rights. We reply within one month. Some data we must keep, for example payment records or the record of a
+          You can do most of this yourself. Pilots: open your pilot desk, then Profile to correct your details and Settings to
+          download your data, pause your listing or close your account. Clients: sign in at My quotes, then Profile or Settings
+          to do the same and to choose which emails you get.
+        </p>
+        <p>
+          Or contact us to use these rights. We reply within one month. Some data we must keep, for example payment records or the record of a
           decided dispute, and we will tell you if that applies. If you are unhappy with how we handle your data, you can complain to the
           Information Commissioner&apos;s Office at <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.
         </p>
