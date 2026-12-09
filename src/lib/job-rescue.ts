@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMarket, isMarketCode } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
 import { countryName } from "@/lib/brief-text";
-import { addLeadToCampaign, isRescueCampaignConfigured } from "@/lib/instantly";
+import { addLeadToCampaign, ensureDisclosure, isRescueCampaignConfigured } from "@/lib/instantly";
 import {
   FOUNDER_OFFER,
   claimUrl,
@@ -91,9 +91,9 @@ export function jobArea(brief: Pick<JobBrief, "job_location_query">): string {
 }
 
 const SKIP_HOSTS =
-  /(facebook|instagram|linkedin|youtube|twitter|x\.com|tiktok|pinterest|yell|checkatrade|yelp|trustpilot|bark\.com|gumtree|google|wikipedia|tripadvisor|indeed|reddit|amazon|ebay|hireadrone|drone-jobs|ratedpeople|mybuilder|thomsonlocal|192\.com|freeindex|cylex|hotfrog|yellowpages|truelocal|airtasker|hipages|gov\.|\.gov|caa\.co\.uk|casa\.gov)/i;
+  /(facebook|instagram|linkedin|youtube|twitter|x\.com|tiktok|pinterest|yell|checkatrade|yelp|trustpilot|bark\.com|gumtree|google|wikipedia|tripadvisor|indeed|reddit|amazon|ebay|hireadrone|drone-jobs|ratedpeople|mybuilder|thomsonlocal|192\.com|freeindex|cylex|hotfrog|yellowpages|truelocal|airtasker|hipages|thumbtack|angi\.com|homeadvisor|bbb\.org|nextdoor|manta\.com|mapquest|gov\.|\.gov|caa\.co\.uk|casa\.gov)/i;
 
-const BRAVE_COUNTRY: Record<string, string> = { uk: "GB", ca: "CA", au: "AU", ie: "IE", za: "ZA", de: "DE", ae: "AE", ng: "NG" };
+const BRAVE_COUNTRY: Record<string, string> = { uk: "GB", ca: "CA", au: "AU", ie: "IE", za: "ZA", de: "DE", ae: "AE", ng: "NG", us: "US" };
 
 export async function webSearch(query: string, country: string): Promise<string[]> {
   const key = process.env.BRAVE_SEARCH_API_KEY;
@@ -292,6 +292,7 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
   const since = new Date(Date.now() - PER_BUSINESS_GAP_DAYS * 86_400_000).toISOString();
   const rows: RescueRow[] = [];
   const canSend = isRescueCampaignConfigured();
+  let rescueHasDisclosure = false;
 
   for (const item of found) {
     if (Date.now() > deadline) {
@@ -357,6 +358,16 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
       rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "waiting", reason: "Sending tool not set up yet" });
       report.waiting++;
       continue;
+    }
+    if (prospect.country_code === "us" && !rescueHasDisclosure) {
+      // US law (CAN-SPAM) needs the email to say it is an advertisement.
+      try {
+        await ensureDisclosure(process.env.INSTANTLY_RESCUE_CAMPAIGN_ID!);
+        rescueHasDisclosure = true;
+      } catch (err) {
+        rows.push({ ...base, prospect_id: prospect.id, email: prospect.business_email, status: "waiting", reason: `Advertisement line not added yet: ${err instanceof Error ? err.message : "error"}` });
+        continue;
+      }
     }
     const result = await addLeadToCampaign(
       { email: prospect.business_email!, companyName: prospect.business_name, website: prospect.website, variables: jobVariables(brief, prospect) },

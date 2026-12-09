@@ -54,6 +54,15 @@ export const OUTREACH_RAMP: { fromDay: number; perMailbox: number }[] = [
   { fromDay: 35, perMailbox: 25 },
   { fromDay: 42, perMailbox: 30 },
 ];
+/**
+ * The United States has its own claim campaign (US hours, advertisement line).
+ * Each day the mailboxes' claim emails are split between it and the
+ * UK/Ireland/Canada/Australia campaign by where uncovered demand is
+ * (src/lib/demand.ts), never less than the minimum share and never more
+ * than the maximum, so neither side stops. With no demand data: half each.
+ */
+export const US_SHARE_MIN = 0.25;
+export const US_SHARE_MAX = 0.75;
 /** Job rescue emails share the mailboxes; they get this many a day in total. */
 export const RESCUE_DAILY_LIMIT = 6;
 /** Auto-pause when, after at least OUTREACH_MIN_SENT emails, either rate is above its limit. */

@@ -86,3 +86,13 @@ export async function purgeStaleProspects(supabase: SupabaseClient): Promise<num
 }
 
 export { selectAll };
+
+/** Where the site keeps the id of the US claim campaign it created in Instantly. */
+export const US_CAMPAIGN_KEY = "instantly_us_campaign_id";
+
+/** The US claim campaign: INSTANTLY_US_CAMPAIGN_ID if set, otherwise the one the autopilot created. */
+export async function usCampaignId(supabase: SupabaseClient): Promise<string | null> {
+  if (process.env.INSTANTLY_US_CAMPAIGN_ID) return process.env.INSTANTLY_US_CAMPAIGN_ID;
+  const { data } = await supabase.from("outreach_state").select("value").eq("key", US_CAMPAIGN_KEY).maybeSingle();
+  return (data?.value as string | undefined) || null;
+}

@@ -69,6 +69,8 @@ export const BASE_RATE_MULTIPLIERS: Record<MarketCode, number> = {
   za: 14,
   de: 1.2,
   ng: 850,
+  /** US drone work is priced a little above the UK in dollars (a judgement, not an exchange rate). */
+  us: 1.4,
 };
 
 function multipliers(overrides: Partial<Record<MarketCode, number>> = {}): Record<MarketCode, number> {

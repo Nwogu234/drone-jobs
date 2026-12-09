@@ -134,6 +134,10 @@ export const OUTREACH_RULES: Record<MarketCode, { open: boolean; rule: string }>
   za: { open: false, rule: "POPIA section 69: direct marketing email needs consent. Held for now." },
   ae: { open: false, rule: "Held until the first wave has results." },
   ng: { open: false, rule: "Held until the first wave has results." },
+  us: {
+    open: true,
+    rule: "CAN-SPAM: business email is allowed without prior consent if it is honest about the sender and subject, says it is an advertisement, gives a postal address and a working opt-out honoured within 10 business days. We also only use an address the business published on its own website, and skip sites that say they do not want their addresses used.",
+  },
 };
 
 export const MAX_EMAILS_PER_PROSPECT = 3;
@@ -158,7 +162,7 @@ function sameSite(host: string | null, domain: string | null | undefined): boole
 }
 
 /**
- * Canada and Australia (F26): the address must sit on the business's own
+ * Canada, Australia and the US (F26): the address must sit on the business's own
  * domain and the page it was found on must be the business's own website. A
  * source link on someone else's site, or an off-domain address, goes to a
  * person to check instead of being emailed.
@@ -211,7 +215,7 @@ export function emailEligibility(prospect: Prospect, suppressed: Set<string>): E
   if ((prospect.country_code === "uk" || prospect.country_code === "ie") && prospect.legal_form !== "company") {
     return { ok: false, reason: "Not a company: needs consent first" };
   }
-  if ((prospect.country_code === "ca" || prospect.country_code === "au") && !publishedByBusiness(prospect)) {
+  if ((prospect.country_code === "ca" || prospect.country_code === "au" || prospect.country_code === "us") && !publishedByBusiness(prospect)) {
     return { ok: false, reason: "No proof the business published this address on its own website: check by hand" };
   }
   return { ok: true, reason: "Can be emailed" };
