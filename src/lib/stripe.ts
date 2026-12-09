@@ -296,3 +296,24 @@ export async function refundPayment(paymentIntentId: string, reason: string): Pr
     { idempotencyKey: `refund:${paymentIntentId}` },
   );
 }
+
+/**
+ * Stops a Pro subscription straight away (used when a pilot's account is
+ * closed at their request). No refund for the current month.
+ */
+export async function cancelSubscriptionNow(subscriptionId: string): Promise<boolean> {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) return false;
+  try {
+    const response = await fetch(`${stripeBase()}/v1/subscriptions/${subscriptionId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+    });
+    // 404: already gone.
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
+}

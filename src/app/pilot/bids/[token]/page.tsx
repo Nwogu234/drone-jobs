@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import AccountTabs, { pilotTabs } from "@/components/AccountTabs";
 import AutoBidSettings, { type RuleDraft } from "@/components/AutoBidSettings";
 import BuyCredits from "@/components/BuyCredits";
 import RiskFreePromise from "@/components/RiskFreePromise";
@@ -150,6 +151,7 @@ export default async function PilotBidsPage({
         Everything for winning jobs is on this page: your job alerts, your credits, your automatic
         bids and the photos and videos of your work. New here? Work down the list below.
       </p>
+      <AccountTabs tabs={pilotTabs(params.token)} current="desk" />
 
       <DeskStartHere
         className="mt-6"

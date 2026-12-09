@@ -29,6 +29,15 @@ const loadPilot = cache(async (id: string): Promise<PublicPilot | null> => {
 
 const loadWork = cache((id: string) => loadPortfolio(id));
 
+/** The pilot's "about" text. Empty until the account-settings SQL adds the column. */
+const loadBio = cache(async (id: string): Promise<string> => {
+  const supabase = getPublicClient();
+  if (!supabase) return "";
+  const { data, error } = await supabase.from("pilot_directory").select("bio").eq("id", id).maybeSingle();
+  if (error || !data) return "";
+  return typeof data.bio === "string" ? data.bio.trim() : "";
+});
+
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const pilot = await loadPilot(params.id);
   // Not found here (before the page starts streaming) so visitors and search engines get a real 404.
@@ -50,7 +59,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 export default async function PilotProfilePage({ params }: { params: { id: string } }) {
   const pilot = await loadPilot(params.id);
   if (!pilot) notFound();
-  const work = await loadWork(pilot.id);
+  const [work, bio] = await Promise.all([loadWork(pilot.id), loadBio(pilot.id)]);
   const market = getMarket(pilot.country_code);
   const services = (pilot.specialties ?? []).map((slug) => getService(slug)?.shortName ?? slug);
 
@@ -87,6 +96,12 @@ export default async function PilotProfilePage({ params }: { params: { id: strin
             Request a free quote
           </Link>
         </div>
+
+        {bio && (
+          <section aria-label={`About ${pilot.business_name}`} className="mt-6 max-w-3xl">
+            <p className="whitespace-pre-line text-base leading-relaxed text-slate-200">{bio}</p>
+          </section>
+        )}
 
         <section aria-labelledby="work-title" className="mt-8">
           <p className="eyebrow eyebrow-amber">Past work</p>

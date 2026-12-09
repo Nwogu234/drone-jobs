@@ -10,6 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
+| 2026-12-09 | *(waiting to merge)* | Profile and Settings pages for pilots, clients and admin team: edit details, about text on public profiles, email choices, pause listing, new private link, download my data, close my account with owner approval, change admin password |
 | 2026-12-04 | #29 | Low-risk quoting: half credits back automatically when nobody is hired 14 days after a quote (max 5 a month, expire in 30 days); 3 credits for a good review; 10 + 5 credits for a paid invite; shown on join, job pages, pilot desk and Terms |
 | 2026-12-04 09:05 | #28 | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |
@@ -40,6 +41,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | Who | What | Result | Record |
 |---|---|---|---|---|
+| 2026-12-09 | Claude | Profile and settings pages, private local copy | 124/124 pass | [qa/2026-12-09-profile-settings.md](qa/2026-12-09-profile-settings.md) |
 | 2026-12-04 | Claude | Low-risk quoting on a private copy | 52 of 52 checks passed; 1 display issue fixed | [qa/2026-12-04-low-risk-quoting.md](qa/2026-12-04-low-risk-quoting.md) |
 | 2026-12-02 | Manus | Real Stripe test-mode payments on a private copy | All payments credited exactly once (30 → 100); 3 display fixes in #22 | [qa/2026-12-02-manus-stripe.md](qa/2026-12-02-manus-stripe.md) |
 | 2026-12-01 | Claude | Full private end-to-end test before launch | 3,964 checks passed; 1 bug found and fixed | [qa/2026-12-01-local-e2e.md](qa/2026-12-01-local-e2e.md) |
@@ -50,6 +52,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | File | Result |
 |---|---|---|
+| *(to run)* | `supabase/account-settings-2026-12-09.sql` | Owner to run at merge; last row should say ok five times |
 | 2026-12-04 09:43 | `supabase/risk-free-quoting-2026-12-04.sql` (reviews, invites, new credit reasons) | Run; all four checks "ok" |
 | 2026-12-04 09:00 | `supabase/client-accounts-2026-12-04.sql` (client accounts) | Run; all four checks "ok" |
 | 2026-12-02 | `cleanup-stripe-test-2026-12-02.sql` (removes the Stripe test pilot) | Waiting to be run |
