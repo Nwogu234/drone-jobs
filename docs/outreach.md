@@ -201,3 +201,22 @@ Worker AI's daily run (06:00 UTC, `src/lib/outreach-autopilot.ts`) does, in orde
 5. Switches both campaigns on.
 
 Every step is in the Worker AI's track record (Admin > AI agents). "Pause all cold email" is the kill-switch.
+
+## Recruiting where jobs appear (demand map)
+
+Code: `src/lib/demand.ts`, `src/lib/demand-recruit.ts`, settings in `src/config/demand.ts`.
+
+Every Worker AI run, before the outreach autopilot:
+
+1. **Demand map.** Real job briefs (last 45 days; extra weight when no pilot was in range; owner's and TEST MANUS jobs left out) and Job Radar finds (last 30 days, confidence 50+, town read from the post) are grouped into hotspots within 40 km. Each hotspot's *need* is its demand divided by 1 + the pilots whose travel radius covers it. Radar towns and draft towns are looked up on OpenStreetMap at most 15 a run (1 a second) and cached in `outreach_state` key `demand_geocache`. The map is saved in key `demand_map` and shown on Admin > Outreach.
+2. **Search near uncovered hotspots.** For at most 2 hotspots a run, in countries we may email (`OUTREACH_RULES[...].open`), with no pilot in range and fewer than 8 drafts nearby, not searched in the last 14 days (key `demand_sweeps`): Companies House (UK) / CRO (IE) / CASA list (AU) near the town, plus one Brave web search. Businesses with a published email become private drafts. Nothing is sent here.
+3. **Order of the day's emails.** The autopilot sorts the drafts that pass the legal check by how close they are to a hotspot with need (within 60 km), then oldest first. The daily cap and the legal check are unchanged.
+
+Hotspots in countries we do not email (for example the US or India) are only reported in the Worker AI log and on the admin page.
+
+## Job Radar sources (December 2026)
+
+- **Reddit** closed public search to readers without an approved API key on 30 May 2026, and commercial use needs a deal with Reddit. Without `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET` the radar now skips Reddit with one note.
+- **Bluesky** public search answers 403 to readers who are not signed in. Set `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` (a free app password from a read-only account) and the radar searches it. Until then the Manager AI shows an info finding.
+- **Google Alerts feeds** (`RADAR_FEED_URLS`) are the only source working without keys.
+- Search words (`src/config/radar.ts`) now include 7 languages; each scan runs 12 of them in turn.

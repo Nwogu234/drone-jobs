@@ -24,6 +24,7 @@ import {
 import { emailEligibility, poorMatchReason, type Prospect } from "@/lib/outreach";
 import { loadSuppressions } from "@/lib/outreach-db";
 import { leadVariables } from "@/lib/outreach-leads";
+import { demandScore, lastDemandMap, loadGeoCache, pointFor, prospectIso, prospectPlace, rankByDemand } from "@/lib/demand";
 
 /**
  * Outreach autopilot, run by the Worker AI every morning once the owner has
@@ -35,7 +36,8 @@ import { leadVariables } from "@/lib/outreach-leads";
  *   2. Takes poor matches (wrong names, shops, marketplaces) out of Instantly.
  *   3. Keeps the footer postal address filled in and the daily cap on the
  *      warm-up ramp (10 a day per mailbox, rising to 30 from week 6).
- *   4. Adds the day's batch of new drafts that pass the legal check.
+ *   4. Adds the day's batch of new drafts that pass the legal check, those
+ *      near places where jobs are appearing first (src/lib/demand.ts).
  *   5. Makes sure both campaigns are switched on.
  *
  * Every step is logged in the Worker AI's track record. The owner's Pause
@@ -242,7 +244,15 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
     loadSuppressions(supabase),
   ]);
   const ready = (readyRows ?? []) as Prospect[];
-  const batch = ready.filter((p) => emailEligibility(p, suppressed).ok).slice(0, claimCap);
+  // Drafts near live demand with no pilot go first; the rest stay first in, first out.
+  const [demand, geo] = await Promise.all([lastDemandMap(supabase), loadGeoCache(supabase)]);
+  const scoreOf = (p: Prospect) =>
+    demand ? demandScore(pointFor(geo, prospectIso(p), prospectPlace(p)), prospectIso(p), demand.hotspots) : 0;
+  const batch = rankByDemand(
+    ready.filter((p) => emailEligibility(p, suppressed).ok),
+    scoreOf,
+  ).slice(0, claimCap);
+  const nearDemand = batch.filter((p) => scoreOf(p) > 0);
   const added: string[] = [];
   const failures: string[] = [];
   for (const p of batch) {
@@ -261,7 +271,7 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   await log.add(
     "outreach",
     failures.length ? "failed" : "done",
-    `Added ${added.length} new drafts to the claim campaign.${held > 0 ? ` ${held} drafts held back (legal check, poor match or tomorrow's batch).` : ""}${failures.length ? ` Problems: ${failures.slice(0, 3).join("; ")}` : ""}`,
+    `Added ${added.length} new drafts to the claim campaign${nearDemand.length ? ` (${nearDemand.length} near places where jobs are appearing: ${Array.from(new Set(nearDemand.map((p) => p.city ?? p.region))).slice(0, 5).join(", ")})` : ""}.${held > 0 ? ` ${held} drafts held back (legal check, poor match or tomorrow's batch).` : ""}${failures.length ? ` Problems: ${failures.slice(0, 3).join("; ")}` : ""}`,
   );
 
   // 5. Switched on.

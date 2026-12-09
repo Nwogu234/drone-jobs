@@ -10,6 +10,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { OUTREACH_RULES, emailEligibility, type Prospect } from "@/lib/outreach";
 import { DRAFT_RETENTION_DAYS, loadSuppressions, purgeStaleProspects } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
+import { lastDemandMap } from "@/lib/demand";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,7 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
   const owner = Boolean(await requireAdmin("settings"));
   const campaign = instantly ? await claimCampaignSummary() : null;
   const autopilot = instantly ? await getAutopilot(getServiceClient()).catch(() => null) : null;
+  const demand = await lastDemandMap(getServiceClient()).catch(() => null);
 
   const rows = prospects.map((p) => ({ p, eligibility: emailEligibility(p, suppressed) }));
   const byCountry = MARKET_LIST.map((market) => {
@@ -274,6 +276,55 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
           </div>
         </form>
       </div>
+
+      <h2 className="mt-10 text-xl font-bold text-white">Where jobs are appearing</h2>
+      <p className="mt-2 max-w-3xl text-sm text-slate-400">
+        Job briefs on the site and Job Radar finds, grouped by place, against the pilots who cover them. Each morning the
+        Worker AI searches for drone businesses near the top places with no pilot (in countries we may email), and the
+        claim emails go to drafts near these places first. The legal check per country still decides who is emailed.
+        {demand ? ` Updated ${new Date(demand.at).toLocaleString("en-GB", { timeZone: "Europe/London" })}.` : " Not built yet: it appears after the Worker AI's next run."}
+      </p>
+      {demand && demand.hotspots.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="py-2 pr-4">Place</th>
+                <th className="py-2 pr-4">Jobs on site</th>
+                <th className="py-2 pr-4">Social posts</th>
+                <th className="py-2 pr-4">Pilots in range</th>
+                <th className="py-2 pr-4">Drafts near</th>
+                <th className="py-2 pr-4">Need</th>
+                <th className="py-2">Cold email</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800 text-slate-200">
+              {demand.hotspots.slice(0, 25).map((h) => (
+                <tr key={h.key}>
+                  <td className="py-2 pr-4 font-semibold text-white">
+                    {h.label} <span className="text-xs font-normal text-slate-500">{h.isoCode.toUpperCase()}</span>
+                  </td>
+                  <td className="py-2 pr-4">{h.briefs}</td>
+                  <td className="py-2 pr-4">{h.radar}</td>
+                  <td className="py-2 pr-4">{h.pilotsInRange}</td>
+                  <td className="py-2 pr-4">{h.draftsNear}</td>
+                  <td className="py-2 pr-4">{h.need}</td>
+                  <td className="py-2 text-xs">
+                    {h.emailable ? (
+                      <span className="text-emerald-300">Allowed</span>
+                    ) : (
+                      <span className="text-slate-400">{h.market ? "Held (law or not open)" : "Not a country we email yet"}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {demand.unplaced > 0 && (
+            <p className="mt-2 text-xs text-slate-500">{demand.unplaced} signals have no town yet and are left out.</p>
+          )}
+        </div>
+      )}
 
       <h2 className="mt-10 text-xl font-bold text-white">
         Drafts {filter ? `in ${getMarket(filter)?.name ?? filter}` : ""}{" "}

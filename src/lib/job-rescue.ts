@@ -95,7 +95,7 @@ const SKIP_HOSTS =
 
 const BRAVE_COUNTRY: Record<string, string> = { uk: "GB", ca: "CA", au: "AU", ie: "IE", za: "ZA", de: "DE", ae: "AE", ng: "NG" };
 
-async function webSearch(query: string, country: string): Promise<string[]> {
+export async function webSearch(query: string, country: string): Promise<string[]> {
   const key = process.env.BRAVE_SEARCH_API_KEY;
   if (!key) return [];
   const params = new URLSearchParams({ q: query, count: "20" });
