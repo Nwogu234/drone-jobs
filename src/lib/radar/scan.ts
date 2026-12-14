@@ -9,6 +9,7 @@ import {
 } from "@/config/radar";
 import { assessPost, fillQuoteLink, quoteUrlFor } from "@/lib/radar/classify";
 import { fetchBluesky, fetchFeeds, fetchReddit } from "@/lib/radar/sources";
+import { fetchWebSearch } from "@/lib/radar/web-search";
 import type { Assessment, RawPost } from "@/lib/radar/types";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -19,6 +20,17 @@ export interface ScanResult {
   checked: number;
   added: number;
   notes: string[];
+}
+
+/** A link without "www.", tracking bits or a trailing slash, to spot the same post twice. */
+export function normaliseUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    for (const k of Array.from(u.searchParams.keys())) if (/^(utm_|fbclid|ref|mibextid|rdt)/i.test(k)) u.searchParams.delete(k);
+    return `${u.hostname.replace(/^(www|m|mobile)\./, "")}${u.pathname.replace(/\/+$/, "")}${u.search}`.toLowerCase();
+  } catch {
+    return url.trim().toLowerCase();
+  }
 }
 
 /** Cheap first pass so the reply writer only sees likely requests. */
@@ -85,9 +97,23 @@ export async function runScan(trigger: string, minGapMinutes: number): Promise<S
   }
   const { data: scan } = await supabase.from("radar_scans").insert({ trigger }).select("id").single();
 
-  const results = await Promise.all([fetchReddit(), fetchBluesky(), fetchFeeds()]);
+  const results = await Promise.all([
+    fetchReddit(),
+    fetchBluesky(),
+    fetchFeeds(),
+    fetchWebSearch().catch((error) => ({
+      posts: [] as RawPost[],
+      notes: [`Web search failed: ${error instanceof Error ? error.message : "error"}.`],
+    })),
+  ]);
   const notes = results.flatMap((r) => r.notes);
-  const candidates = results.flatMap((r) => r.posts).filter(looksLikeRequest);
+  // The same post can come from Google Alerts and web search: keep it once.
+  const byUrl = new Map<string, RawPost>();
+  for (const post of results.flatMap((r) => r.posts).filter(looksLikeRequest)) {
+    const key = post.url ? normaliseUrl(post.url) : `${post.source}:${post.externalId}`;
+    if (!byUrl.has(key)) byUrl.set(key, post);
+  }
+  const candidates = Array.from(byUrl.values());
 
   // Leave out posts we have already looked at.
   const seen = new Set<string>();
@@ -102,12 +128,20 @@ export async function runScan(trigger: string, minGapMinutes: number): Promise<S
       for (const row of data ?? []) seen.add(`${source}:${row.external_id}`);
     }
   }
+  // ...and posts already in the queue under another source or id (same link).
+  const urls = candidates.map((p) => p.url).filter((u): u is string => Boolean(u));
+  const seenUrls = new Set<string>();
+  for (let i = 0; i < urls.length; i += 100) {
+    const { data } = await supabase.from("radar_leads").select("url").in("url", urls.slice(i, i + 100));
+    for (const row of data ?? []) if (row.url) seenUrls.add(normaliseUrl(row.url));
+  }
   const fresh = candidates
     .filter((p) => !seen.has(`${p.source}:${p.externalId}`))
+    .filter((p) => !p.url || !seenUrls.has(normaliseUrl(p.url)))
     .sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""))
     .slice(0, RADAR_MAX_CLASSIFY_PER_SCAN);
 
-  const rows = await runLimited(fresh, 4, async (post) => leadRow(post, await assessPost(post)));
+  const rows = await runLimited(fresh, 6, async (post) => leadRow(post, await assessPost(post)));
   let added = 0;
   if (rows.length > 0) {
     const { error } = await supabase
