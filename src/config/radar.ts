@@ -72,7 +72,7 @@ export const RADAR_MAX_AGE_DAYS = 14;
 export const RADAR_MIN_CONFIDENCE = 50;
 
 /** Most posts sent to the reply writer in one scan, to keep each scan quick and cheap. */
-export const RADAR_MAX_CLASSIFY_PER_SCAN = 20;
+export const RADAR_MAX_CLASSIFY_PER_SCAN = 30;
 
 /** Automatic scans wait at least this long between runs. */
 export const RADAR_AUTO_SCAN_MINUTES = 30;

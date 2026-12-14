@@ -10,6 +10,7 @@ interface ScanResponse {
   added?: number;
   notes?: string[];
   error?: string;
+  muse?: { enabled?: boolean; sent?: number } | null;
 }
 
 async function scan(auto: boolean): Promise<ScanResponse> {
@@ -53,6 +54,7 @@ export function RadarScanButton({ autoScan }: { autoScan: boolean }) {
       else {
         setMessage(
           `Checked ${result.checked ?? 0} new post${result.checked === 1 ? "" : "s"}, added ${result.added ?? 0} to the queue.` +
+            (result.muse?.sent ? ` Emailed ${result.muse.sent} to Muse.` : "") +
             (result.notes?.length ? ` Note: ${result.notes[0]}` : ""),
         );
         router.refresh();

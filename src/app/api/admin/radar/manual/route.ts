@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { sendMuseLeadsSafely } from "@/lib/radar/muse";
 import { addManualLead } from "@/lib/radar/scan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /** Someone pasted a post they found by hand. Draft a reply and put it in the queue. */
 export async function POST(request: Request) {
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
   if (text.length < 15) return NextResponse.json({ error: "Paste the whole post first." }, { status: 400 });
   try {
     const id = await addManualLead({ text, url, where });
+    // A pasted post with a link that scores High goes to Muse too.
+    if (url) await sendMuseLeadsSafely(2);
     return NextResponse.json({ id });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not save" }, { status: 500 });
