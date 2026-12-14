@@ -30,6 +30,8 @@ If it is a request, draft a reply that a real person on our team will post from 
 - 40 to 90 words. No hashtags. No more than one emoji. No hard sell, no urgency tricks, no made-up claims, prices or reviews.
 - Write in the language of the post.
 
+A request whose date (or any date or event it mentions) is more than about a month before today is stale: treat it as not a request.
+
 If it is not a request, set reply to an empty string.
 
 confidence is 0-100: how sure you are the author wants to hire or be recommended someone for drone work now. service is the closest service slug or "other". city is the town or city the work is in, or "" if unknown. country_code is the ISO 3166-1 alpha-2 code (lowercase) of where the work is, or "" if unknown. reason is one short sentence for the team.`;
@@ -64,6 +66,7 @@ function postText(post: RawPost): string {
   const parts = [
     `Source: ${post.source}${post.author ? ` (${post.author})` : ""}`,
     post.postedAt ? `Posted: ${post.postedAt}` : null,
+    `Today: ${new Date().toISOString().slice(0, 10)}`,
     post.title ? `Title: ${post.title}` : null,
     `Text: ${post.body.slice(0, 4000)}`,
   ];
