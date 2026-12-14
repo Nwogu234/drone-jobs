@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual, createHash } from "crypto";
 import { RADAR_AUTO_SCAN_MINUTES } from "@/config/radar";
+import { sendMuseLeadsSafely } from "@/lib/radar/muse";
 import { runScan } from "@/lib/radar/scan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 function same(a: string, b: string): boolean {
   const hash = (v: string) => createHash("sha256").update(v).digest();
@@ -21,7 +22,9 @@ export async function GET(request: Request) {
   }
   try {
     const result = await runScan("schedule", RADAR_AUTO_SCAN_MINUTES - 5);
-    return NextResponse.json(result);
+    // Then email new high-confidence leads to Muse (does nothing while RADAR_MUSE_EMAIL is unset).
+    const muse = await sendMuseLeadsSafely();
+    return NextResponse.json({ ...result, muse });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Scan failed" }, { status: 500 });
   }

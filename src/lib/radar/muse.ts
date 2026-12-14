@@ -1,0 +1,504 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { absoluteUrl } from "@/config/site";
+import { sendEmail, type EmailMessage } from "@/lib/email";
+import type { RadarLead } from "@/lib/radar/types";
+import { getServiceClient } from "@/lib/supabase";
+import { escapeHtml } from "@/lib/validation";
+
+/**
+ * Job Radar -> Muse bridge.
+ *
+ * Emails each high-confidence lead, one email per lead, to the mailbox in
+ * RADAR_MUSE_EMAIL, in the format the Muse assistant asked for. Muse checks
+ * the post, drafts a reply and asks Clemence before posting anything. This
+ * file only sends emails: it never posts, comments or messages anyone.
+ *
+ * Honesty rules: every field is filled only from what the radar actually has.
+ * Anything it cannot know says "not stated" or "unknown", and a Google Alerts
+ * snippet is labelled as a snippet, never passed off as the full post.
+ */
+
+/** Radar score a lead needs before it is even considered "High". */
+export const MUSE_MIN_CONFIDENCE = 80;
+/** Only leads the radar found in this many hours are sent, so old finds are never blasted. */
+export const MUSE_LOOKBACK_HOURS = 48;
+/** Most lead emails in one run. */
+export const MUSE_MAX_PER_RUN = 10;
+
+const MODEL = process.env.RADAR_MODEL || "claude-opus-5-5";
+const NOT_STATED = "not stated";
+
+export type MuseLead = Pick<
+  RadarLead,
+  "id" | "found_at" | "source" | "url" | "author" | "title" | "body" | "posted_at" | "confidence" | "location" | "reason" | "status"
+>;
+
+/** The mailbox Muse reads, or null when the feature is switched off. */
+export function museAddress(): string | null {
+  const value = (process.env.RADAR_MUSE_EMAIL ?? "").trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : null;
+}
+
+/** Same post, same key: drops tracking bits, "www.", "m.", the #part and a trailing slash. */
+export function normalizePostUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.toLowerCase().replace(/^(www|m|mobile|old|new)\./, "");
+    const keep = new URLSearchParams();
+    // Some sites keep the post id in the query string; keep those, drop the rest.
+    for (const name of ["v", "story_fbid", "id", "p", "fbid", "t", "set"]) {
+      const value = u.searchParams.get(name);
+      if (value) keep.set(name, value);
+    }
+    const path = u.pathname.replace(/\/+$/, "") || "/";
+    const query = keep.toString();
+    return `https://${host}${path}${query ? `?${query}` : ""}`;
+  } catch {
+    return null;
+  }
+}
+
+const PLATFORMS: [RegExp, string][] = [
+  [/(^|\.)facebook\.com$|(^|\.)fb\.com$/, "Facebook"],
+  [/(^|\.)reddit\.com$/, "Reddit"],
+  [/(^|\.)bsky\.app$/, "Bluesky"],
+  [/(^|\.)nextdoor\.(com|co\.uk)$/, "Nextdoor"],
+  [/(^|\.)instagram\.com$/, "Instagram"],
+  [/(^|\.)linkedin\.com$/, "LinkedIn"],
+  [/(^|\.)(x|twitter)\.com$/, "X (Twitter)"],
+  [/(^|\.)threads\.(net|com)$/, "Threads"],
+  [/(^|\.)tiktok\.com$/, "TikTok"],
+  [/(^|\.)quora\.com$/, "Quora"],
+];
+
+/** Which site the post is on, from its link. */
+export function platformFor(url: string | null, source: RadarLead["source"]): string {
+  if (source === "reddit") return "Reddit";
+  if (source === "bluesky") return "Bluesky";
+  try {
+    const host = new URL(url ?? "").hostname.toLowerCase().replace(/^www\./, "");
+    return PLATFORMS.find(([pattern]) => pattern.test(host))?.[1] ?? host;
+  } catch {
+    return source === "manual" ? "Pasted by the team (site not known)" : "unknown";
+  }
+}
+
+/** Author, page or group: only what the link or the source itself shows. */
+export function whereFor(lead: Pick<MuseLead, "url" | "author" | "source">): string {
+  if (lead.source === "reddit" || lead.source === "bluesky") return lead.author || "unknown";
+  try {
+    const u = new URL(lead.url ?? "");
+    const parts = u.pathname.split("/").filter(Boolean);
+    const host = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
+    if (host.endsWith("facebook.com")) {
+      if (parts[0] === "groups" && parts[1]) return `Facebook group ${parts[1]} (group name not in the radar's data; see the post)`;
+      if (parts[1] === "posts" && parts[0]) return `Facebook page/profile "${parts[0]}" (from the link)`;
+    }
+    if (host.endsWith("reddit.com") && parts[0] === "r" && parts[1]) return `r/${parts[1]} (poster's username not in the radar's data)`;
+  } catch {
+    /* fall through */
+  }
+  if (lead.source === "manual" && lead.author) return `${lead.author} (as noted by the team member who pasted it)`;
+  return "unknown";
+}
+
+function formatUtc(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+/** When it was posted: the real time where the source gives one, otherwise says so. */
+export function postedAtFor(lead: Pick<MuseLead, "source" | "posted_at">): string {
+  if ((lead.source === "reddit" || lead.source === "bluesky") && lead.posted_at) return formatUtc(lead.posted_at);
+  if (lead.source === "web" && lead.posted_at) {
+    return `not known (Google Alerts reported it ${formatUtc(lead.posted_at)}; the post itself may be older)`;
+  }
+  return "not known";
+}
+
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", middot: "·", hellip: "…", ndash: "–", mdash: "—" };
+
+/** Feeds sometimes leave HTML codes like &middot; in the text; show them as the characters the post shows. */
+export function decodeLeftovers(value: string): string {
+  return value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
+    if (code[0] === "#") {
+      const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : match;
+    }
+    return ENTITY[code.toLowerCase()] ?? match;
+  });
+}
+
+/** Replies: the radar cannot open the post, but Google's snippet sometimes shows a comment count. */
+export function repliesFor(lead: Pick<MuseLead, "source" | "body">): string {
+  const count = lead.source === "web" ? lead.body.match(/\b(\d{1,5})\s+comments?\b/i)?.[1] : undefined;
+  const seen = count
+    ? `snippet showed "${count} comment${count === "1" ? "" : "s"}" when Google found it (may be more now)`
+    : "count unknown (the radar cannot see comments on the post)";
+  return `${seen}; whether anyone already offered a drone or a marketplace: unknown, check when you open the post`;
+}
+
+/** The post text. A Google Alerts snippet is labelled as a snippet, never passed off as the full post. */
+export function postTextFor(lead: Pick<MuseLead, "source" | "title" | "body">): string {
+  if (lead.source === "web") {
+    const lines = [
+      "FULL POST TEXT NOT AVAILABLE. The radar only receives Google Alerts' search result, not the post itself (Facebook groups need a login to read). Below is exactly what Google showed, word for word. Open the post link for the real text.",
+      lead.title ? `Google result title: "${decodeLeftovers(lead.title)}"` : null,
+      `Google snippet: "${decodeLeftovers(lead.body)}"`,
+    ];
+    return lines.filter(Boolean).join("\n");
+  }
+  if (lead.source === "manual") return `"${lead.body}"\n(pasted by our team from the post)`;
+  return [lead.title ? `Title: "${lead.title}"` : null, `"${lead.body}"`].filter(Boolean).join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Intent re-check: decides the skip categories and pulls out only stated facts
+// ---------------------------------------------------------------------------
+
+export const MUSE_CATEGORIES = [
+  "hire_request",
+  "hobby_chat",
+  "selling_drones",
+  "pilot_advertising",
+  "news",
+  "already_resolved",
+  "job_vacancy",
+  "unclear",
+] as const;
+export type MuseCategory = (typeof MUSE_CATEGORIES)[number];
+
+export interface MuseCheck {
+  category: MuseCategory;
+  clearIntent: boolean;
+  jobSummary: string;
+  jobNeeded: string;
+  intentSignals: string;
+  urgency: string;
+  budget: string;
+  contact: string;
+  note: string;
+}
+
+const CHECK_PROMPT = `You check leads for Hire a Drone, a marketplace that matches people with licensed local drone pilots. You get one public post (sometimes only a search engine's title and snippet of it). Decide what it is and pull out only facts the text states. A search snippet can mix the post with other things on the same page (commenters' names, reaction and comment counts, other people's replies or offers): judge what the author asked for, and never treat a commenter's words as the author's.
+
+category:
+- hire_request: the author (a person or business) wants someone to do drone work for them now: hire, book, get quotes, or be recommended a pilot.
+- hobby_chat: flying their own drone, buying advice, rules questions, general drone talk.
+- selling_drones: selling or renting out drones or gear, ads for products.
+- pilot_advertising: a pilot or company offering their own drone services.
+- news: news, articles, press releases, blog posts.
+- already_resolved: the text says the job is filled, found, sorted or closed.
+- job_vacancy: an employer advertising a salaried job opening (not a one-off job).
+- unclear: not enough text to tell.
+
+clear_intent is true only when category is hire_request AND the text itself plainly shows the author wants the work done (not a guess).
+
+job_summary: at most 8 words for an email subject, e.g. "Thermal drone pilot for search".
+job_needed: one sentence on the work they want, using only what the text says.
+intent_signals: one sentence on why this is a hire request, quoting the key words from the text in double quotes.
+urgency_quote, budget_quote, contact_quote: copy the exact words from the text that state a date/deadline/urgency, a budget or price, and how to contact them (comment, DM, message me, email, phone). Copy them character for character. Use "" when the text does not state it. Never guess, never paraphrase, never fill in a phone number or email that is not in the text.
+note: one short sentence for the team if something is off (e.g. the title and snippet disagree on the location), else "".`;
+
+const CHECK_SCHEMA = {
+  type: "object",
+  properties: {
+    category: { type: "string", enum: [...MUSE_CATEGORIES] },
+    clear_intent: { type: "boolean" },
+    job_summary: { type: "string" },
+    job_needed: { type: "string" },
+    intent_signals: { type: "string" },
+    urgency_quote: { type: "string" },
+    budget_quote: { type: "string" },
+    contact_quote: { type: "string" },
+    note: { type: "string" },
+  },
+  required: [
+    "category",
+    "clear_intent",
+    "job_summary",
+    "job_needed",
+    "intent_signals",
+    "urgency_quote",
+    "budget_quote",
+    "contact_quote",
+    "note",
+  ],
+  additionalProperties: false,
+} as const;
+
+function squash(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Keeps a quote only if those exact words are in the post; otherwise "not stated". */
+export function statedOnly(quote: string, text: string): string {
+  const q = quote.trim().replace(/^["']|["']$/g, "").trim();
+  if (!q) return NOT_STATED;
+  return squash(text).includes(squash(q)) ? `"${q}" (from the post)` : NOT_STATED;
+}
+
+function leadText(lead: Pick<MuseLead, "title" | "body">): string {
+  return decodeLeftovers([lead.title, lead.body].filter(Boolean).join("\n"));
+}
+
+let client: Anthropic | null = null;
+function getClient(): Anthropic | null {
+  if (!process.env.ANTHROPIC_API_KEY) return null;
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 45_000 });
+  return client;
+}
+
+/** Turns the model's raw answer into a checked result: quotes not found in the post become "not stated". */
+export function toMuseCheck(raw: Record<string, unknown>, lead: Pick<MuseLead, "title" | "body">): MuseCheck {
+  const text = leadText(lead);
+  const str = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string).trim() : "");
+  const category = (MUSE_CATEGORIES as readonly string[]).includes(str("category")) ? (str("category") as MuseCategory) : "unclear";
+  return {
+    category,
+    clearIntent: category === "hire_request" && raw.clear_intent === true,
+    jobSummary: str("job_summary").slice(0, 70),
+    jobNeeded: str("job_needed").slice(0, 400) || NOT_STATED,
+    intentSignals: str("intent_signals").slice(0, 400),
+    urgency: statedOnly(str("urgency_quote"), text),
+    budget: statedOnly(str("budget_quote"), text),
+    contact: statedOnly(str("contact_quote"), text),
+    note: str("note").slice(0, 300),
+  };
+}
+
+async function checkLead(lead: MuseLead): Promise<MuseCheck | null> {
+  const anthropic = getClient();
+  if (!anthropic) return null;
+  const kind = lead.source === "web" ? "Search engine title and snippet only (not the full post)" : "Post text";
+  const response = await anthropic.messages.create({
+    model: MODEL,
+    max_tokens: 3000,
+    system: CHECK_PROMPT,
+    output_config: { effort: "low", format: { type: "json_schema", schema: CHECK_SCHEMA } },
+    messages: [
+      {
+        role: "user",
+        content: `<post>\nLink: ${lead.url}\n${kind}:\n${leadText(lead).slice(0, 6000)}\n</post>`,
+      },
+    ],
+  });
+  if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return null;
+  const block = response.content.find((b) => b.type === "text");
+  if (!block || block.type !== "text") return null;
+  return toMuseCheck(JSON.parse(block.text) as Record<string, unknown>, lead);
+}
+
+// ---------------------------------------------------------------------------
+// The email
+// ---------------------------------------------------------------------------
+
+/** The email for one lead, in exactly the format Muse asked for. */
+export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMessage {
+  const platform = platformFor(lead.url, lead.source);
+  const location = lead.location?.trim() || null;
+  const summary = (check.jobSummary || lead.title || "Drone job").replace(/\s+/g, " ").slice(0, 70);
+  const subject = `[JOB RADAR] ${platform} — ${location ?? "Location unknown"} — ${summary}`;
+
+  const fields: [string, string][] = [
+    ["Platform", platform],
+    ["Post URL", lead.url ?? ""],
+    ["Author/Page/Group", whereFor(lead)],
+    ["Posted at", postedAtFor(lead)],
+    ["Location", location ? `${location} (radar's reading of the post text; confirm on the post)` : NOT_STATED],
+    ["Job needed", check.jobNeeded],
+    ["Exact post text", postTextFor(lead)],
+    ["Intent signals", check.intentSignals || lead.reason || NOT_STATED],
+    ["Urgency/deadline", check.urgency],
+    ["Budget mentioned", check.budget],
+    ["Existing replies/competition", repliesFor(lead)],
+    ["Contact preference stated in post", check.contact],
+    [
+      "Radar confidence",
+      `High (score ${lead.confidence}/100; High means ${MUSE_MIN_CONFIDENCE}+ and it passed a second check for clear hire intent)`,
+    ],
+  ];
+  const extra: [string, string][] = [
+    ["Radar note", check.note],
+    ["Found by radar", formatUtc(lead.found_at)],
+    ["Lead ID", lead.id],
+    ["Admin queue", absoluteUrl("/admin/radar")],
+  ];
+
+  const text = [
+    ...fields.map(([label, value]) => `- ${label}: ${value}`),
+    "",
+    "---",
+    ...extra.filter(([, v]) => v).map(([label, value]) => `${label}: ${value}`),
+    "Sent automatically by the Hire a Drone Job Radar. One email per lead. Nothing has been posted.",
+  ].join("\n");
+
+  const row = ([label, value]: [string, string]) =>
+    `<li><strong>${escapeHtml(label)}:</strong> ${
+      label === "Post URL" && value
+        ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
+        : escapeHtml(value).replace(/\n/g, "<br>")
+    }</li>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">
+<ul style="padding-left:18px">${fields.map(row).join("")}</ul>
+<hr style="border:none;border-top:1px solid #ddd">
+<p style="color:#666;font-size:12px">${extra
+    .filter(([, v]) => v)
+    .map(([l, v]) => `${escapeHtml(l)}: ${escapeHtml(v)}`)
+    .join("<br>")}<br>Sent automatically by the Hire a Drone Job Radar. One email per lead. Nothing has been posted.</p>
+</div>`;
+
+  return { to, subject, text, html };
+}
+
+// ---------------------------------------------------------------------------
+// The run
+// ---------------------------------------------------------------------------
+
+export interface MuseRunResult {
+  enabled: boolean;
+  considered: number;
+  sent: number;
+  skipped: number;
+  notes: string[];
+}
+
+function missingTable(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(error && (error.code === "42P01" || error.code === "PGRST205" || /radar_muse_sent/.test(error.message ?? "")));
+}
+
+/**
+ * Emails new high-confidence leads to Muse. Safe to call often: each post link
+ * is claimed in radar_muse_sent before its email goes out, so it is never sent
+ * twice, even when two runs overlap. Does nothing while RADAR_MUSE_EMAIL is unset.
+ */
+export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunResult> {
+  const result: MuseRunResult = { enabled: false, considered: 0, sent: 0, skipped: 0, notes: [] };
+  const to = museAddress();
+  if (!to) return result;
+  result.enabled = true;
+  if (!process.env.RESEND_API_KEY) {
+    result.notes.push("Muse emails: RESEND_API_KEY is not set, nothing sent.");
+    return result;
+  }
+  if (!getClient()) {
+    result.notes.push("Muse emails: ANTHROPIC_API_KEY is not set, so leads cannot be re-checked; nothing sent.");
+    return result;
+  }
+
+  const supabase = getServiceClient();
+  const since = new Date(Date.now() - MUSE_LOOKBACK_HOURS * 3_600_000).toISOString();
+  const { data: leads, error } = await supabase
+    .from("radar_leads")
+    .select("id, found_at, source, url, author, title, body, posted_at, confidence, location, reason, status")
+    .eq("status", "new")
+    .gte("confidence", MUSE_MIN_CONFIDENCE)
+    .gte("found_at", since)
+    .not("url", "is", null)
+    .order("found_at", { ascending: true })
+    .limit(100);
+  if (error) {
+    result.notes.push(`Muse emails: could not read leads (${error.message}).`);
+    return result;
+  }
+
+  // One candidate per cleaned-up link, then leave out links already handled.
+  const byUrl = new Map<string, MuseLead>();
+  for (const lead of (leads ?? []) as MuseLead[]) {
+    const key = normalizePostUrl(lead.url);
+    if (key && !byUrl.has(key)) byUrl.set(key, lead);
+  }
+  const keys = Array.from(byUrl.keys());
+  for (let i = 0; i < keys.length; i += 100) {
+    const { data: done, error: readError } = await supabase
+      .from("radar_muse_sent")
+      .select("post_url")
+      .in("post_url", keys.slice(i, i + 100));
+    if (readError) {
+      result.notes.push(
+        missingTable(readError)
+          ? "Muse emails: the radar_muse_sent table is missing. Run supabase/radar-muse-2026-12-14.sql in the SQL editor."
+          : `Muse emails: could not check sent links (${readError.message}).`,
+      );
+      return result;
+    }
+    for (const row of done ?? []) byUrl.delete(row.post_url as string);
+  }
+
+  const queue = Array.from(byUrl.entries()).slice(0, limit);
+  result.considered = queue.length;
+  for (const [postUrl, lead] of queue) {
+    let check: MuseCheck | null = null;
+    try {
+      check = await checkLead(lead);
+    } catch (checkError) {
+      result.notes.push(`Muse emails: re-check failed for ${postUrl} (${checkError instanceof Error ? checkError.message : "error"}); will retry next run.`);
+      continue;
+    }
+    if (!check) {
+      result.notes.push(`Muse emails: re-check gave no answer for ${postUrl}; will retry next run.`);
+      continue;
+    }
+
+    if (!check.clearIntent) {
+      // Turned down: remembered so the same link is not checked or sent later.
+      await supabase.from("radar_muse_sent").upsert(
+        {
+          post_url: postUrl,
+          lead_id: lead.id,
+          status: "skipped",
+          note: `${check.category}${check.note ? `: ${check.note}` : ""}`.slice(0, 500),
+        },
+        { onConflict: "post_url", ignoreDuplicates: true },
+      );
+      result.skipped += 1;
+      continue;
+    }
+
+    const message = museEmail(lead, check, to);
+    // Claim the link first; if another run already claimed it, do not send.
+    const { data: claimed, error: claimError } = await supabase
+      .from("radar_muse_sent")
+      .upsert(
+        { post_url: postUrl, lead_id: lead.id, status: "sending", sent_to: to, subject: message.subject.slice(0, 300) },
+        { onConflict: "post_url", ignoreDuplicates: true },
+      )
+      .select("post_url");
+    if (claimError) {
+      result.notes.push(`Muse emails: could not record ${postUrl} (${claimError.message}); not sent.`);
+      continue;
+    }
+    if (!claimed || claimed.length === 0) continue;
+
+    const outcome = await sendEmail(message);
+    if (outcome.ok) {
+      await supabase.from("radar_muse_sent").update({ status: "sent" }).eq("post_url", postUrl);
+      result.sent += 1;
+    } else {
+      // Release the claim so the next run can try again.
+      await supabase.from("radar_muse_sent").delete().eq("post_url", postUrl).eq("status", "sending");
+      result.notes.push(`Muse emails: sending failed for ${postUrl} (${outcome.error}); will retry next run.`);
+    }
+  }
+  if (result.sent || result.skipped) {
+    result.notes.push(`Muse emails: sent ${result.sent}, turned down ${result.skipped} on re-check.`);
+  }
+  return result;
+}
+
+/** For the scan routes: never lets a Muse problem break a scan. */
+export async function sendMuseLeadsSafely(limit = MUSE_MAX_PER_RUN): Promise<MuseRunResult | { error: string }> {
+  try {
+    return await sendMuseLeads(limit);
+  } catch (error) {
+    console.error("Muse lead emails failed", error);
+    return { error: error instanceof Error ? error.message : "Muse emails failed" };
+  }
+}
