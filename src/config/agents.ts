@@ -65,7 +65,15 @@ export const US_SHARE_MIN = 0.25;
 export const US_SHARE_MAX = 0.75;
 /** Job rescue emails share the mailboxes; they get this many a day in total. */
 export const RESCUE_DAILY_LIMIT = 6;
-/** Auto-pause when, after at least OUTREACH_MIN_SENT emails, either rate is above its limit. */
+/**
+ * Auto-pause when, after at least OUTREACH_MIN_SENT emails, either rate is above its limit
+ * AND at least OUTREACH_MIN_BOUNCES bounces (or OUTREACH_MIN_UNSUBSCRIBES opt-outs) have
+ * happened. Without the count, 2 bounces in 47 emails (4.3%) paused everything on
+ * 11 Dec 2026: at that volume one address is 2%, which is noise, not a sign of a bad list.
+ * Instantly calls 2-5% a warning and over 5% harmful (instantly.ai/blog/email-bounce-rates).
+ */
 export const OUTREACH_MIN_SENT = 40;
+export const OUTREACH_MIN_BOUNCES = 5;
+export const OUTREACH_MIN_UNSUBSCRIBES = 3;
 export const OUTREACH_MAX_BOUNCE_RATE = 0.04;
 export const OUTREACH_MAX_UNSUBSCRIBE_RATE = 0.03;

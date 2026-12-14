@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   OUTREACH_MAX_BOUNCE_RATE,
   OUTREACH_MAX_UNSUBSCRIBE_RATE,
+  OUTREACH_MIN_BOUNCES,
   OUTREACH_MIN_SENT,
+  OUTREACH_MIN_UNSUBSCRIBES,
   OUTREACH_RAMP,
   OUTREACH_WARMUP_STARTED,
   RESCUE_DAILY_LIMIT,
@@ -121,6 +123,15 @@ export function splitDailyCap(total: number, share: number, usOpen: boolean): { 
   return { us, other: total - us };
 }
 
+/** True when bounces or opt-outs are both frequent and numerous enough to pause sending. */
+export function tooManyProblems(stats: { sent: number; bounced: number; unsubscribed: number }): boolean {
+  if (stats.sent < OUTREACH_MIN_SENT) return false;
+  const bounces = stats.bounced >= OUTREACH_MIN_BOUNCES && stats.bounced / stats.sent > OUTREACH_MAX_BOUNCE_RATE;
+  const optOuts =
+    stats.unsubscribed >= OUTREACH_MIN_UNSUBSCRIBES && stats.unsubscribed / stats.sent > OUTREACH_MAX_UNSUBSCRIBE_RATE;
+  return bounces || optOuts;
+}
+
 /** Stops every campaign now. Used by the owner's Pause button and the safety check. */
 export async function pauseAllOutreach(extraIds: (string | null | undefined)[] = []): Promise<string[]> {
   const problems: string[] = [];
@@ -182,9 +193,7 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
     if (!id) continue;
     const stats = await campaignStats(id);
     if (stats.sent < OUTREACH_MIN_SENT) continue;
-    const bounce = stats.bounced / stats.sent;
-    const unsub = stats.unsubscribed / stats.sent;
-    if (bounce > OUTREACH_MAX_BOUNCE_RATE || unsub > OUTREACH_MAX_UNSUBSCRIBE_RATE) {
+    if (tooManyProblems(stats)) {
       await safetyPause(
         supabase,
         log,
