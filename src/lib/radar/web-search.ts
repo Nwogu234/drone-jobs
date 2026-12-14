@@ -93,10 +93,10 @@ async function braveSearch(key: string, query: WebSearchQuery): Promise<BraveRes
   const params = new URLSearchParams({
     q: query.q,
     count: "20",
-    freshness: RADAR_WEB_FRESHNESS,
     extra_snippets: "true",
     safesearch: "moderate",
   });
+  if (RADAR_WEB_FRESHNESS) params.set("freshness", RADAR_WEB_FRESHNESS);
   if (query.country) params.set("country", query.country);
   const response = await fetch(`https://api.search.brave.com/res/v1/web/search?${params}`, {
     headers: { "X-Subscription-Token": key, Accept: "application/json" },
@@ -129,10 +129,13 @@ export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
   const notes: string[] = [];
   const posts = new Map<string, RawPost>();
   let failed = 0;
+  let empty = 0;
   await Promise.all(
     queries.map(async (query) => {
       try {
-        for (const item of await braveSearch(key, query)) {
+        const items = await braveSearch(key, query);
+        if (items.length === 0) empty++;
+        for (const item of items) {
           const post = braveToPost(item, now);
           if (post && !posts.has(post.externalId)) posts.set(post.externalId, post);
         }
@@ -142,6 +145,6 @@ export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
       }
     }),
   );
-  notes.push(`Web search: ${queries.length - failed} of ${queries.length} searches ran, ${posts.size} results.`);
+  notes.push(`Web search: ${queries.length - failed} of ${queries.length} searches ran, ${posts.size} results${empty ? ` (${empty} searches found nothing)` : ""}.`);
   return { posts: Array.from(posts.values()), notes };
 }

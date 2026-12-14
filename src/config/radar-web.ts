@@ -68,5 +68,11 @@ export const RADAR_WEB_SEARCHES_PER_DAY = 24;
 /** Web searches made in one scan. Scans run several times a day. */
 export const RADAR_WEB_SEARCHES_PER_SCAN = 8;
 
-/** Only results Brave saw in the last week ("pw"). */
-export const RADAR_WEB_FRESHNESS = "pw";
+/**
+ * Brave's own date filter ("pw" = past week, "pm" = past month). Left empty:
+ * on 14 Dec 2026 the first live scan ran 8 searches with "pw" and got 0
+ * results, because Brave knows no date for most Facebook and forum posts and
+ * the filter drops them. Old posts are still dropped by RADAR_MAX_AGE_DAYS
+ * when a date is known, and the reply writer drops posts older than about a month.
+ */
+export const RADAR_WEB_FRESHNESS = "";
