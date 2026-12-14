@@ -1,0 +1,147 @@
+import {
+  RADAR_WEB_FRESHNESS,
+  RADAR_WEB_QUERIES,
+  RADAR_WEB_SEARCHES_PER_DAY,
+  RADAR_WEB_SEARCHES_PER_SCAN,
+  type WebSearchQuery,
+} from "@/config/radar-web";
+import { cleanText, type SourceResult } from "@/lib/radar/sources";
+import type { RawPost } from "@/lib/radar/types";
+import { getServiceClient } from "@/lib/supabase";
+
+/**
+ * Job Radar source: the Brave Search API (needs BRAVE_SEARCH_API_KEY, already
+ * used by job rescue). It only reads search results, the same thing anyone
+ * sees on a search page. It never opens Facebook, LinkedIn or any other site
+ * while signed in, and never posts or sends messages.
+ */
+
+const STATE_KEY = "radar_web_search";
+const TIMEOUT_MS = 10_000;
+
+interface WebState {
+  /** UTC day the count is for, YYYY-MM-DD. */
+  day: string;
+  /** Searches made that day. */
+  used: number;
+  /** Where the next scan starts in RADAR_WEB_QUERIES. */
+  next: number;
+}
+
+interface BraveResult {
+  title?: string;
+  url?: string;
+  description?: string;
+  page_age?: string;
+  age?: string;
+  extra_snippets?: string[];
+}
+
+/** "3 days ago", "1 week ago", "5 hours ago" -> a date. Brave sometimes gives only this. */
+export function parseAge(age: string | undefined, now = Date.now()): string | null {
+  if (!age) return null;
+  const rel = age.match(/(\d+)\s*(minute|hour|day|week|month)s?\s+ago/i);
+  if (rel) {
+    const unit = { minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000, month: 2_592_000_000 }[
+      rel[2].toLowerCase() as "minute"
+    ];
+    return new Date(now - Number(rel[1]) * unit).toISOString();
+  }
+  const date = new Date(age);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** One Brave result as a radar post. */
+export function braveToPost(item: BraveResult, now = Date.now()): RawPost | null {
+  if (!item.url) return null;
+  let host: string;
+  try {
+    host = new URL(item.url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+  const body = cleanText([item.description ?? "", ...(item.extra_snippets ?? [])].join(" "));
+  const title = cleanText(item.title ?? "");
+  if (!body && !title) return null;
+  return {
+    source: "web",
+    externalId: item.url.slice(0, 500),
+    url: item.url,
+    author: host,
+    title: title || null,
+    body,
+    postedAt: parseAge(item.page_age, now) ?? parseAge(item.age, now),
+  };
+}
+
+/** The searches for this scan, and the state to save after it. */
+export function pickQueries(
+  state: WebState | null,
+  today: string,
+  all: WebSearchQuery[] = RADAR_WEB_QUERIES,
+  perScan = RADAR_WEB_SEARCHES_PER_SCAN,
+  perDay = RADAR_WEB_SEARCHES_PER_DAY,
+): { queries: WebSearchQuery[]; state: WebState } {
+  const used = state?.day === today ? state.used : 0;
+  const start = (state?.next ?? 0) % Math.max(all.length, 1);
+  const count = Math.max(0, Math.min(perScan, perDay - used, all.length));
+  const queries = Array.from({ length: count }, (_, i) => all[(start + i) % all.length]);
+  return { queries, state: { day: today, used: used + count, next: (start + count) % Math.max(all.length, 1) } };
+}
+
+async function braveSearch(key: string, query: WebSearchQuery): Promise<BraveResult[]> {
+  const params = new URLSearchParams({
+    q: query.q,
+    count: "20",
+    freshness: RADAR_WEB_FRESHNESS,
+    extra_snippets: "true",
+    safesearch: "moderate",
+  });
+  if (query.country) params.set("country", query.country);
+  const response = await fetch(`https://api.search.brave.com/res/v1/web/search?${params}`, {
+    headers: { "X-Subscription-Token": key, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`answered ${response.status}`);
+  const json = (await response.json()) as { web?: { results?: BraveResult[] } };
+  return json.web?.results ?? [];
+}
+
+export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
+  const key = process.env.BRAVE_SEARCH_API_KEY;
+  if (!key) return { posts: [], notes: ["Web search skipped: BRAVE_SEARCH_API_KEY is not set."] };
+
+  const supabase = getServiceClient();
+  const today = new Date(now).toISOString().slice(0, 10);
+  const { data } = await supabase.from("outreach_state").select("value").eq("key", STATE_KEY).maybeSingle();
+  let saved: WebState | null = null;
+  try {
+    saved = data?.value ? (JSON.parse(data.value as string) as WebState) : null;
+  } catch {
+    saved = null;
+  }
+  const { queries, state } = pickQueries(saved, today);
+  if (queries.length === 0) return { posts: [], notes: [] };
+  // Save first, so two scans at once cannot both spend the same day's searches.
+  await supabase.from("outreach_state").upsert({ key: STATE_KEY, value: JSON.stringify(state) }, { onConflict: "key" });
+
+  const notes: string[] = [];
+  const posts = new Map<string, RawPost>();
+  let failed = 0;
+  await Promise.all(
+    queries.map(async (query) => {
+      try {
+        for (const item of await braveSearch(key, query)) {
+          const post = braveToPost(item, now);
+          if (post && !posts.has(post.externalId)) posts.set(post.externalId, post);
+        }
+      } catch (error) {
+        failed++;
+        notes.push(`Web search ${query.q} failed: ${error instanceof Error ? error.message : "error"}.`);
+      }
+    }),
+  );
+  notes.push(`Web search: ${queries.length - failed} of ${queries.length} searches ran, ${posts.size} results.`);
+  return { posts: Array.from(posts.values()), notes };
+}

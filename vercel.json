@@ -9,6 +9,14 @@
       "schedule": "0 7 * * *"
     },
     {
+      "path": "/api/radar/scan?slot=afternoon",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/radar/scan?slot=evening",
+      "schedule": "0 19 * * *"
+    },
+    {
       "path": "/api/cron/credit-expiry",
       "schedule": "0 9 * * *"
     },
