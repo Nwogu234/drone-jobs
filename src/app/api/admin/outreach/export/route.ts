@@ -3,7 +3,7 @@ import { isDispatchAdmin } from "@/lib/admin-auth";
 import { addLeadToCampaign, isInstantlyConfigured } from "@/lib/instantly";
 import { emailEligibility, toCsv, type Prospect } from "@/lib/outreach";
 import { LEAD_COLUMNS as COLUMNS, leadVariables as variables } from "@/lib/outreach-leads";
-import { loadSuppressions } from "@/lib/outreach-db";
+import { loadSuppressions, usCampaignId } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -33,14 +33,23 @@ export async function POST(request: Request) {
   const failures: string[] = [];
 
   if (mode === "instantly") {
+    // US businesses only go to the US campaign (US hours, advertisement line).
+    const usId = batch.some((p) => p.country_code === "us") ? await usCampaignId(supabase) : null;
     for (const p of batch) {
+      if (p.country_code === "us" && !usId) {
+        failures.push(`${p.business_name}: the US campaign is not set up yet (the outreach autopilot creates it on its next run)`);
+        continue;
+      }
       const v = variables(p);
-      const result = await addLeadToCampaign({
-        email: v.email,
-        companyName: v.company_name,
-        website: p.website,
-        variables: v,
-      });
+      const result = await addLeadToCampaign(
+        {
+          email: v.email,
+          companyName: v.company_name,
+          website: p.website,
+          variables: v,
+        },
+        p.country_code === "us" ? usId! : undefined,
+      );
       if (result.ok) sent.push(p);
       else failures.push(`${p.business_name}: ${result.error}`);
     }

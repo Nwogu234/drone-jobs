@@ -65,6 +65,7 @@ law), and makes the business's data public without a choice. A private draft sti
 | Germany | UWG section 7: cold email to businesses needs prior consent | Not emailed |
 | South Africa | POPIA section 69: electronic direct marketing needs consent | Held |
 | UAE, Nigeria | Held until the first wave has results | Held |
+| United States | CAN-SPAM (15 U.S.C. 7701-7713): business email allowed without prior consent if headers and subject are honest, the email says it is an advertisement, gives a valid postal address and a working opt-out honoured within 10 business days. No address harvested from a site that says it does not give addresses out. State laws (e.g. California B&P 17529.5, Washington CEMA) add damages for false or misleading headers and subject lines | Needs `email_source_url` on the business's own site; sites with a "we do not share email addresses" or "no marketing" note are skipped; separate US campaign with the advertisement line |
 
 Every email: real sender name, business postal address, honest subject line, why we are
 writing (we found their business on their own website / public register), one-click unsubscribe,
@@ -201,3 +202,39 @@ Worker AI's daily run (06:00 UTC, `src/lib/outreach-autopilot.ts`) does, in orde
 5. Switches both campaigns on.
 
 Every step is in the Worker AI's track record (Admin > AI agents). "Pause all cold email" is the kill-switch.
+
+## Recruiting where jobs appear (demand map)
+
+Code: `src/lib/demand.ts`, `src/lib/demand-recruit.ts`, settings in `src/config/demand.ts`.
+
+Every Worker AI run, before the outreach autopilot:
+
+1. **Demand map.** Real job briefs (last 45 days; extra weight when no pilot was in range; owner's and TEST MANUS jobs left out) and Job Radar finds (last 30 days, confidence 50+, town read from the post) are grouped into hotspots within 40 km. Each hotspot's *need* is its demand divided by 1 + the pilots whose travel radius covers it. Radar towns and draft towns are looked up on OpenStreetMap at most 15 a run (1 a second) and cached in `outreach_state` key `demand_geocache`. The map is saved in key `demand_map` and shown on Admin > Outreach.
+2. **Search near uncovered hotspots.** For at most 2 hotspots a run, in countries we may email (`OUTREACH_RULES[...].open`), with no pilot in range and fewer than 8 drafts nearby, not searched in the last 14 days (key `demand_sweeps`): Companies House (UK) / CRO (IE) / CASA list (AU) near the town, plus one Brave web search. Businesses with a published email become private drafts. Nothing is sent here.
+3. **Order of the day's emails.** The autopilot sorts the drafts that pass the legal check by how close they are to a hotspot with need (within 60 km), then oldest first. The daily cap and the legal check are unchanged.
+
+Hotspots in countries we do not email (for example the US or India) are only reported in the Worker AI log and on the admin page.
+
+## Job Radar sources (December 2026)
+
+- **Reddit** closed public search to readers without an approved API key on 30 May 2026, and commercial use needs a deal with Reddit. Without `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET` the radar now skips Reddit with one note.
+- **Bluesky** public search answers 403 to readers who are not signed in. Set `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` (a free app password from a read-only account) and the radar searches it. Until then the Manager AI shows an info finding.
+- **Google Alerts feeds** (`RADAR_FEED_URLS`) are the only source working without keys.
+- Search words (`src/config/radar.ts`) now include 7 languages; each scan runs 12 of them in turn.
+
+## United States (added 9 Dec 2026)
+
+- `us` is a full market (FAA Part 107, USD prices, ZIP codes, towns, business guide). SQL:
+  `supabase/us-market-2026-12-09.sql` widens the country checks on `pilots` and `prospects`.
+- The outreach autopilot creates a separate Instantly campaign, "Claim your profile (US)", the
+  first time a US draft passes the legal check: same emails and mailboxes as the claim campaign,
+  sent 08:00-17:00 US Central (America/Chicago, one of Instantly's allowed zones), with the line
+  `AD_DISCLOSURE` added to every email. Its id is saved in `outreach_state` key
+  `instantly_us_campaign_id` (or set `INSTANTLY_US_CAMPAIGN_ID`).
+- Each day the mailboxes' claim emails are split between the US campaign and the other one by
+  uncovered demand (`usShare()`), between `US_SHARE_MIN` and `US_SHARE_MAX` (25-75%).
+- Job rescue emails can reach US businesses, so the rescue campaign also gets the advertisement
+  line before any US lead is added. The admin "Add to Instantly" button sends US drafts only to
+  the US campaign.
+- Demand recruiting (`src/lib/demand-recruit.ts`) now searches US hotspots too (web search only:
+  the US has no national register of drone businesses to search by name).

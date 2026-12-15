@@ -31,7 +31,7 @@ create table if not exists public.pilots (
   is_verified               boolean default true, -- auto-verified for MVP launch
   is_pro                    boolean default false,
   constraint pilots_country_code_check
-    check (country_code in ('uk','ca','au','ie','ae','za','de','ng')),
+    check (country_code in ('uk','ca','au','ie','ae','za','de','ng','us')),
   constraint pilots_travel_radius_check
     check (travel_radius_km is null or (travel_radius_km between 1 and 2000)),
   constraint pilots_latitude_check check (latitude between -90 and 90),

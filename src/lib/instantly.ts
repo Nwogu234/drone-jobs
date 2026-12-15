@@ -111,7 +111,7 @@ export const ADDRESS_PLACEHOLDER = "[POSTAL ADDRESS - add before launch]";
 
 export type CampaignState = "draft" | "active" | "paused" | "completed" | "unknown";
 
-interface InstantlyCampaign {
+export interface InstantlyCampaign {
   id: string;
   name?: string;
   status?: number;
@@ -253,4 +253,101 @@ export async function removeLeadEverywhere(email: string, campaign?: string): Pr
     removed += 1;
   }
   return removed;
+}
+
+// -----------------------------------------------------------------------------
+// United States: a separate claim campaign, sent in US working hours, whose
+// emails say plainly that they are an advertisement (CAN-SPAM, 15 U.S.C. 7704).
+// The site creates it itself from the claim campaign the first time it needs it.
+// -----------------------------------------------------------------------------
+
+/** Line added to every US email (and to job rescue emails, which can reach US businesses). */
+export const AD_DISCLOSURE =
+  "This email is an advertisement: an invitation to list your drone business on Hire a Drone.";
+
+/** Instantly only accepts its own list of time zones; America/Chicago (US Central) is one of them. */
+export const US_TIMEZONE = "America/Chicago";
+export const US_SEND_HOURS = { from: "08:00", to: "17:00" };
+export const US_CAMPAIGN_NAME = "Claim your profile (US)";
+
+function addLine(body: string, line: string): string {
+  if (body.includes(line)) return body;
+  return /<(p|div|br)\b/i.test(body) ? `${body}<p>${line}</p>` : `${body}\n\n${line}`;
+}
+
+/** Adds the advertisement line to every email of a sequence (once). */
+export function withDisclosure(sequences: InstantlyCampaign["sequences"]): InstantlyCampaign["sequences"] {
+  return (sequences ?? []).map((sequence) => ({
+    ...sequence,
+    steps: (sequence.steps ?? []).map((step) => ({
+      ...step,
+      variants: (step.variants ?? []).map((variant) => ({ ...variant, body: addLine(variant.body ?? "", AD_DISCLOSURE) })),
+    })),
+  }));
+}
+
+export function hasDisclosure(sequences: InstantlyCampaign["sequences"]): boolean {
+  const variants = (sequences ?? []).flatMap((s) => (s.steps ?? []).flatMap((st) => st.variants ?? []));
+  return variants.length > 0 && variants.every((v) => (v.body ?? "").includes(AD_DISCLOSURE));
+}
+
+type Schedule = { name?: string; timing?: { from: string; to: string }; days?: Record<string, boolean>; timezone?: string };
+
+/** The source campaign's sending days, moved to US Central working hours. */
+export function usSchedule(source: InstantlyCampaign["campaign_schedule"]) {
+  const first = (source?.schedules?.[0] ?? {}) as Schedule;
+  const days = first.days && Object.keys(first.days).length ? first.days : { "1": true, "2": true, "3": true, "4": true, "5": true };
+  return {
+    schedules: [{ name: "US working hours", timing: US_SEND_HOURS, days, timezone: US_TIMEZONE }],
+  };
+}
+
+/** Settings copied from the claim campaign so the US one behaves the same. */
+const COPIED_SETTINGS = [
+  "email_list",
+  "stop_on_reply",
+  "stop_on_auto_reply",
+  "link_tracking",
+  "open_tracking",
+  "text_only",
+  "email_gap",
+  "random_wait_max",
+  "prioritize_new_leads",
+  "insert_unsubscribe_header",
+  "daily_max_leads",
+] as const;
+
+/**
+ * Builds the body that creates the US campaign from the claim campaign:
+ * same emails plus the advertisement line, same mailboxes, US hours.
+ * Starts as a draft; the autopilot switches it on.
+ */
+export function usCampaignBody(source: InstantlyCampaign & Record<string, unknown>, address: string, dailyLimit: number) {
+  const body: Record<string, unknown> = {
+    name: US_CAMPAIGN_NAME,
+    sequences: withDisclosure(fillAddress(source.sequences, address)),
+    campaign_schedule: usSchedule(source.campaign_schedule),
+    daily_limit: dailyLimit,
+  };
+  for (const key of COPIED_SETTINGS) if (source[key] !== undefined) body[key] = source[key];
+  return body;
+}
+
+export async function createUsCampaign(sourceId: string, address: string, dailyLimit: number): Promise<string> {
+  const source = await request<InstantlyCampaign & Record<string, unknown>>("GET", `/campaigns/${sourceId}`);
+  const created = await request<{ id?: string }>("POST", "/campaigns", usCampaignBody(source, address, dailyLimit));
+  if (!created.id) throw new Error("Instantly did not return the new campaign's id");
+  const check = await request<InstantlyCampaign>("GET", `/campaigns/${created.id}`);
+  if (!hasDisclosure(check.sequences)) throw new Error("The advertisement line did not save in the US campaign");
+  return created.id;
+}
+
+/** Makes sure every email in a campaign carries the advertisement line. Returns true if it had to add it. */
+export async function ensureDisclosure(id: string): Promise<boolean> {
+  const campaign = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+  if (hasDisclosure(campaign.sequences)) return false;
+  await request("PATCH", `/campaigns/${id}`, { sequences: withDisclosure(campaign.sequences) });
+  const check = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
+  if (!hasDisclosure(check.sequences)) throw new Error("The advertisement line did not save");
+  return true;
 }

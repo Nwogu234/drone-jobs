@@ -662,6 +662,15 @@ function siteName(html: string): string | null {
   return parts.sort((x, y) => x.length - y.length)[0] ?? null;
 }
 
+/** True when the site asks not to be sent marketing, or says it does not give out email addresses. */
+export function marketingRefused(text: string): boolean {
+  return (
+    /no (unsolicited|marketing|sales) (emails?|calls|approaches)|do not (send|contact).{0,40}(marketing|sales|solicit)/i.test(text) ||
+    /(will not|won't|do not|does not|don't|never)\s+(give|sell|share|transfer|rent|trade|disclose)[^.]{0,60}e-?mail\s+address/i.test(text) ||
+    /e-?mail addresses?[^.]{0,40}(may not|must not) be (harvested|collected|used for)/i.test(text)
+  );
+}
+
 async function readFromHome(home: { url: string; text: string }): Promise<SiteRead | "not_drone"> {
   if (!DRONE_WORDS.test(htmlToLines(home.text).join(" "))) return "not_drone";
 
@@ -705,8 +714,9 @@ async function readFromHome(home: { url: string; text: string }): Promise<SiteRe
   }
 
   const allText = pages.map((p) => htmlToLines(p.html).join(" ")).join(" ");
-  // Respect an explicit "no marketing / no unsolicited email" note (CASL, Spam Act).
-  if (/no (unsolicited|marketing|sales) (emails?|calls|approaches)|do not (send|contact).{0,40}(marketing|sales|solicit)/i.test(allText)) {
+  // Respect an explicit "no marketing / no unsolicited email" note (CASL, Spam Act), and a
+  // note that the site does not give out or sell email addresses (CAN-SPAM 15 U.S.C. 7704(b)(1)).
+  if (marketingRefused(allText)) {
     email = null;
     emailSource = null;
   }

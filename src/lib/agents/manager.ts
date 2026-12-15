@@ -49,7 +49,7 @@ export interface WorkerDay {
 export interface ManagerFacts {
   at: string;
   workerAi: { enabled: boolean; lastRunAt: string | null; failedSteps: string[]; brokenPages: string[]; slowPages: string[] };
-  radar: { lastScanAt: string | null; waiting: number; oldestWaitingHours: number | null };
+  radar: { lastScanAt: string | null; waiting: number; oldestWaitingHours: number | null; sourcesOff: string[] };
   jobs: { new24h: number; quiet: { id: string; where: string; hours: number }[]; handMatch7d: number };
   pilots: { new24h: { name: string; licence: string | null; insured: boolean | null }[] };
   disputes: { awaitingReview: number; appealed: number };
@@ -92,7 +92,7 @@ export async function gatherFacts(supabase: SupabaseClient): Promise<ManagerFact
     claims7d,
   ] = await Promise.all([
     getSetting(supabase, "worker"),
-    supabase.from("radar_scans").select("started_at").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("radar_scans").select("started_at, notes").order("started_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("radar_leads").select("found_at").eq("status", "new").order("found_at", { ascending: true }).limit(500),
     supabase
       .from("job_briefs")
@@ -175,6 +175,9 @@ export async function gatherFacts(supabase: SupabaseClient): Promise<ManagerFact
       lastScanAt: lastScan.data?.started_at ?? null,
       waiting: waiting.length,
       oldestWaitingHours: waiting.length ? hoursSince(waiting[0].found_at) : null,
+      sourcesOff: ((lastScan.data?.notes as string | null) ?? "")
+        .split("\n")
+        .filter((n) => /^(Reddit|Bluesky) skipped/.test(n)),
     },
     jobs: {
       new24h: realBriefs.filter((b) => b.created_at >= since24).length,
@@ -226,6 +229,16 @@ export function findingsFromFacts(facts: ManagerFacts): FindingInput[] {
   }
   if (!facts.radar.lastScanAt || Date.now() - new Date(facts.radar.lastScanAt).getTime() > 26 * HOUR) {
     out.push({ key: "site:radar_scan", severity: "warn", about: "site", title: "The Job Radar has not scanned in over a day", body: "Its daily scan may have failed. Open Job Radar and press Scan now." });
+  }
+
+  if (facts.radar.sourcesOff.some((n) => n.startsWith("Bluesky"))) {
+    out.push({
+      key: "site:radar_bluesky_login",
+      severity: "info",
+      about: "site",
+      title: "Job Radar is not searching Bluesky",
+      body: "Bluesky's search needs a sign-in, so the radar only reads Google Alerts. The owner can make a free Bluesky account and app password and add BLUESKY_HANDLE and BLUESKY_APP_PASSWORD in Vercel.",
+    });
   }
 
   for (const job of facts.jobs.quiet) {

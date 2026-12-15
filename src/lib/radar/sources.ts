@@ -1,4 +1,4 @@
-import { RADAR_SEARCHES } from "@/config/radar";
+import { searchesForScan } from "@/config/radar";
 import type { RawPost } from "@/lib/radar/types";
 
 /**
@@ -62,9 +62,15 @@ async function redditToken(): Promise<string | null> {
   return data.access_token ?? null;
 }
 
-export async function fetchReddit(searches = RADAR_SEARCHES): Promise<SourceResult> {
+export async function fetchReddit(searches = searchesForScan()): Promise<SourceResult> {
   const notes: string[] = [];
   const posts = new Map<string, RawPost>();
+  // Reddit closed its public search to readers without an approved API key on
+  // 30 May 2026 (every call answered 403), and commercial use needs a deal
+  // with Reddit. Without keys, skip it instead of failing every scan.
+  if (!process.env.REDDIT_CLIENT_ID || !process.env.REDDIT_CLIENT_SECRET) {
+    return { posts: [], notes: ["Reddit skipped: it needs approved API access (REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET)."] };
+  }
   let token: string | null = null;
   try {
     token = await redditToken();
@@ -125,7 +131,7 @@ async function blueskySession(): Promise<string | null> {
   return data.accessJwt ?? null;
 }
 
-export async function fetchBluesky(searches = RADAR_SEARCHES): Promise<SourceResult> {
+export async function fetchBluesky(searches = searchesForScan()): Promise<SourceResult> {
   const notes: string[] = [];
   const posts = new Map<string, RawPost>();
   let token: string | null = null;
@@ -158,7 +164,13 @@ export async function fetchBluesky(searches = RADAR_SEARCHES): Promise<SourceRes
         });
       }
     } catch (error) {
-      notes.push(`Bluesky search "${query}" failed: ${error instanceof Error ? error.message : "error"}.`);
+      const message = error instanceof Error ? error.message : "error";
+      if (!token && /\b403\b/.test(message)) {
+        // Bluesky's public search answers 403 to readers who are not signed in.
+        notes.push("Bluesky skipped: its search needs a sign-in. Add BLUESKY_HANDLE and BLUESKY_APP_PASSWORD (a free app password).");
+        break;
+      }
+      notes.push(`Bluesky search "${query}" failed: ${message}.`);
       if (posts.size === 0) break;
     }
   }

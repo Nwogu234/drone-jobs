@@ -414,4 +414,54 @@ export const COUNTRY_RULES: Record<MarketCode, CountryRules> = {
       ],
     },
   },
+  us: {
+    authority: "Federal Aviation Administration (FAA)",
+    authorityUrl: "https://www.faa.gov/uas",
+    otherLinks: [
+      { label: "FAA DroneZone (registration)", url: "https://faadronezone-access.faa.gov/" },
+      { label: "Information for international operators", url: "https://www.faa.gov/uas/resources/foreign_operators" },
+    ],
+    maxHeight: "400 ft (122 m) above ground level",
+    registration:
+      "Every drone flown for work must be registered with the FAA ($5, valid three years), marked with its number and broadcast Remote ID.",
+    commercial:
+      "Paid work needs an FAA Remote Pilot Certificate under Part 107: pass the knowledge test, then keep it current with free online recurrent training every 24 months.",
+    insurance:
+      "The FAA does not require insurance, but most commercial clients ask for liability cover, often $1M, and some states and cities add their own rules.",
+    foreignPilots: [
+      "The FAA does not accept drone licences from other countries. To fly as pilot in command for pay you need an FAA Remote Pilot Certificate, and the knowledge test is taken at a testing centre in the US.",
+      "Foreign operators also need US Department of Transportation economic authority (usually a foreign aircraft permit) for commercial work, and a drone registered abroad needs an FAA Notice of Identification before it flies.",
+    ],
+    certification: {
+      time: "Most people study for one to three weeks, book the knowledge test, and get a temporary certificate soon after passing, so paid work can start within about a month.",
+      costs:
+        "The FAA says testing centres charge about $175 for the initial knowledge test. Registration is $5 per drone for three years and recurrent training is free online. Liability insurance is usually the biggest yearly cost.",
+      steps: [
+        {
+          title: "Get an FTN in IACRA",
+          detail: "Create an FAA Tracking Number (FTN) in IACRA before you book the test. You must be 16 or over.",
+        },
+        {
+          title: "Pass the Part 107 knowledge test",
+          detail: "Book the Unmanned Aircraft General (UAG) test at an FAA-approved testing centre (about $175). You need 70% to pass.",
+        },
+        {
+          title: "Apply for your certificate",
+          detail: "Fill in FAA Form 8710-13 in IACRA with your test ID. After a TSA security check you get a temporary certificate, then the plastic card by post.",
+        },
+        {
+          title: "Register your drone and check Remote ID",
+          detail: "Register it under Part 107 in FAA DroneZone ($5), mark the number on the drone and make sure it broadcasts Remote ID.",
+        },
+        {
+          title: "Get airspace permission when needed",
+          detail: "Use LAANC (through apps such as Aloft or Autel Explorer) for near-instant approval in controlled airspace, or apply in DroneZone.",
+        },
+        {
+          title: "Stay current and insured",
+          detail: "Do the free online recurrent course every 24 months, and carry liability insurance because most clients will ask for it.",
+        },
+      ],
+    },
+  },
 };

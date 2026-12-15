@@ -10,4 +10,5 @@ export const COUNTRY_BUSINESS_GUIDE_SLUGS: Record<MarketCode, string> = {
   de: "start-a-drone-business-in-germany",
   za: "start-a-drone-business-in-south-africa",
   ae: "start-a-drone-business-in-the-uae",
+  us: "start-a-drone-business-in-the-us",
 };

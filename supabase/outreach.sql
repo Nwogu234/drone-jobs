@@ -38,7 +38,7 @@ create table if not exists public.prospects (
   claimed_pilot_id  uuid,
   notes             text,
   constraint prospects_country_check
-    check (country_code in ('uk','ca','au','ie','ae','za','de','ng')),
+    check (country_code in ('uk','ca','au','ie','ae','za','de','ng','us')),
   constraint prospects_legal_form_check
     check (legal_form in ('company','sole_trader','partnership','unknown')),
   constraint prospects_status_check

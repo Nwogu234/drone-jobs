@@ -14,6 +14,7 @@ import { DOMAIN_CHECK_HOURS, type SendingDomain, checkDomain, suggestedStatus } 
 import { pingIndexNow, sitemapFingerprint, sitemapUrls } from "@/lib/indexnow";
 import { rescueJob } from "@/lib/job-rescue";
 import { runOutreachAutopilot } from "@/lib/outreach-autopilot";
+import { runDemandRecruit } from "@/lib/demand-recruit";
 
 /**
  * The Worker AI. Runs once a day (and when an admin presses "Run now") and
@@ -21,7 +22,8 @@ import { runOutreachAutopilot } from "@/lib/outreach-autopilot";
  * this file. It never spends or gives credits or money and never writes to
  * clients or pilots itself. Once the owner switches on the outreach autopilot
  * (Admin > Outreach), it also runs the cold email campaigns in Instantly,
- * inside the legal checks and the warm-up ramp (src/lib/outreach-autopilot.ts).
+ * inside the legal checks and the warm-up ramp (src/lib/outreach-autopilot.ts),
+ * after looking for pilots where jobs are appearing (src/lib/demand-recruit.ts).
  */
 
 const HOUR = 3_600_000;
@@ -203,6 +205,11 @@ export async function runWorkerAgent(supabase: SupabaseClient, trigger: string, 
       state.sitemapFingerprint = await pingSearchEngines(log, state);
     }],
     ["job_rescue", () => rescueQuietJobs(supabase, log, deadline)],
+    // Where jobs are appearing: find pilots there before today's emails go out.
+    ["demand", async () => {
+      const { map } = await runDemandRecruit(supabase, log, deadline - 60_000);
+      state.demand = { at: map.at, hotspots: map.hotspots.length, top: map.hotspots.slice(0, 3).map((h) => h.label) };
+    }],
     ["outreach", () => runOutreachAutopilot(supabase, log)],
   ];
   for (const [kind, step] of steps) {

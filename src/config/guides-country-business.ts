@@ -114,6 +114,17 @@ const PITCHES: Record<Exclude<MarketCode, "ng">, CountryPitch> = {
     note: "In the UAE, individuals cannot fly drones for money. The realistic path is to train, then fly for a licensed drone company, and later set up your own licensed company.",
     example: { jobs: 4, service: "aerial photography shoots", price: "AED 1,800", total: "AED 7,200" },
   },
+  us: {
+    budget: "$4,000",
+    alternatives: "a pressure-washing, lawn-care or mobile detailing business",
+    drone: "about $1,100 to $2,000 for a camera drone with spare batteries (approximate retail prices; US rules on which foreign-made drone models can be sold have been changing, so check before you buy)",
+    accessories: "about $150 to $350 for memory cards, ND filters, a hard case, a landing pad and a car charger",
+    paperwork: "about $700 to $1,500 in the first year: the Part 107 knowledge test is about $175, registration is $5 per drone, recurrent training is free, and liability insurance is usually the biggest cost",
+    marketing: "about $150 to $400 for a simple website, business cards and travel to sample shoots",
+    conditions: "Weather varies hugely by state: hurricane season in the south-east, winter in the north and heat in the south-west all shape when you can fly.",
+    buyers: "real estate agents, roofers, home inspectors, builders, solar installers and insurance adjusters",
+    example: { jobs: 4, service: "real estate shoots", price: "$300", total: "$1,200" },
+  },
 };
 
 const PRICE_SERVICES: { slug: ServiceSlug; label: string }[] = [
@@ -130,7 +141,7 @@ function countryGuide(code: Exclude<MarketCode, "ng">): Guide {
   const market = MARKETS[code];
   const rules = COUNTRY_RULES[code];
   const where = market.nameInSentence;
-  const shortName = code === "uk" ? "the UK" : code === "ae" ? "the UAE" : market.name;
+  const shortName = code === "uk" ? "the UK" : code === "ae" ? "the UAE" : code === "us" ? "the US" : market.name;
 
   return {
     slug: COUNTRY_BUSINESS_GUIDE_SLUGS[code],

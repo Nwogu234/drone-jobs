@@ -1,5 +1,5 @@
 import { TOWNS } from "./towns";
-export type MarketCode = "uk" | "ca" | "au" | "ie" | "ae" | "za" | "de" | "ng";
+export type MarketCode = "uk" | "ca" | "au" | "ie" | "ae" | "za" | "de" | "ng" | "us";
 
 export interface City {
   name: string;
@@ -351,6 +351,51 @@ export const MARKETS: Record<MarketCode, Market> = {
       city("Kano", 12.0022, 8.592),
     ],
   },
+  us: {
+    code: "us",
+    isoCode: "us",
+    name: "United States",
+    nameInSentence: "the United States",
+    flag: "🇺🇸",
+    currency: "$",
+    regulator: "FAA (Part 107)",
+    regulatorShort: "FAA",
+    insurance: "Aviation liability insurance (client contracts often ask for $1M)",
+    certificationLevels: [
+      "FAA Remote Pilot Certificate (Part 107)",
+      "Part 107 + waiver (night, over people or BVLOS)",
+      "Part 107 + Part 137 (agricultural spraying)",
+    ],
+    licenseLabel: "FAA Remote Pilot Certificate number",
+    licensePlaceholder: "e.g. 4321987",
+    postalCodeLabel: "ZIP code",
+    postalCodePlaceholder: "e.g. 33904",
+    phonePlaceholder: "+1 512 555 0123",
+    localeRegions: ["US"],
+    compliance: [
+      "An FAA Remote Pilot Certificate (Part 107) for the pilot in command, with recurrent training done in the last 24 months.",
+      "FAA registration ($5, three years) with the number marked on the drone, and broadcast Remote ID.",
+      "LAANC or FAA DroneZone authorisation for any flight in controlled airspace.",
+      "A Part 107 waiver for work the basic rules do not allow, such as some flights over people or beyond visual line of sight.",
+      "Liability insurance. The FAA does not require it, but most commercial clients ask for a certificate, often for $1M.",
+    ],
+    cities: [
+      city("New York", 40.7128, -74.006),
+      city("Los Angeles", 34.0522, -118.2437),
+      city("Chicago", 41.8781, -87.6298),
+      city("Houston", 29.7604, -95.3698),
+      city("Dallas", 32.7767, -96.797),
+      city("Atlanta", 33.749, -84.388),
+      city("Miami", 25.7617, -80.1918),
+      city("Phoenix", 33.4484, -112.074),
+      city("Denver", 39.7392, -104.9903),
+      city("Seattle", 47.6062, -122.3321),
+      city("San Jose", 37.3382, -121.8863),
+      city("Cincinnati", 39.1031, -84.512),
+      city("Milwaukee", 43.0389, -87.9065),
+      city("Fort Myers", 26.6406, -81.8723),
+    ],
+  },
 };
 
 export const MARKET_CODES = Object.keys(MARKETS) as MarketCode[];
@@ -409,4 +454,5 @@ export const SALES_TAX: Record<MarketCode, string> = {
   ae: "VAT (5%)",
   za: "VAT (15%)",
   ng: "VAT (7.5%)",
+  us: "Sales tax (set by each state)",
 };

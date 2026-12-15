@@ -3,8 +3,15 @@
  * Change these words to widen or narrow what it finds.
  */
 
-/** Searches run on Reddit and Bluesky. Each one is a separate search. */
+/**
+ * Searches run on Bluesky (and Reddit, if Reddit ever grants API access).
+ * Each one is a separate search. Not all run on every scan: each scan takes
+ * the next RADAR_SEARCHES_PER_SCAN in turn, so a long list stays cheap and
+ * inside the platforms' rate limits. Several languages, because the site
+ * takes jobs from every country.
+ */
 export const RADAR_SEARCHES = [
+  // English
   "need a drone pilot",
   "looking for a drone pilot",
   "looking for drone operator",
@@ -15,14 +22,44 @@ export const RADAR_SEARCHES = [
   "drone footage for wedding",
   "drone video of my property",
   "hire a drone",
+  "drone pilot wanted",
+  "anyone do drone photography",
+  "drone operator needed",
+  "need aerial shots",
+  "drone inspection quote",
+  "real estate drone photos",
+  "drone mapping survey needed",
+  // Other languages (the reply writer answers in the post's language)
+  "busco piloto de drone",
+  "busco piloto de dron",
+  "cherche pilote de drone",
+  "Drohnenpilot gesucht",
+  "procuro piloto de drone",
+  "cerco pilota drone",
+  "dronepiloot gezocht",
 ];
 
+/** How many of the searches above each scan runs (they rotate). */
+export const RADAR_SEARCHES_PER_SCAN = 12;
+
+/** The searches for one scan: the next block in turn, by the half hour. */
+export function searchesForScan(now = Date.now(), all: string[] = RADAR_SEARCHES, size = RADAR_SEARCHES_PER_SCAN): string[] {
+  if (all.length <= size) return all;
+  const blocks = Math.ceil(all.length / size);
+  const block = Math.floor(now / 1_800_000) % blocks;
+  const start = block * size;
+  const picked = all.slice(start, start + size);
+  // Fill a short last block from the start so every scan runs `size` searches.
+  return picked.length < size ? picked.concat(all.slice(0, size - picked.length)) : picked;
+}
+
 /** A post must mention one of these... */
-export const DRONE_WORDS = /\b(drones?|aerial|uav|quadcopter|dji|bird'?s[- ]eye|fpv)\b/i;
+export const DRONE_WORDS =
+  /\b(drones?|dron(es)?|drohnen?\w*|dronepilo\w*|aerial|a[eé]rien(ne)?s?|a[eé]rea[s]?|aereo|uav|quadcopter|dji|bird'?s[- ]eye|fpv)\b/i;
 
 /** ...and sound like someone asking for help or a service. */
 export const REQUEST_WORDS =
-  /\b(need(ed|s)?|looking for|recommend(ation|ations)?|anyone know|does anyone|can anyone|who can|hire|hiring|quote|quotes|seeking|wanted|iso|for hire|price for|how much (would|does|to)|cost to)\b/i;
+  /\b(need(ed|s)?|looking for|recommend(ation|ations)?|anyone know|does anyone|can anyone|who can|hire|hiring|quote|quotes|seeking|wanted|iso|for hire|price for|how much (would|does|to)|cost to|busco|buscamos|procuro|procuramos|necesito|preciso|cherche|recherche|besoin|gesucht|suche|cerco|cerchiamo|gezocht|zoek)\b/i;
 
 /** Posts that match these are almost never a job, so they are dropped before the reply writer sees them. */
 export const SKIP_WORDS =

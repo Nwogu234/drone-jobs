@@ -80,6 +80,7 @@ export const MARKET_PRICING: Record<MarketCode, MarketPricing> = {
   ae: { currency: "aed", packs: [95, 215, 475], proMonthly: 135 },
   za: { currency: "zar", packs: [399, 899, 1999], proMonthly: 549 },
   ng: { currency: "ngn", packs: [15000, 33000, 72000], proMonthly: 22000 },
+  us: { currency: "usd", packs: [25, 55, 119], proMonthly: 35 },
 };
 
 export function marketPricing(marketCode: string): MarketPricing {
