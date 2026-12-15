@@ -24,6 +24,17 @@ watching it go. Everything on the site should feel like a calm, competent dispat
 | Licence cards | `PilotDirectory` | Each pilot as an ID card: regulator, licence tier, insurance, range, gear, verified stamp, gold header for Pro. |
 | Job reference | `briefReference()` | `DJ-` plus 8 characters of the brief id. Shown on the ticket, in the client email and in `/admin`. |
 
+## Home page
+
+The home page answers a client's questions in order: hero (question, answer, and the first two
+answers of the brief), trust strip, services, how it works, prices, why licensed (pilots), the
+decision, FAQ, final call to act. Copy lives in `src/config/home.ts` and comes from the owner's
+brief; do not add reviews, numbers or proof. Claims that need evidence (`HOME_CLAIMS`: "UK wide",
+"about 30 minutes") stay off until the data backs them up. Real aerial photos, one per section,
+credited in `docs/photos.md`. The quote form asks Where, When, What, then Post. Pilot recruitment
+stays out of the client path: "For pilots" sits in the footer. On phones a "Post your brief free"
+bar shows whenever no other call to act is on screen.
+
 ## Every page
 
 The personality is carried by shared pieces, so a new page gets it by using them.

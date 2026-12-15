@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MARKET_LIST } from "@/config/markets";
 import { CORE_SERVICE_LIST, SERVICE_LIST } from "@/config/services";
 import { SITE } from "@/config/site";
+import { FOOTER_CHECK_NOTE } from "@/components/home/HomeFooter";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -123,10 +124,7 @@ export default function SiteFooter() {
           <p>
             © {year} {SITE.legalName}. All rights reserved.
           </p>
-          <p>
-            Price guides are estimates. Always confirm a pilot&apos;s licence and insurance before
-            a flight.
-          </p>
+          <p className="sm:max-w-md sm:text-right">{FOOTER_CHECK_NOTE}</p>
         </div>
       </div>
     </footer>

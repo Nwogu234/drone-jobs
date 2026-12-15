@@ -5,6 +5,8 @@ import { SITE } from "@/config/site";
 import CursorDrone from "@/components/CursorDrone";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import FooterSwitch from "@/components/home/FooterSwitch";
+import HomeFooter from "@/components/home/HomeFooter";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -49,7 +51,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col font-sans">
         <SiteHeader />
         <main className="flex-1">{children}</main>
-        <SiteFooter />
+        <FooterSwitch home={<HomeFooter />}>
+          <SiteFooter />
+        </FooterSwitch>
         <CursorDrone />
         {/* Vercel Web Analytics: counts visitors, pages and referrers (no cookies). */}
         <Analytics />

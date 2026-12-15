@@ -2,6 +2,7 @@ import Link from "next/link";
 import MobileMenu from "@/components/MobileMenu";
 import QuoteLink from "@/components/QuoteLink";
 import { MARKET_LIST, totalCityCount } from "@/config/markets";
+import { HOME_SECTIONS } from "@/config/home";
 import { SITE } from "@/config/site";
 
 function Logo() {
@@ -33,7 +34,7 @@ export default function SiteHeader() {
             Dispatch desk open · briefs accepted 24/7
           </p>
           <p className="readout text-[11px] text-slate-500">
-            {MARKET_LIST.length} countries · {totalCityCount()} cities · 0% commission
+            {MARKET_LIST.length} countries · {totalCityCount()} cities
           </p>
         </div>
       </div>
@@ -41,27 +42,24 @@ export default function SiteHeader() {
         <Link href="/" aria-label={`${SITE.name} home`} className="flex min-h-[44px] items-center">
           <Logo />
         </Link>
-        <MobileMenu />
-        <nav className="hidden items-center gap-2 text-sm sm:flex" aria-label="Main">
-          <Link
-            href="/pilots"
-            className="rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white"
-          >
-            Find Pilots
-          </Link>
-          <Link
-            href="/join"
-            className="rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white"
-          >
-            For Pilots
-          </Link>
+        <nav className="flex items-center gap-1 text-sm" aria-label="Main">
+          {HOME_SECTIONS.map((section) => (
+            <Link
+              key={section.id}
+              href={`/#${section.id}`}
+              className="hidden rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white lg:block"
+            >
+              {section.label}
+            </Link>
+          ))}
           <Link
             href="/account"
-            className="rounded-lg px-3 py-2 font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white"
+            className="hidden rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-800/70 hover:text-white lg:block"
           >
-            My Quotes
+            My quotes
           </Link>
-          <QuoteLink className="btn-primary !px-4 !py-2">Get Quotes</QuoteLink>
+          <QuoteLink className="btn-primary ml-2 hidden !px-4 !py-2 sm:inline-flex">Post a brief free</QuoteLink>
+          <MobileMenu />
         </nav>
       </div>
     </header>
