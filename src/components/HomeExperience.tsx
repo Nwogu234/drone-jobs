@@ -89,58 +89,12 @@ export default function HomeExperience() {
         {/* First screen on a phone: headline, one line, one button. */}
         <div className="lg:col-start-1 lg:row-start-1">
           <p className="eyebrow hidden sm:block">Commercial drone inspection &amp; aerial capture</p>
-          <h1 className="text-[2.125rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-4 sm:text-5xl">
-            {otherName ? (
-              <>
-                <span className="sm:hidden">
-                  Quotes from
-                  <br />
-                  licensed, insured
-                  <br />
-                  drone pilots
-                  <br />
-                  <span className="text-brand-400">in {otherName}</span>
-                </span>
-                <span className="hidden sm:inline">
-                  Get Quotes from Licensed, Insured Drone Pilots{" "}
-                  <span className="text-brand-400">in {otherName}</span>
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="sm:hidden">
-                  Up to 3 quotes
-                  <br />
-                  from licensed,
-                  <br />
-                  insured drone pilots
-                  <br />
-                  <span className="text-brand-400">often in 30 minutes</span>
-                </span>
-                <span className="hidden sm:inline">
-                  Get up to 3 Quotes from Licensed, Insured Local Drone Pilots,{" "}
-                  <span className="text-brand-400">Often in 30 Minutes</span>
-                </span>
-              </>
-            )}
+          <h1 className="text-[2.25rem] font-extrabold leading-[1.08] tracking-tight text-white sm:mt-4 sm:text-5xl">
+            Need a view from the <span className="text-brand-400">sky?</span>
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-slate-300 sm:hidden">
-            Local pilots quote you directly. You pay the pilot, not us.
-          </p>
-          <p className="mt-5 hidden max-w-xl text-lg leading-relaxed text-slate-300 sm:block">
-            {otherName ? (
-              <>
-                Post one brief. We do not match automatically in {otherName} yet, so we check our
-                network for a licensed, insured pilot who is nearby or can travel to your site.
-                You pay the pilot, not us.
-              </>
-            ) : (
-              <>
-                Post one brief. We match it to {market.regulatorShort} licensed pilots who cover
-                your site in {market.nameInSentence}. They quote you directly, and you pay the
-                pilot, not us.
-              </>
-            )}
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:mt-5 sm:text-lg">
+            Licensed, insured pilots near you, for roofs, weddings, sites, land and filming. Post
+            your brief free{otherName ? "." : " and pilots often reply within about 30 minutes."}
           </p>
           <div className="mt-5 hidden flex-wrap items-center gap-x-6 gap-y-2 sm:flex">
             <Link
