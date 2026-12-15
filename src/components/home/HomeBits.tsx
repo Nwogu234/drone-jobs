@@ -10,11 +10,10 @@ import { CORE_SERVICE_LIST, SERVICE_LIST, formatPriceRange } from "@/config/serv
 
 /** Trust strip under the hero: each line said once, here. */
 export function TrustStrip() {
-  const { country } = useHomeCountry();
   const items = [
     "Licensed pilots",
     "Insured for paid work",
-    ...(HOME_CLAIMS.ukWide && country === "uk" ? ["UK wide"] : []),
+    ...(HOME_CLAIMS.ukWide ? ["UK wide"] : []),
     ...(HOME_CLAIMS.replyTime ? ["Replies often in about 30 minutes"] : []),
   ];
   return (

@@ -12,10 +12,10 @@
  * hero, trust strip and FAQ pick it up.
  */
 export const HOME_CLAIMS = {
-  /** "UK wide" in the trust strip, shown to UK visitors only. */
-  ukWide: false,
+  /** "UK wide" in the trust strip. */
+  ukWide: true,
   /** "Pilots often reply within about 30 minutes" in the hero, trust strip and FAQ. */
-  replyTime: false,
+  replyTime: true,
 } as const;
 
 /** Photos: free Unsplash License photos, saved in public/photos. Credits in docs/photos.md. */
@@ -67,7 +67,7 @@ export const HOME_SERVICES = [
 export const HOME_STEPS = [
   { title: "Where", body: "Give the location." },
   { title: "When", body: "Say how soon." },
-  { title: "What", body: "Pick a category or describe the job." },
+  { title: "What", body: "Pick a category or describe the pilot." },
   { title: "Post", body: "Your brief goes to pilots near you." },
 ] as const;
 

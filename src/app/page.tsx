@@ -119,7 +119,7 @@ export default function HomePage() {
             ))}
           </ol>
           <p className="mt-6 text-base text-slate-200">
-            Prices arrive side by side. You choose, and pay the pilot directly.
+            Prices side by side, you choose, pay pilot directly.
           </p>
           <div data-hides-post-bar className="mt-5">
             <QuoteLink className="btn-primary w-full sm:w-auto">Post your brief free</QuoteLink>

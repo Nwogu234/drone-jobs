@@ -16,7 +16,6 @@ const LINKS = [
 
 /** The home page footer: one line of links, then the legal line. */
 export default function HomeFooter() {
-  const year = new Date().getFullYear();
   return (
     <footer className="border-t border-slate-800 bg-slate-950 pb-24 sm:pb-0">
       <div className="container-page flex flex-col gap-4 py-8 sm:flex-row sm:items-center sm:justify-between">
@@ -37,17 +36,7 @@ export default function HomeFooter() {
       </div>
       <div className="border-t border-slate-800/80">
         <div className="container-page flex flex-col gap-2 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            © {year} {SITE.legalName} ·{" "}
-            <Link href="/terms" className="hover:text-slate-300">
-              Terms
-            </Link>{" "}
-            ·{" "}
-            <Link href="/privacy" className="hover:text-slate-300">
-              Privacy and cookies
-            </Link>
-          </p>
-          <p className="sm:max-w-md sm:text-right">{FOOTER_CHECK_NOTE}</p>
+          <p>{FOOTER_CHECK_NOTE}</p>
         </div>
       </div>
     </footer>

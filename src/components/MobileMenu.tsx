@@ -8,7 +8,6 @@ import { HOME_SECTIONS } from "@/config/home";
 
 const LINKS = [
   ...HOME_SECTIONS.map((section) => ({ href: `/#${section.id}`, label: section.label, match: "" })),
-  { href: "/account", label: "My quotes", match: "/account" },
   { href: "/#quote", label: "Post a brief free", match: "" },
 ];
 

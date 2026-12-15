@@ -52,12 +52,6 @@ export default function SiteHeader() {
               {section.label}
             </Link>
           ))}
-          <Link
-            href="/account"
-            className="hidden rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-800/70 hover:text-white lg:block"
-          >
-            My quotes
-          </Link>
           <QuoteLink className="btn-primary ml-2 hidden !px-4 !py-2 sm:inline-flex">Post a brief free</QuoteLink>
           <MobileMenu />
         </nav>
