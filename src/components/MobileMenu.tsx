@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { quoteHref } from "@/components/QuoteLink";
+import { HOME_SECTIONS } from "@/config/home";
 
 const LINKS = [
-  { href: "/#quote", label: "Get quotes", match: "/" },
-  { href: "/pilots", label: "Find pilots", match: "/pilots" },
+  ...HOME_SECTIONS.map((section) => ({ href: `/#${section.id}`, label: section.label, match: "" })),
   { href: "/account", label: "My quotes", match: "/account" },
-  { href: "/join", label: "For pilots: claim a free spot", match: "/join" },
+  { href: "/#quote", label: "Post a brief free", match: "" },
 ];
 
 /** Phone navigation: one menu button, a full-width panel with 48px rows. */
@@ -31,7 +31,7 @@ export default function MobileMenu() {
   }, [open]);
 
   return (
-    <div className="sm:hidden">
+    <div className="lg:hidden">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -52,7 +52,7 @@ export default function MobileMenu() {
         >
           <ul>
             {LINKS.map((link) => {
-              const current = pathname === link.match;
+              const current = link.match !== "" && pathname === link.match;
               return (
                 <li key={link.href} className="border-t border-slate-800/80">
                   <Link

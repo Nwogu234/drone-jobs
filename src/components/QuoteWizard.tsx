@@ -6,6 +6,7 @@ import InstantBids from "@/components/InstantBids";
 import type { PublicBid } from "@/lib/types";
 import JobTicket from "@/components/JobTicket";
 import ServiceArt from "@/components/ServiceArt";
+import { HOME_CLAIMS } from "@/config/home";
 import { OTHER_COUNTRIES, getOtherCountry } from "@/config/countries";
 import { MARKET_LIST, MARKETS, type MarketCode } from "@/config/markets";
 import {
@@ -50,9 +51,13 @@ interface QuoteWizardProps {
   initialService?: ServiceSlug;
   /** Pre-filled city or postcode. */
   initialLocation?: string;
-  /** Step to open on. Defaults to the first step that is not pre-selected. */
+  /** Opens "Something else? Describe it", with any words the client has already written. */
+  initialCustomText?: string;
+  /** Step to open on. Defaults to the first step, where the job is. */
   initialStep?: 1 | 2 | 3 | 4;
   heading?: string;
+  /** Show the "Free for clients" line under the heading. Off where the page has just said it. */
+  showSubtitle?: boolean;
   id?: string;
 }
 
@@ -109,7 +114,12 @@ const WHEN_LABELS: Record<UrgencyValue, string> = {
   flexible: "Flexible",
 };
 
-const STEPS = ["Country", "Service", "Location", "Contact"] as const;
+/** The four steps, in the order a client thinks about a job: where, when, what, then post it. */
+const STEPS = ["Where", "When", "What", "Post"] as const;
+const STEP_WHERE = 1;
+const STEP_WHEN = 2;
+const STEP_WHAT = 3;
+const STEP_POST = 4;
 
 export default function QuoteWizard({
   country,
@@ -120,12 +130,13 @@ export default function QuoteWizard({
   onSiteChange,
   initialService,
   initialLocation,
+  initialCustomText,
   initialStep,
-  heading = "Get up to 3 quotes, often in 30 minutes",
+  heading = "Get up to 3 quotes",
+  showSubtitle = true,
   id = "quote",
 }: QuoteWizardProps) {
-  const defaultStep: 1 | 2 | 3 | 4 =
-    initialStep ?? (country && initialService ? 3 : country && !onCountryChange ? 2 : 1);
+  const defaultStep: 1 | 2 | 3 | 4 = initialStep ?? STEP_WHERE;
 
   const [step, setStep] = useState<number>(defaultStep);
   // One id per job request: a double click or a retry after a timeout saves the job once (F07).
@@ -141,8 +152,8 @@ export default function QuoteWizard({
   const [urgency, setUrgency] = useState<UrgencyValue>("this-week");
   const [details, setDetails] = useState("");
   // "Something else": the client describes a job that is not on the list.
-  const [customMode, setCustomMode] = useState(false);
-  const [customText, setCustomText] = useState("");
+  const [customMode, setCustomMode] = useState(initialCustomText !== undefined);
+  const [customText, setCustomText] = useState(initialCustomText?.trim() ?? "");
   const [customDraft, setCustomDraft] = useState<CustomDraft | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [name, setName] = useState("");
@@ -234,9 +245,20 @@ export default function QuoteWizard({
     [],
   );
 
+  // Opened past the first step with a site already typed (the home page hero):
+  // check it now, and go back to it if it cannot be found.
+  const openedPastWhere = useRef(defaultStep > STEP_WHERE && siteKey !== "");
+  useEffect(() => {
+    if (!openedPastWhere.current) return;
+    openedPastWhere.current = false;
+    void checkSite(siteKey, countryKey, siteQuery).then((check) => {
+      if (check.status === "missing") setStep(STEP_WHERE);
+    });
+  }, [checkSite, siteKey, countryKey, siteQuery]);
+
   // Suggest addresses as the visitor types.
   useEffect(() => {
-    if (step !== 3 || !countryKey || siteQuery.length < 3 || siteQuery === pickedText.current) {
+    if (step !== STEP_WHERE || !countryKey || siteQuery.length < 3 || siteQuery === pickedText.current) {
       setSuggestions([]);
       return;
     }
@@ -328,7 +350,7 @@ export default function QuoteWizard({
     onSiteChange?.(foundSite);
   }, [foundSite, onSiteChange]);
 
-  const showSuggestions = step === 3 && suggestOpen && suggestions.length > 0;
+  const showSuggestions = step === STEP_WHERE && suggestOpen && suggestions.length > 0;
 
   const countryLabel = isOther ? (otherCountry?.name ?? "your country") : market.name;
   const countryInSentence = isOther ? countryLabel : market.nameInSentence;
@@ -436,11 +458,11 @@ export default function QuoteWizard({
 
   async function goNext() {
     setError(null);
-    if (step === 1 && isOther && !otherCountry) {
+    if (step === STEP_WHERE && isOther && !otherCountry) {
       setError("Choose your country from the list.");
       return;
     }
-    if (step === 2 && customMode) {
+    if (step === STEP_WHAT && customMode) {
       const text = customText.trim();
       if (text.length < 12) {
         setError("Tell us a little more about what you need, in your own words.");
@@ -456,11 +478,11 @@ export default function QuoteWizard({
         return;
       }
     }
-    if (step === 2 && !customMode && !service) {
+    if (step === STEP_WHAT && !customMode && !service) {
       setError("Choose a service to continue.");
       return;
     }
-    if (step === 3) {
+    if (step === STEP_WHERE) {
       if (siteQuery.length < 2) {
         setError("Enter the city or postcode of the job site.");
         locationRef.current?.focus();
@@ -474,7 +496,7 @@ export default function QuoteWizard({
         return;
       }
     }
-    setStep((s) => Math.min(4, s + 1));
+    setStep((s) => Math.min(STEP_POST, s + 1));
   }
 
   function goBack() {
@@ -484,17 +506,17 @@ export default function QuoteWizard({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step < 4) {
+    if (step < STEP_POST) {
       void goNext();
       return;
     }
     if (isOther && !otherCountry) {
-      setStep(1);
+      setStep(STEP_WHERE);
       setError("Choose your country from the list.");
       return;
     }
     if (customMode ? !customDraft || details.trim().length < 12 : !service) {
-      setStep(2);
+      setStep(STEP_WHAT);
       setError(customMode ? "Describe the job you need." : "Choose the service you need.");
       return;
     }
@@ -534,8 +556,8 @@ export default function QuoteWizard({
         | { ok?: boolean; error?: string; field?: string; matched?: number; usedFallback?: boolean; handMatch?: boolean; reference?: string; confirmationSent?: boolean; bids?: PublicBid[] }
         | null;
       if (!response.ok || !data?.ok) {
-        if (data?.field === "location") setStep(3);
-        if (data?.field === "project_details") setStep(2);
+        if (data?.field === "location") setStep(STEP_WHERE);
+        if (data?.field === "project_details") setStep(STEP_WHAT);
         setError(data?.error ?? "That did not go through. Try again.");
         return;
       }
@@ -559,7 +581,7 @@ export default function QuoteWizard({
       label: "Service",
       value: customMode ? (customDraft?.title.trim() ?? "") : (selectedService?.shortName ?? ""),
     },
-    { label: "When", value: step >= 3 || result ? WHEN_LABELS[urgency] : "" },
+    { label: "When", value: step > STEP_WHEN || result ? WHEN_LABELS[urgency] : "" },
     {
       label: "Site",
       value: location.trim() ? `${location.trim()}, ${countryLabel}` : isOther && !otherCountry ? "" : countryLabel,
@@ -589,7 +611,9 @@ export default function QuoteWizard({
         ? [
             "Brief sent.",
             `${pilotWord} notified near ${site}.`,
-            "First reply usually within 30 minutes in working hours. Pilots contact you directly.",
+            HOME_CLAIMS.replyTime
+              ? "First reply usually within 30 minutes in working hours. Pilots contact you directly."
+              : "Pilots contact you directly.",
           ]
         : result.matched > 0
           ? [
@@ -641,7 +665,7 @@ export default function QuoteWizard({
           className="btn-secondary mt-5"
           onClick={() => {
             setResult(null);
-            setStep(2);
+            setStep(STEP_WHAT);
             setDetails("");
           }}
         >
@@ -658,10 +682,12 @@ export default function QuoteWizard({
           <h2 className="text-xl font-bold text-white sm:text-2xl">
             {isOther ? `Request a quote in ${countryLabel}` : heading}
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Free for clients. No obligation.{" "}
-            {isOther ? "Licensed" : `${market.regulatorShort} licensed`}, insured pilots.
-          </p>
+          {showSubtitle && (
+            <p className="mt-1 text-sm text-slate-400">
+              Free for clients. No obligation.{" "}
+              {isOther ? "Licensed" : `${market.regulatorShort} licensed`}, insured pilots.
+            </p>
+          )}
         </div>
         <span className="badge shrink-0 border-slate-700 bg-slate-800 text-slate-300">
           Step {step} of 4
@@ -692,58 +718,202 @@ export default function QuoteWizard({
         })}
       </ol>
 
-      <div className={`mt-5 sm:mt-6 ${step === 1 ? "" : "sm:min-h-[17rem]"}`}>
-        {step === 1 && (
-          <fieldset>
-            <legend className="label">Where is the job?</legend>
-            <select
-              id={`${id}-country`}
-              aria-label="Country of the job"
-              className="input"
-              value={isOther ? otherCode : marketCode}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value in MARKETS) {
-                  chooseCountry(value as MarketCode);
-                } else {
-                  setIsOther(true);
-                  setOtherCode(value);
+      <div className="mt-5 sm:mt-6 sm:min-h-[17rem]">
+        {step === STEP_WHERE && (
+          <div className="space-y-4">
+            <div className="relative">
+              <label htmlFor={`${id}-location`} className="label">
+                Where is the job? Address or {isOther ? "postal code" : market.postalCodeLabel.toLowerCase()}
+              </label>
+              <input
+                id={`${id}-location`}
+                ref={locationRef}
+                className={`input ${siteCheck?.status === "missing" ? "!border-red-500/70" : ""}`}
+                value={location}
+                onChange={(e) => {
+                  setLocation(e.target.value);
+                  setSuggestOpen(true);
+                  setLocateNote(null);
                   setError(null);
+                }}
+                onFocus={() => setSuggestOpen(true)}
+                onBlur={() => {
+                  setSuggestOpen(false);
+                  if (siteKey && !siteCheck) void checkSite(siteKey, countryKey, siteQuery);
+                }}
+                onKeyDown={(e) => {
+                  if (!showSuggestions) return;
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const move = e.key === "ArrowDown" ? 1 : -1;
+                    setActiveSuggestion((i) => (i + move + suggestions.length) % suggestions.length);
+                  } else if (e.key === "Enter" && activeSuggestion >= 0) {
+                    e.preventDefault();
+                    pickSuggestion(suggestions[activeSuggestion]);
+                  } else if (e.key === "Escape") {
+                    setSuggestOpen(false);
+                  }
+                }}
+                role="combobox"
+                aria-expanded={showSuggestions}
+                aria-controls={`${id}-location-list`}
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  showSuggestions && activeSuggestion >= 0 ? `${id}-location-option-${activeSuggestion}` : undefined
                 }
-              }}
-            >
-              <optgroup label="Instant matching">
-                {MARKET_LIST.map((m) => (
-                  <option key={m.code} value={m.code}>
-                    {m.flag} {m.name}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Other countries: we check our network">
-                {OTHER_COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-            {isOther ? (
-              <div>
-                <p className="mt-3 text-xs text-slate-500">
-                  We do not match automatically here yet. Send your brief and we will look for a
-                  licensed, insured pilot who is nearby or can travel to you.
-                </p>
+                aria-invalid={siteCheck?.status === "missing" ? true : undefined}
+                aria-describedby={`${id}-location-status`}
+                placeholder={
+                  isOther
+                    ? "e.g. your city or postal code"
+                    : `e.g. ${market.cities[0].name} or ${market.postalCodePlaceholder.replace(/^e\.g\.\s*/, "")}`
+                }
+                autoComplete="off"
+                maxLength={160}
+              />
+              {showSuggestions && (
+                <ul
+                  id={`${id}-location-list`}
+                  role="listbox"
+                  aria-label="Suggested addresses"
+                  className="absolute inset-x-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl shadow-black/40"
+                >
+                  {suggestions.map((item, index) => (
+                    <li
+                      key={item.label}
+                      id={`${id}-location-option-${index}`}
+                      role="option"
+                      aria-selected={index === activeSuggestion}
+                      // Keep the field focused so the tap lands before the list closes.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pickSuggestion(item)}
+                      className={`flex min-h-[44px] cursor-pointer items-center px-3.5 py-2 text-sm text-slate-100 ${
+                        index === activeSuggestion ? "bg-brand-500/15" : "hover:bg-slate-800"
+                      }`}
+                    >
+                      {item.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={locateMe}
+                disabled={locating}
+                className="mt-1 flex min-h-[44px] items-center gap-2 text-sm font-medium text-brand-300 hover:text-brand-200 disabled:opacity-60"
+              >
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <circle cx="10" cy="10" r="5.2" />
+                  <circle cx="10" cy="10" r="1.4" fill="currentColor" stroke="none" />
+                  <path d="M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3" strokeLinecap="round" />
+                </svg>
+                {locating ? "Finding your location..." : "Use my current location"}
+              </button>
+              <div id={`${id}-location-status`} aria-live="polite" className="min-h-[1.5rem] text-sm leading-snug">
+                {locateNote ? (
+                  <p className="text-amber-200">{locateNote}</p>
+                ) : siteChecking ? (
+                  <p className="flex items-center gap-2 text-slate-400">
+                    <span className="dj-blink h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden="true" />
+                    Checking the site...
+                  </p>
+                ) : siteCheck?.status === "found" ? (
+                  <p className="flex items-start gap-2 text-emerald-300">
+                    <span aria-hidden="true">✓</span>
+                    <span>
+                      Site found: <span className="text-slate-100">{siteCheck.site.label}</span>
+                    </span>
+                  </p>
+                ) : siteCheck?.status === "missing" ? (
+                  <p role="alert" className="text-red-300">
+                    {siteCheck.message}
+                  </p>
+                ) : siteCheck?.status === "unplaced" ? (
+                  <p className="text-amber-200">{siteCheck.message}</p>
+                ) : null}
               </div>
-            ) : (
-              <p className="mt-3 text-xs text-slate-500">
-                Pilots in {market.nameInSentence} give their {market.regulator} details and confirm
-                {" "}{market.insurance} cover when they join. Pro Verified pilots have their documents checked by our team.
-              </p>
-            )}
-          </fieldset>
+            </div>
+              <fieldset>
+                <legend className="label">Country</legend>
+                <select
+                  id={`${id}-country`}
+                  aria-label="Country of the job"
+                  className="input"
+                  value={isOther ? otherCode : marketCode}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value in MARKETS) {
+                      chooseCountry(value as MarketCode);
+                    } else {
+                      setIsOther(true);
+                      setOtherCode(value);
+                      setError(null);
+                    }
+                  }}
+                >
+                  <optgroup label="Instant matching">
+                    {MARKET_LIST.map((m) => (
+                      <option key={m.code} value={m.code}>
+                        {m.flag} {m.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Other countries: we check our network">
+                    {OTHER_COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                {isOther ? (
+                  <div>
+                    <p className="mt-3 text-xs text-slate-500">
+                      We do not match automatically here yet. Send your brief and we will look for a
+                      licensed, insured pilot who is nearby or can travel to you.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Pilots in {market.nameInSentence} give their {market.regulator} details and confirm
+                    {" "}{market.insurance} cover when they join. Pro Verified pilots have their documents checked by our team.
+                  </p>
+                )}
+              </fieldset>
+          </div>
         )}
 
-        {step === 2 && (
+        {step === STEP_WHEN && (
+          <div>
+            <fieldset>
+              <legend className="label">When do you need it?</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {URGENCY_OPTIONS.map((option) => (
+                  <label
+                    key={option.value}
+                    className={`flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition ${
+                      urgency === option.value
+                        ? "border-brand-400 bg-brand-500/10 text-white"
+                        : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-urgency`}
+                      value={option.value}
+                      checked={urgency === option.value}
+                      onChange={() => setUrgency(option.value)}
+                      className="h-4 w-4 accent-cyan-400"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        )}
+
+        {step === STEP_WHAT && (
           <fieldset>
             <legend className="label">
               What do you need in {countryInSentence}?
@@ -868,166 +1038,25 @@ export default function QuoteWizard({
                 {selectedService.typicalTurnaround}. Your quotes will be exact.
               </p>
             )}
+            {!customMode && (
+              <div className="mt-4">
+                  <label htmlFor={`${id}-details`} className="label">
+                    Project details <span className="text-slate-500">(optional)</span>
+                  </label>
+                  <textarea
+                    id={`${id}-details`}
+                    className="input min-h-[5rem]"
+                    value={details}
+                    onChange={(e) => setDetails(e.target.value)}
+                    placeholder="Site size, building height, access, the outputs you need..."
+                    maxLength={2000}
+                  />
+              </div>
+            )}
           </fieldset>
         )}
 
-        {step === 3 && (
-          <div className="space-y-4">
-            <div className="relative">
-              <label htmlFor={`${id}-location`} className="label">
-                Address or {isOther ? "postal code" : market.postalCodeLabel.toLowerCase()} of the
-                job site
-              </label>
-              <input
-                id={`${id}-location`}
-                ref={locationRef}
-                className={`input ${siteCheck?.status === "missing" ? "!border-red-500/70" : ""}`}
-                value={location}
-                onChange={(e) => {
-                  setLocation(e.target.value);
-                  setSuggestOpen(true);
-                  setLocateNote(null);
-                  setError(null);
-                }}
-                onFocus={() => setSuggestOpen(true)}
-                onBlur={() => {
-                  setSuggestOpen(false);
-                  if (siteKey && !siteCheck) void checkSite(siteKey, countryKey, siteQuery);
-                }}
-                onKeyDown={(e) => {
-                  if (!showSuggestions) return;
-                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                    e.preventDefault();
-                    const move = e.key === "ArrowDown" ? 1 : -1;
-                    setActiveSuggestion((i) => (i + move + suggestions.length) % suggestions.length);
-                  } else if (e.key === "Enter" && activeSuggestion >= 0) {
-                    e.preventDefault();
-                    pickSuggestion(suggestions[activeSuggestion]);
-                  } else if (e.key === "Escape") {
-                    setSuggestOpen(false);
-                  }
-                }}
-                role="combobox"
-                aria-expanded={showSuggestions}
-                aria-controls={`${id}-location-list`}
-                aria-autocomplete="list"
-                aria-activedescendant={
-                  showSuggestions && activeSuggestion >= 0 ? `${id}-location-option-${activeSuggestion}` : undefined
-                }
-                aria-invalid={siteCheck?.status === "missing" ? true : undefined}
-                aria-describedby={`${id}-location-status`}
-                placeholder={
-                  isOther
-                    ? "e.g. your city or postal code"
-                    : `e.g. ${market.cities[0].name} or ${market.postalCodePlaceholder.replace(/^e\.g\.\s*/, "")}`
-                }
-                autoComplete="off"
-                maxLength={160}
-              />
-              {showSuggestions && (
-                <ul
-                  id={`${id}-location-list`}
-                  role="listbox"
-                  aria-label="Suggested addresses"
-                  className="absolute inset-x-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl shadow-black/40"
-                >
-                  {suggestions.map((item, index) => (
-                    <li
-                      key={item.label}
-                      id={`${id}-location-option-${index}`}
-                      role="option"
-                      aria-selected={index === activeSuggestion}
-                      // Keep the field focused so the tap lands before the list closes.
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => pickSuggestion(item)}
-                      className={`flex min-h-[44px] cursor-pointer items-center px-3.5 py-2 text-sm text-slate-100 ${
-                        index === activeSuggestion ? "bg-brand-500/15" : "hover:bg-slate-800"
-                      }`}
-                    >
-                      {item.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button
-                type="button"
-                onClick={locateMe}
-                disabled={locating}
-                className="mt-1 flex min-h-[44px] items-center gap-2 text-sm font-medium text-brand-300 hover:text-brand-200 disabled:opacity-60"
-              >
-                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                  <circle cx="10" cy="10" r="5.2" />
-                  <circle cx="10" cy="10" r="1.4" fill="currentColor" stroke="none" />
-                  <path d="M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3" strokeLinecap="round" />
-                </svg>
-                {locating ? "Finding your location..." : "Use my current location"}
-              </button>
-              <div id={`${id}-location-status`} aria-live="polite" className="min-h-[1.5rem] text-sm leading-snug">
-                {locateNote ? (
-                  <p className="text-amber-200">{locateNote}</p>
-                ) : siteChecking ? (
-                  <p className="flex items-center gap-2 text-slate-400">
-                    <span className="dj-blink h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden="true" />
-                    Checking the site...
-                  </p>
-                ) : siteCheck?.status === "found" ? (
-                  <p className="flex items-start gap-2 text-emerald-300">
-                    <span aria-hidden="true">✓</span>
-                    <span>
-                      Site found: <span className="text-slate-100">{siteCheck.site.label}</span>
-                    </span>
-                  </p>
-                ) : siteCheck?.status === "missing" ? (
-                  <p role="alert" className="text-red-300">
-                    {siteCheck.message}
-                  </p>
-                ) : siteCheck?.status === "unplaced" ? (
-                  <p className="text-amber-200">{siteCheck.message}</p>
-                ) : null}
-              </div>
-            </div>
-            <fieldset>
-              <legend className="label">How soon do you need it?</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {URGENCY_OPTIONS.map((option) => (
-                  <label
-                    key={option.value}
-                    className={`flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition ${
-                      urgency === option.value
-                        ? "border-brand-400 bg-brand-500/10 text-white"
-                        : "border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`${id}-urgency`}
-                      value={option.value}
-                      checked={urgency === option.value}
-                      onChange={() => setUrgency(option.value)}
-                      className="h-4 w-4 accent-cyan-400"
-                    />
-                    {option.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div>
-              <label htmlFor={`${id}-details`} className="label">
-                Project details {!customMode && <span className="text-slate-500">(optional)</span>}
-              </label>
-              <textarea
-                id={`${id}-details`}
-                className="input min-h-[5rem]"
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                placeholder="Site size, building height, access, the outputs you need..."
-                maxLength={2000}
-              />
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
+        {step === STEP_POST && (
           <div className="space-y-4">
             <div>
               <label htmlFor={`${id}-name`} className="label">
@@ -1091,8 +1120,8 @@ export default function QuoteWizard({
             <p className="text-xs leading-relaxed text-slate-500">
               What happens next: your brief goes to licensed pilots near the site straight away, and
               you get a confirmation email. Your name, email and phone go only to the pilots who
-              quote you, so they can contact you. First replies often come within 30 minutes in
-              working hours.
+              quote you, so they can contact you.
+              {HOME_CLAIMS.replyTime ? " First replies often come within 30 minutes in working hours." : ""}
             </p>
           </div>
         )}
@@ -1114,19 +1143,19 @@ export default function QuoteWizard({
         ) : (
           <span className="hidden sm:block" />
         )}
-        {step < 4 ? (
+        {step < STEP_POST ? (
           <button
             key="next"
             type="button"
             onClick={() => void goNext()}
             className="btn-primary"
-            disabled={(step === 3 && siteChecking) || drafting}
+            disabled={(step === STEP_WHERE && siteChecking) || drafting}
           >
-            {step === 3 && siteChecking
+            {step === STEP_WHERE && siteChecking
               ? "Checking site..."
               : drafting
                 ? "Writing your brief..."
-                : step === 2 && customMode && (!customDraft || customDraft.from !== customText.trim())
+                : step === STEP_WHAT && customMode && (!customDraft || customDraft.from !== customText.trim())
                   ? "Write my brief"
                   : "Continue"}
           </button>
@@ -1136,7 +1165,7 @@ export default function QuoteWizard({
           </button>
         )}
       </div>
-      {step === 4 && (
+      {step === STEP_POST && (
         <p className="mt-3 text-xs text-slate-500">
           By sending, you agree to our <a href="/terms" className="underline">Terms</a> and we share your brief with matching pilots as
           explained in our <a href="/privacy" className="underline">Privacy Policy</a>.

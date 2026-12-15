@@ -1,40 +1,32 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import FoundingBanner from "@/components/FoundingBanner";
-import HomeExperience from "@/components/HomeExperience";
+import FaqList from "@/components/FaqList";
 import JsonLd from "@/components/JsonLd";
-import { TourButton } from "@/components/guide/SiteTour";
-import ServiceArt from "@/components/ServiceArt";
-import { MARKET_LIST, totalCityCount } from "@/config/markets";
-import { CORE_SERVICE_LIST, MORE_SERVICE_LIST, SERVICE_LIST } from "@/config/services";
+import QuoteLink from "@/components/QuoteLink";
+import { PriceTable, ShareLink, StickyPostBar, TrustStrip } from "@/components/home/HomeBits";
+import { HomeCountryProvider } from "@/components/home/HomeCountry";
+import HomeHero from "@/components/home/HomeHero";
+import { HOME_FAQ, HOME_PHOTOS, HOME_SERVICES, HOME_STEPS } from "@/config/home";
+import { MARKET_LIST } from "@/config/markets";
+import { SERVICE_LIST } from "@/config/services";
 import { SITE, absoluteUrl } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: { absolute: `${SITE.name} | ${SITE.tagline}` },
-  description: SITE.description,
+  title: { absolute: `${SITE.name} | Licensed, insured drone pilots near you` },
+  description:
+    "Do you need a drone? Post your brief free and licensed, insured pilots near you send prices for roofs, weddings, sites, land and filming. Pay your pilot directly.",
   alternates: { canonical: "/" },
 };
 
-const HOW_IT_WORKS = [
-  {
-    title: "Send one brief",
-    body: "Service, site and timing. About a minute. It builds your job ticket as you go.",
-  },
-  {
-    title: "We dispatch it",
-    body: "It goes to licensed, insured pilots whose range covers your site. If none do, the nearest get it.",
-  },
-  {
-    title: "Pilots quote you direct",
-    body: "Compare the quotes, pick one, pay the pilot. We take 0% commission.",
-  },
-];
-
+/**
+ * The home page, in the order a client's questions come:
+ * can you help (hero), with what (services), how (steps), for how much (prices),
+ * who flies (pilots), what if I'm unsure (decision, FAQ), then one last call to act.
+ */
 export default function HomePage() {
-  const cityCount = totalCityCount();
-
   return (
-    <>
+    <HomeCountryProvider>
       <JsonLd
         data={[
           {
@@ -55,179 +47,179 @@ export default function HomePage() {
             url: absoluteUrl("/"),
             publisher: { "@id": `${absoluteUrl("/")}#organization` },
           },
+          {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "@id": `${absoluteUrl("/")}#faq`,
+            mainEntity: HOME_FAQ.map((faq) => ({
+              "@type": "Question",
+              name: faq.question,
+              acceptedAnswer: { "@type": "Answer", text: faq.answer },
+            })),
+          },
         ]}
       />
 
-      <HomeExperience />
+      <div data-hides-post-bar>
+        <HomeHero />
+      </div>
 
-      <section className="container-page section-pad">
-        <div data-guide="how">
-        <p className="eyebrow">How it works</p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h2 className="section-title">From brief to booked pilot in three steps</h2>
-          <TourButton id="home" className="text-slate-400">
-            Show me around the page
-          </TourButton>
+      <div className="border-b border-slate-800 bg-slate-950 py-4">
+        <div className="container-page">
+          <TrustStrip />
         </div>
-        <ol className="mt-8 grid gap-5 md:grid-cols-3">
-          {HOW_IT_WORKS.map((item, index) => (
-            <li key={item.title} className="card p-6">
-              <span className="readout text-sm font-semibold text-brand-300">
-                Step {String(index + 1).padStart(2, "0")}
-              </span>
-              <h3 className="mt-4 text-lg font-semibold text-white">{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">{item.body}</p>
+      </div>
+
+      {/* Services: what a drone can do for him. */}
+      <section id="services" className="container-page scroll-mt-24 py-12 sm:py-16">
+        <h2 className="section-title">Services</h2>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {HOME_SERVICES.map((item) => (
+            <li key={item.title} className="card overflow-hidden">
+              <div className="relative aspect-[16/10]">
+                <Image
+                  src={item.photo.src}
+                  alt={item.photo.alt}
+                  fill
+                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+                  className="object-cover"
+                />
+              </div>
+              <div className="p-4 sm:p-5">
+                <h3 className="text-lg font-semibold text-white">
+                  <Link href={item.service ? `/services/${item.service}` : "/services"} className="hover:text-brand-300">
+                    {item.title}
+                  </Link>
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{item.body}</p>
+              </div>
             </li>
           ))}
-        </ol>
-        </div>
+        </ul>
+        <Link href="/services" className="prose-link tap mt-4 inline-block text-sm">
+          See all {SERVICE_LIST.length} services
+        </Link>
       </section>
 
-      <section className="container-page section-pad">
-        <p className="eyebrow">Services</p>
-        <h2 className="section-title mt-2">Commercial drone services you can book</h2>
-        <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-          {CORE_SERVICE_LIST.map((service) => (
-            <article key={service.slug} className="card flex flex-col overflow-hidden p-4 sm:p-0">
-              <ServiceArt
-                slug={service.slug}
-                className="hidden aspect-[16/9] w-full border-b border-slate-800 sm:block"
-              />
-              <div className="flex items-center gap-3 sm:block sm:px-6 sm:pt-5">
-                <ServiceArt slug={service.slug} className="h-12 w-16 shrink-0 rounded-lg sm:hidden" />
-                <h3 className="text-base font-semibold text-white sm:text-lg">
-                  <span className="sm:hidden">{service.shortName}</span>
-                  <span className="hidden sm:inline">{service.name}</span>
-                </h3>
-              </div>
-              <p className="mt-2 hidden flex-1 px-6 text-sm leading-relaxed text-slate-400 sm:block">
-                {service.summary}
-              </p>
-              <p className="mt-2 text-sm text-slate-400 sm:mt-4 sm:px-6 sm:text-xs sm:text-slate-500">
-                {service.typicalTurnaround}
-              </p>
-              <Link
-                href={`/services/${service.slug}`}
-                className="prose-link tap text-sm sm:mt-3 sm:block sm:px-6 sm:pb-6"
-              >
-                {service.shortName} pricing guide
-              </Link>
-            </article>
-          ))}
-        </div>
-        <div className="card mt-4 p-5 sm:mt-6">
-          <h3 className="font-semibold text-white">Plus {MORE_SERVICE_LIST.length} more drone services</h3>
-          <ul className="mt-3 flex flex-wrap gap-2 text-sm">
-            {MORE_SERVICE_LIST.map((service) => (
-              <li key={service.slug}>
-                <Link
-                  href={`/services/${service.slug}`}
-                  className="inline-flex min-h-[36px] items-center rounded-lg border border-slate-700 px-3 text-slate-300 hover:border-brand-500/60 hover:text-white"
-                >
-                  {service.shortName}
-                </Link>
+      {/* How it works: the four steps of the form, in the same order. */}
+      <section id="how" className="scroll-mt-24 border-y border-slate-800 bg-slate-900/40">
+        <div className="container-page py-12 sm:py-16">
+          <h2 className="section-title">How it works</h2>
+          <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+            {HOME_STEPS.map((step, index) => (
+              <li key={step.title} className="flex gap-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 sm:block sm:p-5">
+                <span className="readout flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand-400/50 text-sm font-semibold text-brand-300">
+                  {index + 1}
+                </span>
+                <div className="sm:mt-4">
+                  <h3 className="text-lg font-semibold text-white">{step.title}</h3>
+                  <p className="mt-0.5 text-sm text-slate-300">{step.body}</p>
+                </div>
               </li>
             ))}
-          </ul>
-          <Link href="/services" className="prose-link tap mt-3 inline-block text-sm">
-            See all {SERVICE_LIST.length} services
-          </Link>
+          </ol>
+          <p className="mt-6 text-base text-slate-200">
+            Prices arrive side by side. You choose, and pay the pilot directly.
+          </p>
+          <div data-hides-post-bar className="mt-5">
+            <QuoteLink className="btn-primary w-full sm:w-auto">Post your brief free</QuoteLink>
+          </div>
         </div>
       </section>
 
-      {/* Pilot recruitment sits after the client's story, so a client reads one flow first. */}
-      <section className="container-page section-pad">
-        <FoundingBanner />
+      {/* Prices: real price guides for his country. */}
+      <section id="prices" className="container-page scroll-mt-24 py-12 sm:py-16">
+        <div className="max-w-2xl">
+          <h2 className="section-title">Prices</h2>
+          <PriceTable />
+        </div>
       </section>
 
-      <section className="container-page section-pad" id="countries">
-        <p className="eyebrow">Country directory</p>
-        <h2 className="section-title mt-2">
-          Licensed drone pilots in {MARKET_LIST.length} countries and {cityCount} cities
-        </h2>
-        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-800 sm:hidden">
-          {MARKET_LIST.map((market) => (
-            <details key={market.code} className="group border-b border-slate-800 bg-slate-900/70 last:border-b-0">
-              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-4 text-base font-semibold text-white">
-                <span>
-                  <span aria-hidden="true">{market.flag}</span> {market.name}
-                </span>
-                <span className="text-brand-300 transition group-open:rotate-45" aria-hidden="true">
-                  +
-                </span>
-              </summary>
-              <ul className="grid grid-cols-2 gap-x-3 px-4 pb-3">
-                <li className="col-span-2">
-                  <Link href={`/${market.code}`} className="flex min-h-[44px] items-center text-sm font-medium text-brand-300">
-                    All drone pilots in {market.name} →
+      {/* Pilots: why licensed matters, and how pilots are checked. */}
+      <section id="pilots" className="scroll-mt-24 border-y border-slate-800 bg-slate-900/40">
+        <div className="container-page grid gap-8 py-12 sm:py-16 lg:grid-cols-2 lg:items-center lg:gap-12">
+          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-slate-800 lg:order-2 lg:aspect-[4/3]">
+            <Image
+              src={HOME_PHOTOS.estate.src}
+              alt={HOME_PHOTOS.estate.alt}
+              fill
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="object-cover"
+            />
+          </div>
+          <div>
+            <h2 className="section-title">Why licensed</h2>
+            <p className="mt-4 text-lg leading-relaxed text-slate-200">
+              Anyone can buy a drone. Flying one for paid work, legally, insured, with permission
+              and a plan for the weather, is a different thing. That&apos;s who you&apos;re choosing
+              from here.
+            </p>
+            <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 sm:p-5">
+              <h3 className="font-semibold text-white">How pilots are checked</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                Every pilot gives their licence details and confirms their insurance when they
+                join. <span className="font-semibold text-emerald-300">Pro Verified</span> pilots
+                have also had their licence and insurance certificate checked by our team. For any
+                other pilot, ask to see both before the flight.
+              </p>
+            </div>
+            <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center">
+              <Link href="/pilots" className="btn-secondary">
+                Open the pilot roster
+              </Link>
+            </div>
+            <h3 className="mt-8 text-sm font-semibold text-slate-300">Pilots by country</h3>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {MARKET_LIST.map((market) => (
+                <li key={market.code}>
+                  <Link
+                    href={`/${market.code}`}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-sm text-slate-300 hover:border-brand-500/60 hover:text-white"
+                  >
+                    <span aria-hidden="true">{market.flag}</span> {market.name}
                   </Link>
                 </li>
-                {market.cities.map((city) => (
-                  <li key={city.slug}>
-                    <Link
-                      href={`/${market.code}/${city.slug}`}
-                      className="flex min-h-[44px] items-center text-sm text-slate-300"
-                    >
-                      {city.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
-        </div>
-        <div className="mt-8 hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-4">
-          {MARKET_LIST.map((market) => (
-            <article key={market.code} className="card flex flex-col overflow-hidden">
-              <p className="panel-head">
-                <span>{market.regulatorShort}</span>
-                <span className="text-slate-500">{market.cities.length} cities</span>
-              </p>
-              <div className="flex flex-1 flex-col p-5">
-              <Link href={`/${market.code}`} className="group">
-                <span className="text-3xl" aria-hidden="true">
-                  {market.flag}
-                </span>
-                <h3 className="mt-2 text-lg font-semibold text-white group-hover:text-brand-300">
-                  {market.name}
-                </h3>
-              </Link>
-              <p className="mt-1 text-xs text-slate-400">{market.regulator}</p>
-              <ul className="mt-3 flex flex-1 flex-wrap content-start gap-1.5">
-                {market.cities.map((city) => (
-                  <li key={city.slug}>
-                    <Link
-                      href={`/${market.code}/${city.slug}`}
-                      className="rounded-md border border-slate-800 bg-slate-950/50 px-2 py-0.5 text-xs text-slate-300 hover:border-brand-500/60 hover:text-white"
-                    >
-                      {city.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link href={`/${market.code}`} className="prose-link mt-4 text-sm">
-                Drone pilots in {market.name} →
-              </Link>
-              </div>
-            </article>
-          ))}
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
-      <section className="container-page pb-10 pt-4 sm:pb-16 sm:pt-6">
-        <div className="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div>
-            <p className="readout-label">Pilot roster</p>
-            <h2 className="mt-1 text-xl font-bold text-white">Prefer to pick a pilot yourself?</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Browse the public directory by country, service and licence tier.
-            </p>
-          </div>
-          <Link href="/pilots" className="btn-secondary shrink-0">
-            Open the pilot roster
-          </Link>
+      {/* The decision he is carrying, said once. */}
+      <section className="container-page py-12 sm:py-16">
+        <p className="mx-auto max-w-3xl text-xl leading-relaxed text-slate-200 sm:text-2xl sm:leading-relaxed">
+          Usually the hard part isn&apos;t wanting the view. It&apos;s who to trust, what it should
+          cost, and where to start. Say it once here and pilots near you reply with prices side by
+          side, so the choice is a calm one.
+        </p>
+      </section>
+
+      <section id="faq" className="container-page scroll-mt-24 pb-12 sm:pb-16">
+        <div className="max-w-3xl">
+          <h2 className="section-title">FAQ</h2>
+          <FaqList faqs={HOME_FAQ} />
         </div>
       </section>
-    </>
+
+      {/* Final call to act, on the last photo. */}
+      <section data-hides-post-bar className="relative isolate overflow-hidden border-t border-slate-800">
+        <Image src={HOME_PHOTOS.village.src} alt="" fill sizes="100vw" className="-z-20 object-cover" />
+        <div className="absolute inset-0 -z-10 bg-slate-950/75" aria-hidden="true" />
+        <div className="container-page py-16 text-center sm:py-24">
+          <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+            Do you need a drone?
+            <span className="mt-1 block text-brand-300">Need a view from the sky?</span>
+          </h2>
+          <QuoteLink className="btn-primary mt-8 w-full max-w-sm !min-h-[56px] !text-base">
+            Post your brief free
+          </QuoteLink>
+          <div className="mt-6">
+            <ShareLink />
+          </div>
+        </div>
+      </section>
+
+      <StickyPostBar />
+    </HomeCountryProvider>
   );
 }
