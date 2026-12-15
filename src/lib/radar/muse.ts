@@ -18,8 +18,15 @@ import { escapeHtml } from "@/lib/validation";
  * snippet is labelled as a snippet, never passed off as the full post.
  */
 
-/** Radar score a lead needs before it is even considered "High". */
-export const MUSE_MIN_CONFIDENCE = 80;
+/** Radar score for the "High" label. */
+export const MUSE_HIGH_CONFIDENCE = 80;
+/**
+ * Lowest radar score that is emailed (the radar's own keep line). Leads from 50
+ * to 79 go out as "Medium". Every lead must still pass the second hire-intent
+ * check. Lowered from 80 on 15 Dec 2026: web-search finds often have only a
+ * title (no post text), so the radar never scores them 80+, and none reached Muse.
+ */
+export const MUSE_MIN_CONFIDENCE = 50;
 /** Only leads the radar found in this many hours are sent, so old finds are never blasted. */
 export const MUSE_LOOKBACK_HOURS = 48;
 /** Most lead emails in one run. */
@@ -31,7 +38,22 @@ const NOT_STATED = "not stated";
 export type MuseLead = Pick<
   RadarLead,
   "id" | "found_at" | "source" | "url" | "author" | "title" | "body" | "posted_at" | "confidence" | "location" | "reason" | "status"
->;
+> & { external_id?: string | null };
+
+/** Where a "web" lead came from: Google Alerts ids are tags, web-search (Brave) ids are the result's link. */
+export function webOrigin(lead: Pick<MuseLead, "source" | "external_id">): "alerts" | "search" | null {
+  if (lead.source !== "web") return null;
+  return /^https?:\/\//.test(lead.external_id ?? "") ? "search" : "alerts";
+}
+
+/** Text a site shows to logged-out visitors instead of the post (Facebook's log-in page, cookie walls). */
+const NO_POST_TEXT =
+  /^(popular groups · find communities for you|log in or sign up|see posts, photos and more on facebook|you must log in|this content isn't available|we use cookies)/i;
+
+/** True when the stored text is a site's log-in or cookie page, not the post. */
+export function isPageBoilerplate(body: string): boolean {
+  return NO_POST_TEXT.test(body.trim());
+}
 
 /** The mailbox Muse reads, or null when the feature is switched off. */
 export function museAddress(): string | null {
@@ -110,12 +132,24 @@ function formatUtc(iso: string): string {
 }
 
 /** When it was posted: the real time where the source gives one, otherwise says so. */
-export function postedAtFor(lead: Pick<MuseLead, "source" | "posted_at">): string {
+export function postedAtFor(lead: Pick<MuseLead, "source" | "posted_at" | "external_id">): string {
   if ((lead.source === "reddit" || lead.source === "bluesky") && lead.posted_at) return formatUtc(lead.posted_at);
-  if (lead.source === "web" && lead.posted_at) {
+  const origin = webOrigin(lead);
+  if (origin === "alerts" && lead.posted_at) {
     return `not known (Google Alerts reported it ${formatUtc(lead.posted_at)}; the post itself may be older)`;
   }
+  if (origin === "search" && lead.posted_at) {
+    return `about ${formatUtc(lead.posted_at)} (the search engine's estimate; confirm on the post)`;
+  }
+  if (origin === "search") {
+    return "NOT KNOWN: the web search gave no date, so this post may be weeks, months or years old. Check the date first";
+  }
   return "not known";
+}
+
+/** True when nobody knows roughly when the post was made, so it may be very old. */
+export function dateUnknown(lead: Pick<MuseLead, "source" | "posted_at" | "external_id">): boolean {
+  return webOrigin(lead) === "search" && !lead.posted_at;
 }
 
 const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", middot: "·", hellip: "…", ndash: "–", mdash: "—" };
@@ -141,10 +175,28 @@ export function repliesFor(lead: Pick<MuseLead, "source" | "body">): string {
 }
 
 /** The post text. A Google Alerts snippet is labelled as a snippet, never passed off as the full post. */
-export function postTextFor(lead: Pick<MuseLead, "source" | "title" | "body">): string {
+export function postTextFor(lead: Pick<MuseLead, "source" | "title" | "body" | "external_id" | "url">): string {
+  if (lead.source === "web" && isPageBoilerplate(lead.body)) {
+    return [
+      "NO POST TEXT. The web search result only gave the page title; the page text it returned is the site's log-in page, not the post. Open the post link for the real text.",
+      lead.title ? `Search result title, word for word: "${decodeLeftovers(lead.title)}"` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (webOrigin(lead) === "search") {
+    return [
+      "FULL POST TEXT NOT AVAILABLE. The radar only receives the web search result, not the post itself. Below is exactly what the search showed, word for word. Open the post link for the real text.",
+      lead.title ? `Search result title: "${decodeLeftovers(lead.title)}"` : null,
+      `Search snippet: "${decodeLeftovers(lead.body)}"`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   if (lead.source === "web") {
+    const facebook = /facebook\.com/i.test(lead.url ?? "") ? " (Facebook groups need a login to read)" : "";
     const lines = [
-      "FULL POST TEXT NOT AVAILABLE. The radar only receives Google Alerts' search result, not the post itself (Facebook groups need a login to read). Below is exactly what Google showed, word for word. Open the post link for the real text.",
+      `FULL POST TEXT NOT AVAILABLE. The radar only receives Google Alerts' search result, not the post itself${facebook}. Below is exactly what Google showed, word for word. Open the post link for the real text.`,
       lead.title ? `Google result title: "${decodeLeftovers(lead.title)}"` : null,
       `Google snippet: "${decodeLeftovers(lead.body)}"`,
     ];
@@ -246,7 +298,8 @@ export function statedOnly(quote: string, text: string): string {
 }
 
 function leadText(lead: Pick<MuseLead, "title" | "body">): string {
-  return decodeLeftovers([lead.title, lead.body].filter(Boolean).join("\n"));
+  const body = isPageBoilerplate(lead.body) ? "" : lead.body;
+  return decodeLeftovers([lead.title, body].filter(Boolean).join("\n"));
 }
 
 let client: Anthropic | null = null;
@@ -277,7 +330,12 @@ export function toMuseCheck(raw: Record<string, unknown>, lead: Pick<MuseLead, "
 async function checkLead(lead: MuseLead): Promise<MuseCheck | null> {
   const anthropic = getClient();
   if (!anthropic) return null;
-  const kind = lead.source === "web" ? "Search engine title and snippet only (not the full post)" : "Post text";
+  const kind =
+    lead.source === "web"
+      ? isPageBoilerplate(lead.body)
+        ? "Search engine result title only (the page text was a log-in page, so judge the title)"
+        : "Search engine title and snippet only (not the full post)"
+      : "Post text";
   const response = await anthropic.messages.create({
     model: MODEL,
     max_tokens: 3000,
@@ -322,7 +380,11 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMe
     ["Contact preference stated in post", check.contact],
     [
       "Radar confidence",
-      `High (score ${lead.confidence}/100; High means ${MUSE_MIN_CONFIDENCE}+ and it passed a second check for clear hire intent)`,
+      lead.confidence >= MUSE_HIGH_CONFIDENCE
+        ? `High (score ${lead.confidence}/100; High means ${MUSE_HIGH_CONFIDENCE}+ and it passed a second check for clear hire intent)`
+        : `Medium (score ${lead.confidence}/100; passed the second check for clear hire intent, but the radar is less sure${
+            isPageBoilerplate(lead.body) ? ": it only had the title to go on" : ""
+          })`,
     ],
   ];
   const extra: [string, string][] = [
@@ -332,7 +394,11 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMe
     ["Admin queue", absoluteUrl("/admin/radar")],
   ];
 
+  const banner = dateUnknown(lead)
+    ? "CHECK THE POST DATE FIRST: this came from a web search that gave no date, so the post may be weeks, months or years old."
+    : null;
   const text = [
+    ...(banner ? [banner, ""] : []),
     ...fields.map(([label, value]) => `- ${label}: ${value}`),
     "",
     "---",
@@ -347,6 +413,7 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMe
         : escapeHtml(value).replace(/\n/g, "<br>")
     }</li>`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">
+${banner ? `<p style="background:#fff4d6;padding:8px;border-radius:4px"><strong>${escapeHtml(banner)}</strong></p>` : ""}
 <ul style="padding-left:18px">${fields.map(row).join("")}</ul>
 <hr style="border:none;border-top:1px solid #ddd">
 <p style="color:#666;font-size:12px">${extra
@@ -397,7 +464,7 @@ export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunRe
   const since = new Date(Date.now() - MUSE_LOOKBACK_HOURS * 3_600_000).toISOString();
   const { data: leads, error } = await supabase
     .from("radar_leads")
-    .select("id, found_at, source, url, author, title, body, posted_at, confidence, location, reason, status")
+    .select("id, found_at, source, external_id, url, author, title, body, posted_at, confidence, location, reason, status")
     .eq("status", "new")
     .gte("confidence", MUSE_MIN_CONFIDENCE)
     .gte("found_at", since)
