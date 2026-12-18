@@ -4,6 +4,7 @@ import { sendEmail, type EmailMessage } from "@/lib/email";
 import type { RadarLead } from "@/lib/radar/types";
 import { getServiceClient } from "@/lib/supabase";
 import { escapeHtml } from "@/lib/validation";
+import { checkLink, textFingerprint, type LinkCheck } from "@/lib/radar/verify";
 
 /**
  * Job Radar -> Muse bridge.
@@ -12,6 +13,11 @@ import { escapeHtml } from "@/lib/validation";
  * RADAR_MUSE_EMAIL, in the format the Muse assistant asked for. Muse checks
  * the post, drafts a reply and asks Clemence before posting anything. This
  * file only sends emails: it never posts, comments or messages anyone.
+ *
+ * Since 17 Dec 2026 (Muse audited all 49 emailed leads and could reply to
+ * none) a lead is only emailed when the server has checked it for real: see
+ * verify.ts. Facebook and other log-in-walled sites cannot be checked, so they
+ * are never emailed; they stay in the admin radar queue.
  *
  * Honesty rules: every field is filled only from what the radar actually has.
  * Anything it cannot know says "not stated" or "unknown", and a Google Alerts
@@ -31,6 +37,8 @@ export const MUSE_MIN_CONFIDENCE = 50;
 export const MUSE_LOOKBACK_HOURS = 48;
 /** Most lead emails in one run. */
 export const MUSE_MAX_PER_RUN = 10;
+/** A post older than this (by a date the server confirmed) is not emailed. */
+export const MUSE_MAX_POST_AGE_DAYS = 14;
 
 const MODEL = process.env.RADAR_MODEL || "claude-opus-5-5";
 const NOT_STATED = "not stated";
@@ -217,14 +225,22 @@ export const MUSE_CATEGORIES = [
   "pilot_advertising",
   "news",
   "already_resolved",
+  "stale",
   "job_vacancy",
   "unclear",
 ] as const;
 export type MuseCategory = (typeof MUSE_CATEGORIES)[number];
 
+export type MusePaid = "paid" | "unpaid" | "not stated";
+
 export interface MuseCheck {
   category: MuseCategory;
   clearIntent: boolean;
+  /** True when the title and the text describe the same request (a search page can mix two posts). */
+  sameRequest: boolean;
+  paid: MusePaid;
+  /** The words that show it is paid or unpaid, or "not stated". */
+  paidQuote: string;
   jobSummary: string;
   jobNeeded: string;
   intentSignals: string;
@@ -242,11 +258,16 @@ category:
 - selling_drones: selling or renting out drones or gear, ads for products.
 - pilot_advertising: a pilot or company offering their own drone services.
 - news: news, articles, press releases, blog posts.
-- already_resolved: the text says the job is filled, found, sorted or closed.
+- already_resolved: the text says the job is filled, found, sorted or closed, or someone says they booked a pilot.
+- stale: the post date is more than ${MUSE_MAX_POST_AGE_DAYS} days before today, or the date or event it needs the drone for has already passed, or the text shows its age as weeks/months/years (e.g. "15w", "2y").
 - job_vacancy: an employer advertising a salaried job opening (not a one-off job).
 - unclear: not enough text to tell.
 
 clear_intent is true only when category is hire_request AND the text itself plainly shows the author wants the work done (not a guess).
+
+same_request: false when the title and the text clearly describe different requests (different place, different job), which happens when a search result mixes several posts on one page; true otherwise.
+
+paid: "unpaid" when the text says it is unpaid, free, voluntary, for exposure, a favour, a student or school project with no fee, or a collab; "paid" when it states a fee, budget, rate or "paid"; otherwise "not stated". paid_quote: the exact words that show it, or "".
 
 job_summary: at most 8 words for an email subject, e.g. "Thermal drone pilot for search".
 job_needed: one sentence on the work they want, using only what the text says.
@@ -259,6 +280,9 @@ const CHECK_SCHEMA = {
   properties: {
     category: { type: "string", enum: [...MUSE_CATEGORIES] },
     clear_intent: { type: "boolean" },
+    same_request: { type: "boolean" },
+    paid: { type: "string", enum: ["paid", "unpaid", "not stated"] },
+    paid_quote: { type: "string" },
     job_summary: { type: "string" },
     job_needed: { type: "string" },
     intent_signals: { type: "string" },
@@ -270,6 +294,9 @@ const CHECK_SCHEMA = {
   required: [
     "category",
     "clear_intent",
+    "same_request",
+    "paid",
+    "paid_quote",
     "job_summary",
     "job_needed",
     "intent_signals",
@@ -297,9 +324,9 @@ export function statedOnly(quote: string, text: string): string {
   return squash(text).includes(squash(q)) ? `"${q}" (from the post)` : NOT_STATED;
 }
 
-function leadText(lead: Pick<MuseLead, "title" | "body">): string {
+function leadText(lead: Pick<MuseLead, "title" | "body">, pageText = ""): string {
   const body = isPageBoilerplate(lead.body) ? "" : lead.body;
-  return decodeLeftovers([lead.title, body].filter(Boolean).join("\n"));
+  return decodeLeftovers([lead.title, body, pageText].filter(Boolean).join("\n"));
 }
 
 let client: Anthropic | null = null;
@@ -310,13 +337,16 @@ function getClient(): Anthropic | null {
 }
 
 /** Turns the model's raw answer into a checked result: quotes not found in the post become "not stated". */
-export function toMuseCheck(raw: Record<string, unknown>, lead: Pick<MuseLead, "title" | "body">): MuseCheck {
-  const text = leadText(lead);
+export function toMuseCheck(raw: Record<string, unknown>, lead: Pick<MuseLead, "title" | "body">, pageText = ""): MuseCheck {
+  const text = leadText(lead, pageText);
   const str = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string).trim() : "");
   const category = (MUSE_CATEGORIES as readonly string[]).includes(str("category")) ? (str("category") as MuseCategory) : "unclear";
   return {
     category,
     clearIntent: category === "hire_request" && raw.clear_intent === true,
+    sameRequest: raw.same_request !== false,
+    paid: raw.paid === "paid" || raw.paid === "unpaid" ? raw.paid : NOT_STATED,
+    paidQuote: statedOnly(str("paid_quote"), text),
     jobSummary: str("job_summary").slice(0, 70),
     jobNeeded: str("job_needed").slice(0, 400) || NOT_STATED,
     intentSignals: str("intent_signals").slice(0, 400),
@@ -327,15 +357,16 @@ export function toMuseCheck(raw: Record<string, unknown>, lead: Pick<MuseLead, "
   };
 }
 
-async function checkLead(lead: MuseLead): Promise<MuseCheck | null> {
+async function checkLead(lead: MuseLead, verified: Verified): Promise<MuseCheck | null> {
   const anthropic = getClient();
   if (!anthropic) return null;
   const kind =
     lead.source === "web"
       ? isPageBoilerplate(lead.body)
         ? "Search engine result title only (the page text was a log-in page, so judge the title)"
-        : "Search engine title and snippet only (not the full post)"
+        : "Search engine title and snippet"
       : "Post text";
+  const page = verified.pageText ? `\nText of the page the link opens (opened by our server just now):\n${verified.pageText.slice(0, 6000)}` : "";
   const response = await anthropic.messages.create({
     model: MODEL,
     max_tokens: 3000,
@@ -344,14 +375,48 @@ async function checkLead(lead: MuseLead): Promise<MuseCheck | null> {
     messages: [
       {
         role: "user",
-        content: `<post>\nLink: ${lead.url}\n${kind}:\n${leadText(lead).slice(0, 6000)}\n</post>`,
+        content: `<post>\nToday: ${new Date().toISOString().slice(0, 10)}\nPost date: ${verified.postedAt.slice(0, 10)} (${verified.dateSource})\nLink: ${lead.url}\n${kind}:\n${leadText(lead).slice(0, 3000)}${page}\n</post>`,
       },
     ],
   });
   if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return null;
   const block = response.content.find((b) => b.type === "text");
   if (!block || block.type !== "text") return null;
-  return toMuseCheck(JSON.parse(block.text) as Record<string, unknown>, lead);
+  return toMuseCheck(JSON.parse(block.text) as Record<string, unknown>, lead, verified.pageText);
+}
+
+/** What the server confirmed about a lead before the email. */
+export interface Verified {
+  postedAt: string;
+  dateSource: string;
+  pageText: string;
+  checked: string;
+}
+
+/**
+ * Turns a link check into a send/skip decision with a confirmed post date.
+ * Without a date from the platform, the page itself or the search engine, the
+ * lead is not sent: Muse found that undated leads were mostly stale.
+ */
+export function verifiedFrom(
+  link: LinkCheck,
+  lead: Pick<MuseLead, "source" | "posted_at" | "external_id">,
+  now = Date.now(),
+): { ok: true; verified: Verified } | { ok: false; retry: boolean; reason: string } {
+  if (link.status === "retry") return { ok: false, retry: true, reason: link.reason };
+  if (link.status === "reject") return { ok: false, retry: false, reason: link.reason };
+  let postedAt = link.postedAt;
+  let dateSource = link.dateSource;
+  if (!postedAt && webOrigin(lead) === "search" && lead.posted_at) {
+    postedAt = lead.posted_at;
+    dateSource = "the search engine's page date (an estimate)";
+  }
+  if (!postedAt) return { ok: false, retry: false, reason: "no post date: neither the page nor the search engine states one, so it may be old" };
+  const ageDays = (now - new Date(postedAt).getTime()) / 86_400_000;
+  if (ageDays > MUSE_MAX_POST_AGE_DAYS) {
+    return { ok: false, retry: false, reason: `stale: posted ${Math.floor(ageDays)} days ago (${postedAt.slice(0, 10)}, ${dateSource})` };
+  }
+  return { ok: true, verified: { postedAt, dateSource, pageText: link.pageText, checked: link.checked } };
 }
 
 // ---------------------------------------------------------------------------
@@ -359,23 +424,35 @@ async function checkLead(lead: MuseLead): Promise<MuseCheck | null> {
 // ---------------------------------------------------------------------------
 
 /** The email for one lead, in exactly the format Muse asked for. */
-export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMessage {
+export function museEmail(lead: MuseLead, check: MuseCheck, to: string, verified: Verified): EmailMessage {
   const platform = platformFor(lead.url, lead.source);
   const location = lead.location?.trim() || null;
   const summary = (check.jobSummary || lead.title || "Drone job").replace(/\s+/g, " ").slice(0, 70);
   const subject = `[JOB RADAR] ${platform} — ${location ?? "Location unknown"} — ${summary}`;
 
+  const posted = `${formatUtc(verified.postedAt)} (${verified.dateSource})`;
+  const paid =
+    check.paid === "paid"
+      ? `Paid${check.paidQuote !== NOT_STATED ? `: ${check.paidQuote}` : ""}`
+      : "Not stated in the post (ask before quoting)";
+  const summaryLines: [string, string][] = [
+    ["Need", check.jobNeeded],
+    ["Post date", posted],
+    ["Location", location ?? NOT_STATED],
+    ["Paid or unpaid", paid],
+  ];
   const fields: [string, string][] = [
     ["Platform", platform],
     ["Post URL", lead.url ?? ""],
     ["Author/Page/Group", whereFor(lead)],
-    ["Posted at", postedAtFor(lead)],
+    ["Posted at", posted],
     ["Location", location ? `${location} (radar's reading of the post text; confirm on the post)` : NOT_STATED],
     ["Job needed", check.jobNeeded],
     ["Exact post text", postTextFor(lead)],
     ["Intent signals", check.intentSignals || lead.reason || NOT_STATED],
     ["Urgency/deadline", check.urgency],
     ["Budget mentioned", check.budget],
+    ["Paid or unpaid", paid],
     ["Existing replies/competition", repliesFor(lead)],
     ["Contact preference stated in post", check.contact],
     [
@@ -386,6 +463,7 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMe
             isPageBoilerplate(lead.body) ? ": it only had the title to go on" : ""
           })`,
     ],
+    ["Checks done", `${verified.checked} Post date confirmed within ${MUSE_MAX_POST_AGE_DAYS} days. Not resolved, filled, stale or unpaid by the text. Same text not sent before.`],
   ];
   const extra: [string, string][] = [
     ["Radar note", check.note],
@@ -394,11 +472,9 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMe
     ["Admin queue", absoluteUrl("/admin/radar")],
   ];
 
-  const banner = dateUnknown(lead)
-    ? "CHECK THE POST DATE FIRST: this came from a web search that gave no date, so the post may be weeks, months or years old."
-    : null;
   const text = [
-    ...(banner ? [banner, ""] : []),
+    ...summaryLines.map(([label, value]) => `${label}: ${value}`),
+    "",
     ...fields.map(([label, value]) => `- ${label}: ${value}`),
     "",
     "---",
@@ -413,7 +489,9 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string): EmailMe
         : escapeHtml(value).replace(/\n/g, "<br>")
     }</li>`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">
-${banner ? `<p style="background:#fff4d6;padding:8px;border-radius:4px"><strong>${escapeHtml(banner)}</strong></p>` : ""}
+<p style="background:#eef6ff;padding:8px;border-radius:4px">${summaryLines
+    .map(([l, v]) => `<strong>${escapeHtml(l)}:</strong> ${escapeHtml(v)}`)
+    .join("<br>")}</p>
 <ul style="padding-left:18px">${fields.map(row).join("")}</ul>
 <hr style="border:none;border-top:1px solid #ddd">
 <p style="color:#666;font-size:12px">${extra
@@ -499,12 +577,44 @@ export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunRe
     for (const row of done ?? []) byUrl.delete(row.post_url as string);
   }
 
-  const queue = Array.from(byUrl.entries()).slice(0, limit);
-  result.considered = queue.length;
-  for (const [postUrl, lead] of queue) {
+  const skip = async (postUrl: string, lead: MuseLead, note: string, count = true) => {
+    // Remembered so the same link is not checked or sent later.
+    await supabase
+      .from("radar_muse_sent")
+      .upsert({ post_url: postUrl, lead_id: lead.id, status: "skipped", note: note.slice(0, 500) }, { onConflict: "post_url", ignoreDuplicates: true });
+    if (count) result.skipped += 1;
+  };
+
+  // Cheap checks (link, date, same text) do not count towards the limit; only re-checks and emails do.
+  for (const [postUrl, lead] of Array.from(byUrl.entries())) {
+    if (result.considered >= limit) break;
+
+    const fingerprint = textFingerprint(isPageBoilerplate(lead.body) ? "" : decodeLeftovers(lead.body));
+    if (fingerprint) {
+      const { data: seen } = await supabase.from("radar_muse_sent").select("post_url").eq("post_url", fingerprint).maybeSingle();
+      if (seen) {
+        await skip(postUrl, lead, "duplicate: the same text was already sent or turned down under another link");
+        continue;
+      }
+    }
+
+    let link: LinkCheck;
+    try {
+      link = await checkLink(lead.url ?? "", lead.title ? decodeLeftovers(lead.title) : null);
+    } catch (linkError) {
+      link = { status: "retry", reason: linkError instanceof Error ? linkError.message : "error" };
+    }
+    const gate = verifiedFrom(link, lead);
+    if (!gate.ok) {
+      if (gate.retry) result.notes.push(`Muse emails: could not check ${postUrl} (${gate.reason}); will retry next run.`);
+      else await skip(postUrl, lead, `not verifiable: ${gate.reason}`);
+      continue;
+    }
+
+    result.considered += 1;
     let check: MuseCheck | null = null;
     try {
-      check = await checkLead(lead);
+      check = await checkLead(lead, gate.verified);
     } catch (checkError) {
       result.notes.push(`Muse emails: re-check failed for ${postUrl} (${checkError instanceof Error ? checkError.message : "error"}); will retry next run.`);
       continue;
@@ -514,22 +624,20 @@ export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunRe
       continue;
     }
 
-    if (!check.clearIntent) {
-      // Turned down: remembered so the same link is not checked or sent later.
-      await supabase.from("radar_muse_sent").upsert(
-        {
-          post_url: postUrl,
-          lead_id: lead.id,
-          status: "skipped",
-          note: `${check.category}${check.note ? `: ${check.note}` : ""}`.slice(0, 500),
-        },
-        { onConflict: "post_url", ignoreDuplicates: true },
-      );
-      result.skipped += 1;
+    const why = !check.clearIntent
+      ? check.category
+      : !check.sameRequest
+        ? "mixed: the title and the text describe different requests, so the link may open another post"
+        : check.paid === "unpaid"
+          ? `unpaid${check.paidQuote !== NOT_STATED ? ` (${check.paidQuote})` : ""}`
+          : null;
+    if (why) {
+      await skip(postUrl, lead, `${why}${check.note ? `: ${check.note}` : ""}`);
+      if (fingerprint) await skip(fingerprint, lead, `text of ${postUrl}: ${why}`, false);
       continue;
     }
 
-    const message = museEmail(lead, check, to);
+    const message = museEmail(lead, check, to, gate.verified);
     // Claim the link first; if another run already claimed it, do not send.
     const { data: claimed, error: claimError } = await supabase
       .from("radar_muse_sent")
@@ -547,6 +655,14 @@ export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunRe
     const outcome = await sendEmail(message);
     if (outcome.ok) {
       await supabase.from("radar_muse_sent").update({ status: "sent" }).eq("post_url", postUrl);
+      if (fingerprint) {
+        await supabase
+          .from("radar_muse_sent")
+          .upsert(
+            { post_url: fingerprint, lead_id: lead.id, status: "sent", sent_to: to, note: `same text as ${postUrl}` },
+            { onConflict: "post_url", ignoreDuplicates: true },
+          );
+      }
       result.sent += 1;
     } else {
       // Release the claim so the next run can try again.
@@ -555,7 +671,7 @@ export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunRe
     }
   }
   if (result.sent || result.skipped) {
-    result.notes.push(`Muse emails: sent ${result.sent}, turned down ${result.skipped} on re-check.`);
+    result.notes.push(`Muse emails: sent ${result.sent}, held back ${result.skipped} (could not be verified, stale, unpaid, duplicate or not a clear hire).`);
   }
   return result;
 }
