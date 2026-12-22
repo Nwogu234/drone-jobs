@@ -13,7 +13,8 @@ import { addCredits, leadUrl } from "@/lib/credits";
 import { geocode, haversineKm } from "@/lib/geo";
 import { blockInInstantly } from "@/lib/instantly";
 import { claimJobInvitation } from "@/lib/job-rescue";
-import { verifyJobToken, verifyProspectToken } from "@/lib/outreach";
+import { verifyJobToken } from "@/lib/outreach";
+import { prospectFromToken } from "@/lib/outreach-db";
 import type { JobBrief } from "@/lib/types";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
@@ -128,16 +129,8 @@ export async function POST(request: Request) {
     // A pilot who claims a pre-built profile gets the founder offer, once per
     // profile: a claim link that was already used (or whose draft was deleted)
     // counts as an ordinary signup.
-    const signedProspectId = verifyProspectToken(body.claim_token);
-    let prospectId: string | null = null;
-    if (signedProspectId) {
-      const { data: prospectRow } = await supabase
-        .from("prospects")
-        .select("id, status")
-        .eq("id", signedProspectId)
-        .maybeSingle();
-      if (prospectRow && prospectRow.status !== "claimed") prospectId = signedProspectId;
-    }
+    const claimedDraft = await prospectFromToken(body.claim_token).catch(() => null);
+    const prospectId = claimedDraft && claimedDraft.status !== "claimed" ? claimedDraft.id : null;
     // A failed count must not hand out a founding place.
     const isFounding = Boolean(prospectId) || (!countError && existing !== null && existing < SITE.foundingSpotsPerCountry);
     const pilot = {

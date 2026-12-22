@@ -24,7 +24,7 @@ export function leadVariables(p: Prospect): Record<(typeof LEAD_COLUMNS)[number]
     email: p.business_email ?? "",
     company_name: p.business_name,
     website: p.website ?? "",
-    country: market?.name ?? p.country_code,
+    country: market?.name ?? p.country_code ?? "",
     city: p.city ?? "",
     services: services.length ? services.slice(0, 3).join(", ") : "drone work",
     regulator: market?.regulatorShort ?? "",

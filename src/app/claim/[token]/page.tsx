@@ -50,6 +50,8 @@ export default async function ClaimPage({
   const market = getMarket(prospect.country_code);
   const services = prospect.specialties.map((slug) => getService(slug)?.shortName ?? slug);
   const claimed = prospect.status === "claimed";
+  // Sign-up needs a launch market. A draft from elsewhere can be seen and deleted, not claimed yet.
+  const notOpenYet = !market && prospect.country_code ? countryName(prospect.country_code) : null;
 
   return (
     <div className="relative overflow-hidden">
@@ -64,7 +66,11 @@ export default async function ClaimPage({
         <p className="mt-4 text-base leading-relaxed text-slate-300">
           {claimed
             ? "This profile is now a live listing. Job briefs go to the email address used to claim it."
-            : `Only you can see this page. Nobody else can find this draft, and clients cannot contact you through it until you claim it. Claim it to go live, or delete it and we will not contact you again.`}
+            : `Only you can see this page. Nobody else can find this draft, and clients cannot contact you through it until you claim it. ${
+                notOpenYet
+                  ? `Pilot sign-up is not open in ${notOpenYet} yet. You can delete this draft and we will not contact you again.`
+                  : "Claim it to go live, or delete it and we will not contact you again."
+              }`}
         </p>
 
         {job && !claimed && (
@@ -152,6 +158,7 @@ export default async function ClaimPage({
 
         {!claimed && (
           <>
+            {!notOpenYet && (
             <section className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-400/5 p-5">
               <p className="eyebrow eyebrow-amber">Founder offer</p>
               <ul className="mt-3 space-y-2 text-sm text-slate-200">
@@ -166,14 +173,17 @@ export default async function ClaimPage({
                 <li>Founding Pilot badge. {SITE.foundingSpotsPerCountry} spots per country.</li>
               </ul>
             </section>
+            )}
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              {!notOpenYet && (
               <Link
                 href={`/join?claim=${encodeURIComponent(token)}${job && searchParams?.job ? `&job=${encodeURIComponent(searchParams.job)}` : ""}#join-form`}
                 className="btn-amber !min-h-[52px] flex-1"
               >
                 {job ? "Claim my profile and this job" : "Claim and finish my profile"}
               </Link>
+              )}
               <form method="post" action="/api/claim/remove" className="flex-1">
                 <input type="hidden" name="t" value={token} />
                 <button type="submit" className="btn-secondary !min-h-[52px] w-full">
@@ -182,7 +192,7 @@ export default async function ClaimPage({
               </form>
             </div>
             <p className="mt-3 text-xs text-slate-500">
-              Claiming takes 2 minutes: check the details, add your licence number and confirm your insurance.
+              {!notOpenYet && "Claiming takes 2 minutes: check the details, add your licence number and confirm your insurance. "}
               Deleting removes everything we hold about your business, except a do-not-contact note so we never email
               you again.
             </p>

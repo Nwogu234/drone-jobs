@@ -271,7 +271,7 @@ function isOwnerTest(brief: BriefRow): boolean {
 }
 
 export function prospectIso(p: Pick<Prospect, "country_code">): string {
-  return marketFromCode(p.country_code)?.isoCode ?? p.country_code;
+  return marketFromCode(p.country_code ?? "")?.isoCode ?? p.country_code ?? "";
 }
 
 export function prospectPlace(p: Pick<Prospect, "city" | "region">): string | null {
@@ -302,7 +302,7 @@ export async function buildDemandMap(
       .gte("confidence", RADAR_MIN_CONFIDENCE)
       .limit(2000),
     supabase.from("pilots").select("business_name, latitude, longitude, travel_radius_km").limit(5000),
-    supabase.from("prospects").select("country_code, city, region, status").neq("status", "claimed").limit(5000),
+    supabase.from("prospects").select("country_code, city, region, status").neq("status", "claimed").eq("outreach_hold", false).limit(5000),
     loadGeoCache(supabase),
   ]);
   if (briefs.error) notes.push(`Job briefs: ${briefs.error.message}`);

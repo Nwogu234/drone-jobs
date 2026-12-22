@@ -15,7 +15,8 @@ export type ProspectStatus = "ready" | "emailed" | "claimed";
 export interface Prospect {
   id: string;
   created_at: string;
-  country_code: MarketCode;
+  /** A launch market, any other ISO country, or null when the source did not say. */
+  country_code: string | null;
   business_name: string;
   legal_form: LegalForm;
   company_number: string | null;
@@ -36,6 +37,12 @@ export interface Prospect {
   claimed_at: string | null;
   claimed_pilot_id: string | null;
   notes: string | null;
+  /** Job Radar leads this draft was built from, e.g. "S1-16". */
+  lead_ids?: string[];
+  /** Random key for a private link made in the database (Job Radar drafts). */
+  link_key?: string | null;
+  /** True: never email this draft automatically. */
+  outreach_hold?: boolean;
 }
 
 /** The founder offer made to every business that claims its profile. */
@@ -88,6 +95,13 @@ export function verifyProspectToken(token: unknown): string | null {
   const actual = Buffer.from(signature);
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   return id.toLowerCase();
+}
+
+const LINK_KEY = /^r[0-9a-f]{32}$/;
+
+/** Drafts from Job Radar leads have a random key instead of a signed id. Returns it, or null. */
+export function prospectLinkKey(token: unknown): string | null {
+  return typeof token === "string" && LINK_KEY.test(token) ? token : null;
 }
 
 /** Signed reference to a job brief, used to show that job on a claim page. */
@@ -203,8 +217,10 @@ export function poorMatchReason(p: Pick<Prospect, "business_name" | "summary" | 
 }
 
 export function emailEligibility(prospect: Prospect, suppressed: Set<string>): Eligibility {
-  const rule = OUTREACH_RULES[prospect.country_code];
   if (prospect.status === "claimed") return { ok: false, reason: "Already claimed" };
+  if (prospect.outreach_hold) return { ok: false, reason: "On hold: found by the Job Radar, contacted by hand only" };
+  if (!isMarketCode(prospect.country_code)) return { ok: false, reason: "Country unknown or not one we email" };
+  const rule = OUTREACH_RULES[prospect.country_code];
   const poor = poorMatchReason(prospect);
   if (poor) return { ok: false, reason: poor };
   if (!prospect.business_email) return { ok: false, reason: "No business email" };
@@ -288,7 +304,8 @@ export const IMPORT_COLUMNS = [
 
 export type ProspectInput = Omit<
   Prospect,
-  "id" | "created_at" | "status" | "emailed_at" | "email_count" | "claimed_at" | "claimed_pilot_id" | "notes"
+  | "id" | "created_at" | "status" | "emailed_at" | "email_count" | "claimed_at" | "claimed_pilot_id" | "notes"
+  | "lead_ids" | "link_key" | "outreach_hold"
 >;
 
 export function domainOf(url: string | null): string | null {
