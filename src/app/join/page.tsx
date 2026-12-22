@@ -82,7 +82,7 @@ const PRO_FEATURES = [
 async function loadClaim(
   token: string | undefined,
   jobToken: string | undefined,
-): Promise<{ claim: ClaimPrefill; country: string } | null> {
+): Promise<{ claim: ClaimPrefill; country: string | null } | null> {
   if (!token) return null;
   const prospect = await prospectFromToken(token).catch(() => null);
   if (!prospect || prospect.status === "claimed") return null;

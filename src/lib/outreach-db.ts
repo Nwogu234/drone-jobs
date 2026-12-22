@@ -2,13 +2,15 @@ import { selectAll } from "@/lib/select-all";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { blockInInstantly } from "@/lib/instantly";
 import { getServiceClient } from "@/lib/supabase";
-import { verifyProspectToken, type Prospect } from "@/lib/outreach";
+import { prospectLinkKey, verifyProspectToken, type Prospect } from "@/lib/outreach";
 
 /** Server only. Looks up the prospect behind a private claim link. */
 export async function prospectFromToken(token: unknown): Promise<Prospect | null> {
-  const id = verifyProspectToken(token);
-  if (!id) return null;
-  const { data, error } = await getServiceClient().from("prospects").select("*").eq("id", id).maybeSingle();
+  const key = prospectLinkKey(token);
+  const id = key ? null : verifyProspectToken(token);
+  if (!key && !id) return null;
+  const query = getServiceClient().from("prospects").select("*");
+  const { data, error } = await (key ? query.eq("link_key", key) : query.eq("id", id!)).maybeSingle();
   if (error) throw new Error(error.message);
   return (data as Prospect | null) ?? null;
 }
@@ -16,12 +18,14 @@ export async function prospectFromToken(token: unknown): Promise<Prospect | null
 /** Adds the prospect's email and website domain to the do-not-contact list. */
 export async function suppressProspect(
   supabase: SupabaseClient,
-  prospect: Pick<Prospect, "business_email" | "website_domain">,
+  prospect: Pick<Prospect, "business_email" | "website_domain" | "lead_ids">,
   reason: "unsubscribed" | "removed" | "bounced" | "manual" | "expired",
 ): Promise<void> {
   const rows: { value: string; kind: string; reason: string }[] = [];
   if (prospect.business_email) rows.push({ value: prospect.business_email.toLowerCase(), kind: "email", reason });
   if (prospect.website_domain) rows.push({ value: prospect.website_domain.toLowerCase(), kind: "domain", reason });
+  // A post often has no email or website, so its lead id is what stops us making the draft again.
+  for (const lead of prospect.lead_ids ?? []) rows.push({ value: `lead:${lead.toLowerCase()}`, kind: "lead", reason });
   if (rows.length === 0) return;
   const { error } = await supabase
     .from("outreach_suppressions")

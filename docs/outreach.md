@@ -47,6 +47,15 @@ Tables: `supabase/outreach.sql` (run after `schema.sql`). Links are signed with
    own domain, match services by keywords, use the meta description as the summary. Skips anyone
    whose site says no marketing email. Adds the result as a draft; the legal check still applies.
 
+## Drafts from the Job Radar
+
+Pilots who advertise in public posts can get a private draft too (SQL:
+`supabase/radar-leads-2026-12-22.sql`). These rows carry `lead_ids`, a random `link_key` (their link is
+`/claim/<link_key>`, made in the database instead of signed) and `outreach_hold = true`, so the
+autopilot, exports and job rescue never email them. `country_code` is empty when the post did not say.
+Client jobs found the same way wait in `pending_client_jobs`: not in `job_briefs`, never shown and never
+sent to pilots, until the person who posted agrees.
+
 ## Why drafts stay private until claimed
 
 Publishing listings for businesses that never signed up would show clients pilots who cannot

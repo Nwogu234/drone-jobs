@@ -247,6 +247,7 @@ export async function rescueJob(supabase: SupabaseClient, briefId: string, deadl
       .select("*")
       .eq("country_code", market.code)
       .neq("status", "claimed")
+      .eq("outreach_hold", false)
       .or(`city.ilike.%${area.replace(/[%,()]/g, "")}%,region.ilike.%${area.replace(/[%,()]/g, "")}%`)
       .limit(30);
     for (const prospect of (data ?? []) as Prospect[]) add({ name: prospect.business_name, source: "draft", prospect });
