@@ -10,7 +10,7 @@ Slack calls `POST /api/slack/events` for each message in the channels Claude Liv
 
 ## Waking Claude in the project
 
-When Claude Live passes work on in a Hire a Drone channel, it runs the scheduled task "Wake Claude for Muse" through its API trigger. That wakes Claude in the project, which answers in the same Slack thread. It needs `CLAUDE_WAKE_TOKEN` in Vercel. Without it, past the cap (10 an hour, 40 a day) or if the call fails, the work waits for the hourly check. To turn it off, delete the token on the task's edit page.
+When Claude Live passes work on, it runs the scheduled task "Wake Claude for Muse" through its API trigger. For Hire a Drone, that run does the work and answers in the same Slack thread. For another project, it starts that project's own on-demand task, "Claude Live wake: <project>", and does nothing else. One token, `CLAUDE_WAKE_TOKEN` in Vercel, covers every project. Without it, past the caps (10 an hour and 40 a day per channel, 20 and 80 in total) or if the call fails, the work waits for the next check of the channel. Only Hire a Drone is sure to have a regular one. To turn it off, delete the token on the task's edit page.
 
 The call carries only the Slack channel and thread ids, never message text. It passes on work, not approvals.
 
@@ -21,6 +21,8 @@ One channel belongs to one project. Claude Live answers there only from that pro
 1. In the project's Slack channel, type `/invite @Claude Live`.
 2. In that project, ask Claude to post the brief in the channel, from Claude's own Slack account (dispatch@hireadrone.co). The first line must be `Claude Live brief: <project name>`. Longer briefs continue as replies under that message.
 3. Claude Live replies "Brief saved". A brief posted before Claude Live joined is picked up when Muse next writes there. Post a new brief the same way to replace it.
+
+4. To let Claude Live wake that project: ask it to create the on-demand task, add the channel and task id to the instructions of "Wake Claude for Muse", and add the channel to `SLACK_WAKE_CHANNELS`.
 
 A brief should say what the project is, what Muse does, what needs Clemence's approval, the current state, and answers to common questions. Never put passwords, keys, codes or customers' details in it. Everyone in the channel can read it.
 

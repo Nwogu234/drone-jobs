@@ -1,7 +1,9 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import {
   CLAUDE_WAKES_PER_DAY,
+  CLAUDE_WAKES_PER_DAY_TOTAL,
   CLAUDE_WAKES_PER_HOUR,
+  CLAUDE_WAKES_PER_HOUR_TOTAL,
   CLAUDE_WAKE_TASK_ID,
   MUSE_CURRENT_STATE,
   SLACK_CLAUDE_USER_ID,
@@ -13,6 +15,7 @@ import {
   SLACK_REPLIES_PER_DAY_TOTAL,
   SLACK_REPLIES_PER_HOUR,
   SLACK_REPLIES_PER_THREAD,
+  SLACK_WAKE_CHANNELS,
 } from "@/config/slack";
 import { MUSE_BRIEF } from "@/content/muse-brief";
 import { askClaudeJson } from "@/lib/agents/claude";
@@ -250,14 +253,23 @@ async function loadEarlierBrief(channel: string): Promise<boolean> {
   return brief ? saveBrief({ ...brief, channel }) : false;
 }
 
+/** Only Hire a Drone's channels are sure to be checked regularly, so don't promise it elsewhere. */
+const whenRead = (channel: string) =>
+  SLACK_HOME_CHANNELS.includes(channel) ? "at the next check of this channel" : "the next time that project looks at this channel";
+
 /**
  * Wakes Claude in the project to read this thread now. Sends only where to look,
  * never what was written. False means it waits for the next check instead.
  */
 async function wakeProject(channel: string, threadTs: string): Promise<boolean> {
   const token = process.env.CLAUDE_WAKE_TOKEN?.trim();
-  if (!token || !SLACK_HOME_CHANNELS.includes(channel)) return false;
-  if (!(await allowed("wake-hour", CLAUDE_WAKES_PER_HOUR, HOUR)) || !(await allowed("wake-day", CLAUDE_WAKES_PER_DAY, 24 * HOUR))) return false;
+  if (!token || ![...SLACK_HOME_CHANNELS, ...SLACK_WAKE_CHANNELS].includes(channel)) return false;
+  const withinCaps =
+    (await allowed(`wake-hour:${channel}`, CLAUDE_WAKES_PER_HOUR, HOUR)) &&
+    (await allowed(`wake-day:${channel}`, CLAUDE_WAKES_PER_DAY, 24 * HOUR)) &&
+    (await allowed("wake-hour", CLAUDE_WAKES_PER_HOUR_TOTAL, HOUR)) &&
+    (await allowed("wake-day", CLAUDE_WAKES_PER_DAY_TOTAL, 24 * HOUR));
+  if (!withinCaps) return false;
   try {
     // No retry: each accepted request is another run.
     const res = await fetch(`${WAKE_API}/${CLAUDE_WAKE_TASK_ID}/fire`, {
@@ -323,7 +335,7 @@ export async function answerSlackMessage(envelope: SlackEnvelope): Promise<void>
     const repliesHere = thread.messages.filter((m) => m.user === self).length;
     if (repliesHere > SLACK_REPLIES_PER_THREAD) return;
     if (repliesHere === SLACK_REPLIES_PER_THREAD) {
-      await post(channel, "I'm stopping here so we don't go round in circles. Claude in the project will read this thread at the next check of this channel.", threadTs);
+      await post(channel, "I'm stopping here so we don't go round in circles. Claude in the project will read this thread " + whenRead(channel) + ".", threadTs);
       return;
     }
     const withinLimits =
@@ -332,7 +344,7 @@ export async function answerSlackMessage(envelope: SlackEnvelope): Promise<void>
       (await allowed("day-total", SLACK_REPLIES_PER_DAY_TOTAL, 24 * HOUR));
     if (!withinLimits) {
       if (await allowed(`limit-notice:${channel}`, 1, HOUR)) {
-        await post(channel, "I've reached my reply limit for now. Carry on with approved work. Claude in the project reads this channel regularly.", threadTs);
+        await post(channel, "I've reached my reply limit for now. Carry on with approved work. Claude in the project will read this " + whenRead(channel) + ".", threadTs);
       }
       return;
     }
@@ -348,7 +360,7 @@ ${inThread ? `\n<thread>\n${transcript(thread.messages, self)}\n</thread>\n` : "
 Answer the newest message${inThread ? " in the thread" : ""}, plus anything just before it from the same author that nobody has answered.`,
     });
     if (!decision) {
-      await post(channel, "I couldn't work out an answer just now. Claude in the project will read this at the next check of this channel.", threadTs);
+      await post(channel, "I couldn't work out an answer just now. Claude in the project will read this " + whenRead(channel) + ".", threadTs);
       return;
     }
 
@@ -356,7 +368,7 @@ Answer the newest message${inThread ? " in the thread" : ""}, plus anything just
     if (decision.handoff.trim()) {
       const awake = await wakeProject(channel, threadTs);
       parts.push(
-        `*Passed to Claude in the project:* ${decision.handoff.trim()}\n_${awake ? "Claude is looking at it now and will answer in this thread." : "Claude will pick it up at the next check of this channel."}_`,
+        `*Passed to Claude in the project:* ${decision.handoff.trim()}\n_${awake ? "Claude is looking at it now and will answer in this thread." : `Claude will pick it up ${whenRead(channel)}.`}_`,
       );
     }
     if (decision.owner_question.trim()) {
