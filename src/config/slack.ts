@@ -31,13 +31,28 @@ export const SLACK_REPLIES_PER_THREAD = 8;
 export const SLACK_REPLIES_PER_DAY_TOTAL = 200;
 
 /**
- * When Claude Live passes work on, it runs this scheduled task ("Wake Claude for Muse"),
- * which wakes Claude in the project at once. Needs CLAUDE_WAKE_TOKEN. Each run uses the
- * owner's Claude subscription, so runs are capped. Past the cap, the hourly check picks it up.
+ * When Claude Live passes work on, it runs this scheduled task ("Wake Claude for Muse").
+ * For Hire a Drone it does the work. For another project it posts one line in the Hire a
+ * Drone project chat, and the coordinator there passes the ids to that project, so one
+ * CLAUDE_WAKE_TOKEN covers every project. A run started by the token has no tool for
+ * starting other tasks. Runs use the owner's Claude subscription, so they are capped.
  */
 export const CLAUDE_WAKE_TASK_ID = "trig_01MzBQzeED2P5jVw5p8JPADW";
+/** Other projects' channels. Each must also be listed in that task's instructions. */
+export const SLACK_WAKE_CHANNELS = [
+  "C0CV66ZTHMZ", // proj-cesspronet
+  "C0CV66ZTGE7", // proj-cesspro-technologies
+  "C0CVAELFLK0", // proj-fundpartner
+  "C0D00A7VAP3", // proj-poolr
+  "C0D00FXJX0R", // proj-iynfluencer
+  "C0D02AJ6C4U", // proj-game
+];
+/** Per channel. */
 export const CLAUDE_WAKES_PER_HOUR = 10;
 export const CLAUDE_WAKES_PER_DAY = 40;
+/** Across every project. Anthropic allows 30 an hour for one task. */
+export const CLAUDE_WAKES_PER_HOUR_TOTAL = 20;
+export const CLAUDE_WAKES_PER_DAY_TOTAL = 80;
 /** Emails to Clemence about decisions Muse is waiting for. */
 export const SLACK_OWNER_EMAILS_PER_DAY = 5;
 
