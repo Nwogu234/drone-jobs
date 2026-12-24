@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { absoluteUrl } from "@/config/site";
 import { getMarket, type MarketCode } from "@/config/markets";
 import { formatMoney } from "@/config/services";
+import { setActor } from "@/lib/actor";
 import { readLeadCode } from "@/lib/credits";
 import { DEFAULT_TRAVEL_RADIUS_KM, haversineKm, type GeoPoint } from "@/lib/geo";
 import type { Pilot, PilotBidRule, PublicBid } from "@/lib/types";
@@ -89,6 +90,7 @@ export async function pilotFromToken(supabase: SupabaseClient, token: string): P
     .eq("id", access.pilot_id)
     .maybeSingle();
   if (pilotError) throw new Error(pilotError.message);
+  if (pilot) setActor({ type: "pilot", id: pilot.id, name: pilot.business_name });
   return (pilot as Pilot | null) ?? null;
 }
 
@@ -167,6 +169,7 @@ export async function pilotFromAuth(
   if (lead) {
     const { data, error } = await supabase.from("pilots").select("*").eq("id", lead.pilotId).maybeSingle();
     if (error) throw new Error(error.message);
+    if (data) setActor({ type: "pilot", id: data.id, name: data.business_name });
     return data ? { pilot: data as Pilot, briefId: lead.briefId } : null;
   }
   if (typeof auth.token === "string") {

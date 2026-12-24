@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
-import { can, getAdminSession } from "@/lib/admin-auth";
+import { can, getAdminSession, homePathFor } from "@/lib/admin-auth";
 import {
   DOMAIN_CHECK_HOURS,
   type DomainStatus,
@@ -111,7 +111,7 @@ function CheckSummary({ domain }: { domain: SendingDomain }) {
 export default async function DomainsPage({ searchParams }: { searchParams?: { done?: string; error?: string } }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin");
-  if (!can(session, "domains")) redirect("/admin");
+  if (!can(session, "domains")) redirect(homePathFor(session.role));
   const manager = can(session, "manageDomains");
 
   let domains: SendingDomain[] = [];

@@ -2,10 +2,11 @@ import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } fr
 import { promisify } from "util";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { setActor } from "@/lib/actor";
 import { getServiceClient } from "@/lib/supabase";
 
 /**
- * Admin sign-in with three roles.
+ * Admin sign-in with four roles.
  *
  *   lord        The owner. Signs in with ADMIN_PASSWORD (no email). Unrestricted:
  *               money, settings, credit pricing and managing the team. Not stored
@@ -13,12 +14,16 @@ import { getServiceClient } from "@/lib/supabase";
  *   management  Own email + password. Briefs, pilots, credit refunds, and
  *               assigning and checking workers. No money, settings or team management.
  *   worker      Own email + password. Only the Job Radar queue and their tasks.
+ *   ai_worker   Own email + password, for an AI assistant (Muse). The Job Radar queue,
+ *               the handbook, the job and pilot part of the activity log, and recording
+ *               messages it sent on other websites. No team, money, settings, refunds,
+ *               client contact details or sending domains.
  *
  * The session cookie is signed with a key derived from ADMIN_PASSWORD, so changing
  * ADMIN_PASSWORD signs everyone out.
  */
 
-export type AdminRole = "lord" | "management" | "worker";
+export type AdminRole = "lord" | "management" | "worker" | "ai_worker";
 
 export const ADMIN_COOKIE = "dj_admin_session";
 export const ADMIN_COOKIE_MAX_AGE = 60 * 60 * 12; // 12 hours
@@ -29,6 +34,7 @@ export const ROLE_LABELS: Record<AdminRole, string> = {
   lord: "Lord admin",
   management: "Management admin",
   worker: "Worker admin",
+  ai_worker: "AI Worker",
 };
 
 /** What each role may do. Check with `can(session, "...")`. */
@@ -38,9 +44,19 @@ const PERMISSIONS = {
   /** Pilot credit refunds for fake leads. */
   refunds: ["lord", "management"],
   /** The Job Radar queue: see leads, copy replies, mark posted or skipped. */
-  radar: ["lord", "management", "worker"],
+  radar: ["lord", "management", "worker", "ai_worker"],
   /** Assign radar leads to workers and see what each worker has done. */
   manageWorkers: ["lord", "management"],
+  /** Read the handbook jobs that are only for managers. */
+  managerHandbook: ["lord", "management"],
+  /** Ask the Manager AI questions and send the daily report. */
+  assistant: ["lord", "management", "worker"],
+  /** Read the activity log. Without activityAll: only job, lead and pilot entries. */
+  activity: ["lord", "management", "ai_worker"],
+  /** Read every activity log entry, including money, team, clients and disputes. */
+  activityAll: ["lord", "management"],
+  /** Record a message sent on another website. */
+  reportMessages: ["lord", "management", "ai_worker"],
   /** Add, edit and remove worker handbook entries and screenshots. Everyone can read it. */
   editHandbook: ["lord", "management"],
   /** See cold-email sending domains, run blacklist checks and retire a listed domain. */
@@ -75,7 +91,7 @@ export function can(session: Pick<AdminSession, "role"> | null, permission: Admi
 }
 
 export function homePathFor(role: AdminRole): string {
-  return role === "worker" ? "/admin/radar" : "/admin";
+  return role === "worker" || role === "ai_worker" ? "/admin/radar" : "/admin";
 }
 
 // ---------------------------------------------------------------------------
@@ -177,7 +193,7 @@ function readCookie(): CookiePayload | null {
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as CookiePayload;
     if (!payload || typeof payload.e !== "number" || payload.e * 1000 < Date.now()) return null;
-    if (!["lord", "management", "worker"].includes(payload.r)) return null;
+    if (!(payload.r in ROLE_LABELS)) return null;
     if (payload.r !== "lord" && !payload.u) return null;
     return payload;
   } catch {
@@ -194,6 +210,7 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const payload = readCookie();
   if (!payload) return null;
   if (payload.r === "lord") {
+    setActor({ type: "owner", name: "Owner" });
     return { role: "lord", userId: null, name: "Lord admin", email: null };
   }
   try {
@@ -203,6 +220,7 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
       .eq("id", payload.u)
       .maybeSingle();
     if (!data || !data.is_active || data.session_version !== payload.v) return null;
+    setActor({ type: "admin", id: data.id, name: data.name });
     return { role: data.role as AdminRole, userId: data.id, name: data.name, email: data.email };
   } catch {
     return null;

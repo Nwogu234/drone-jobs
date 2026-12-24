@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
 import { AGENT_LABELS, type AgentName } from "@/config/agents";
-import { can, getAdminSession } from "@/lib/admin-auth";
+import { can, getAdminSession, homePathFor } from "@/lib/admin-auth";
 import { REPORT_FIELDS } from "@/lib/agents/assistant";
 import { hasAgentAi } from "@/lib/agents/claude";
 import type { AgentAction, AgentFinding, AgentSetting } from "@/lib/agents/store";
@@ -90,7 +90,7 @@ interface Report {
 export default async function AgentsPage({ searchParams }: { searchParams?: { done?: string; error?: string } }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin");
-  if (!can(session, "agents")) redirect("/admin/assistant");
+  if (!can(session, "agents")) redirect(homePathFor(session.role));
   const owner = can(session, "agentSwitch");
 
   let settings: AgentSetting[] = [];

@@ -9,6 +9,7 @@ import {
 import { getMarket } from "@/config/markets";
 import { absoluteUrl } from "@/config/site";
 import { isTestName } from "@/config/test-data";
+import { setActor } from "@/lib/actor";
 import { RunLog, getSetting, saveState } from "@/lib/agents/store";
 import { DOMAIN_CHECK_HOURS, type SendingDomain, checkDomain, suggestedStatus } from "@/lib/domain-health";
 import { pingIndexNow, sitemapFingerprint, sitemapUrls } from "@/lib/indexnow";
@@ -188,6 +189,7 @@ async function pingSearchEngines(log: RunLog, state: Record<string, unknown>): P
 }
 
 export async function runWorkerAgent(supabase: SupabaseClient, trigger: string, budgetMs = 270_000): Promise<WorkerResult> {
+  setActor({ type: "system", name: "Worker AI" });
   const deadline = Date.now() + budgetMs;
   const setting = await getSetting(supabase, "worker");
   if (!setting?.enabled) return { ran: false, reason: "The Worker AI is switched off.", actions: 0, failed: 0 };

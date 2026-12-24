@@ -42,6 +42,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | Who | What | Result | Record |
 |---|---|---|---|---|
+| 2026-12-24 | Claude | Activity log and AI Worker login, on a private copy (real Postgres and PostgREST) | 75 of 75 checks passed; real Muse sign-in not tested until switch-on | project files, `track-record/tests/2026-12-24-activity-log/` |
 | 2026-12-24 | Claude | Instant Slack replies, against stand-in Slack, AI and database | 24 of 24 checks passed; real AI answers and real Slack not tested until switch-on | project files, `track-record/tests/2026-12-24-slack-instant-replies/` |
 | 2026-12-04 | Claude | Low-risk quoting on a private copy | 52 of 52 checks passed; 1 display issue fixed | [qa/2026-12-04-low-risk-quoting.md](qa/2026-12-04-low-risk-quoting.md) |
 | 2026-12-02 | Manus | Real Stripe test-mode payments on a private copy | All payments credited exactly once (30 → 100); 3 display fixes in #22 | [qa/2026-12-02-manus-stripe.md](qa/2026-12-02-manus-stripe.md) |
@@ -53,6 +54,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | File | Result |
 |---|---|---|
+| 2026-12-24 | `supabase/activity-log-2026-12-24.sql` (activity log, AI Worker role) | Waiting to be run |
 | 2026-12-04 09:43 | `supabase/risk-free-quoting-2026-12-04.sql` (reviews, invites, new credit reasons) | Run; all four checks "ok" |
 | 2026-12-04 09:00 | `supabase/client-accounts-2026-12-04.sql` (client accounts) | Run; all four checks "ok" |
 | 2026-12-02 | `cleanup-stripe-test-2026-12-02.sql` (removes the Stripe test pilot) | Waiting to be run |

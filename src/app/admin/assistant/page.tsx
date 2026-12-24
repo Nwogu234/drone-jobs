@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
 import { ASSISTANT_DAILY_LIMIT } from "@/config/agents";
-import { getAdminSession } from "@/lib/admin-auth";
+import { can, getAdminSession, homePathFor } from "@/lib/admin-auth";
 import { REPORT_FIELDS, authorKey, countToday, loadConversation } from "@/lib/agents/assistant";
 import { type AgentFinding, openFindings } from "@/lib/agents/store";
 import type { AssistantMessage } from "@/lib/agents/assistant";
@@ -37,6 +37,7 @@ interface TodayReport {
 export default async function AssistantPage({ searchParams }: { searchParams?: { done?: string; error?: string } }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin");
+  if (!can(session, "assistant")) redirect(homePathFor(session.role));
 
   let messages: AssistantMessage[] = [];
   let findings: AgentFinding[] = [];

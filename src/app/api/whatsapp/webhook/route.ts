@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
+import { setActor } from "@/lib/actor";
 import { getServiceClient } from "@/lib/supabase";
 import type { Pilot } from "@/lib/types";
 import { whatsappDigits } from "@/lib/validation";
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   if (!validSignature(payload, request.headers.get("x-hub-signature-256"))) {
     return new NextResponse("Bad signature", { status: 401 });
   }
+  setActor({ type: "system", name: "WhatsApp reply" });
   try {
     const body = JSON.parse(payload) as {
       entry?: { changes?: { value?: { messages?: { from?: string; text?: { body?: string }; button?: { text?: string } }[] } }[] }[];

@@ -5,7 +5,7 @@ import { getServiceClient } from "@/lib/supabase";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ROLES = new Set(["management", "worker"]);
+const ROLES = new Set(["management", "worker", "ai_worker"]);
 
 function back(request: Request, query = "") {
   return NextResponse.redirect(new URL(`/admin/team${query}`, request.url), 303);

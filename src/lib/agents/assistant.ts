@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ASSISTANT_DAILY_LIMIT } from "@/config/agents";
 import { isFollowupDue } from "@/config/radar";
 import { SITE } from "@/config/site";
-import type { AdminSession } from "@/lib/admin-auth";
+import { type AdminSession, can } from "@/lib/admin-auth";
 import { askClaude, askClaudeJson } from "@/lib/agents/claude";
 import { openFinding, openFindings } from "@/lib/agents/store";
 import { type HandbookEntry, STARTER_ENTRIES, isManagerEntry } from "@/lib/handbook";
@@ -45,7 +45,7 @@ async function handbookFor(supabase: SupabaseClient, session: AdminSession): Pro
     "kind" | "title" | "how_often" | "body"
   >[];
   return rows
-    .filter((e) => session.role !== "worker" || !isManagerEntry(e))
+    .filter((e) => can(session, "managerHandbook") || !isManagerEntry(e))
     .map((e) => `## ${e.kind.toUpperCase()}: ${e.title}${e.how_often ? ` (${e.how_often})` : ""}\n${e.body}`)
     .join("\n\n")
     .slice(0, 60_000);
