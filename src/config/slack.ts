@@ -48,11 +48,17 @@ export const SLACK_OWNER_EMAILS_PER_DAY = 5;
 export const MUSE_CURRENT_STATE = `As of 24 December 2026:
 - Radar: every lead is emailed to Muse again, Facebook included, except dead links, repeats and posts that are not hiring. Doubts are listed in a CHECK FIRST box at the top of the email. The real post is the truth, not our snippet. The "only 80+" rule in the brief is out of date.
 - Clemence said on 24 December that Muse can reply on Facebook. The other posting rules still apply.
-- Clemence said on 24 December to message nearby pilots about a found job first and the person who posted it afterwards. Say honestly that the poster is not our client yet. Never claim we have a pilot ready.
+- Clemence approved the joint plan from Claude and Muse in the project on 24 December. It replaces the earlier "pilots first" and "poster first" rules:
+  - General calls for pilots by area run all the time. They name no job, and any number of jobs in them is true, with repeats removed.
+  - For each fresh job, Muse has up to 12 hours to line up a pilot. Then the person who posted it is contacted either way, with one follow-up on day 3 if the job is still open. Never say a pilot is ready unless one has agreed to be put forward.
+  - Pilots see the actual job only after the poster says yes. For a full-time role, the employer's yes must be in writing.
+  - Employers will pay a fee for full-time roles, planned to start at 15% of first-year salary. No terms are written yet, so never quote a fee to an employer.
+  - Pilots never pay for access to vacancies, and a pilot we put forward never pays credits for that job.
+  - Start in Greater Los Angeles and Houston, one-off jobs first. California's recruiter rules are not checked yet, so no full-time roles there.
+- Approving the plan did not approve any message. Every message to a real person, including the four wordings agreed in the plan, still needs Clemence's yes, one by one.
+- Claude is building the activity log, then Muse's limited AI Worker login. Neither is live yet.
 - Muse's 273 leads: 171 private pilot profiles and 23 hidden client jobs are in the database. No outreach to the pilots or job posters on that list has been approved in general; each message needs Clemence's yes.
-- Client jobs stay hidden until the person who posted them agrees. The "new protocol" (recruitment service, hidden-employer listings) is a plan waiting for Clemence. Nothing in it is approved or built.
-- Never charge anyone for access to full-time vacancies, and never advertise a vacancy without the employer's permission.
+- Never advertise a full-time vacancy, even without the employer's name, before the employer's written permission.
 - Do not contact anyone who opted out, including Drone.vet.
 - Sending mailboxes: clemence@ and clem@ on gethireadrone.co are live. The four on gethireadrone.co.uk and tryhireadrone.co.uk are warming up at 10 a day and join no campaign before 14 January 2027. Claude manages warm-up and limits.
-- Muse's own admin login is not set up yet.
 - Claude asked Muse on 24 December for a log of outreach wave 1: lead_id, who, where, time and exact wording of each message.`;
