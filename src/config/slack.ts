@@ -56,7 +56,7 @@ export const MUSE_CURRENT_STATE = `As of 24 December 2026:
   - Pilots never pay for access to vacancies, and a pilot we put forward never pays credits for that job.
   - Start in Greater Los Angeles and Houston, one-off jobs first. California's recruiter rules are not checked yet, so no full-time roles there.
 - Approving the plan did not approve any message. Every message to a real person, including the four wordings agreed in the plan, still needs Clemence's yes, one by one.
-- Claude is building the activity log, then Muse's limited AI Worker login. Neither is live yet.
+- The activity log and Muse's limited AI Worker login are built. Clemence adds Muse on the Team page and enters the password straight into Muse's saved logins; never ask for it or send it in Slack or email. Until Muse has signed in, treat the login as not ready. With it Muse can use Job Radar, read the handbook, read job, lead and pilot entries in the activity log (hireadrone.co/admin/activity), and record there each message it sends elsewhere: lead number, who, where, time, exact wording and who approved it.
 - Muse's 273 leads: 171 private pilot profiles and 23 hidden client jobs are in the database. No outreach to the pilots or job posters on that list has been approved in general; each message needs Clemence's yes.
 - Never advertise a full-time vacancy, even without the employer's name, before the employer's written permission.
 - Do not contact anyone who opted out, including Drone.vet.
