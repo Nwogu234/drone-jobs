@@ -177,6 +177,12 @@ export async function getReplyWatch(supabase: SupabaseClient): Promise<ReplyWatc
 
 /** Checks Instantly for new replies. If it cannot for an hour, the owner is told that too, once a day. */
 export async function checkInstantlyReplies(supabase: SupabaseClient, now = Date.now()): Promise<{ alerts: number; error: string | null }> {
+  // Before job-calls-2026-12-24.sql has been run there is nowhere to note a reply: say so in the
+  // server log, but send no "not working" email about a check that has not been set up yet.
+  const ready = await supabase.from("outreach_replies").select("id").limit(1);
+  if (ready.error?.code === "PGRST205" || ready.error?.code === "42P01") {
+    return { alerts: 0, error: "Not set up yet: run supabase/job-calls-2026-12-24.sql" };
+  }
   const watch = await getReplyWatch(supabase);
   let alerts = 0;
   const errors: string[] = [];
