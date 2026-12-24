@@ -1,10 +1,12 @@
 import {
+  RADAR_PILOT_SEARCHES_PER_SCAN,
   RADAR_WEB_FRESHNESS,
   RADAR_WEB_QUERIES,
   RADAR_WEB_SEARCHES_PER_DAY,
   RADAR_WEB_SEARCHES_PER_SCAN,
   type WebSearchQuery,
 } from "@/config/radar-web";
+import { loadPilotSearches, pickPilotSearches } from "@/lib/radar/pilot-areas";
 import { cleanText, type SourceResult } from "@/lib/radar/sources";
 import type { RawPost } from "@/lib/radar/types";
 import { getServiceClient } from "@/lib/supabase";
@@ -26,6 +28,8 @@ interface WebState {
   used: number;
   /** Where the next scan starts in RADAR_WEB_QUERIES. */
   next: number;
+  /** Searches around signed-up pilots, and the day each last ran. */
+  ran?: Record<string, string>;
 }
 
 interface BraveResult {
@@ -74,19 +78,29 @@ export function braveToPost(item: BraveResult, now = Date.now()): RawPost | null
   };
 }
 
-/** The searches for this scan, and the state to save after it. */
+/** The searches for this scan (around our pilots first, then the general ones), and the state to save after it. */
 export function pickQueries(
   state: WebState | null,
   today: string,
   all: WebSearchQuery[] = RADAR_WEB_QUERIES,
   perScan = RADAR_WEB_SEARCHES_PER_SCAN,
   perDay = RADAR_WEB_SEARCHES_PER_DAY,
-): { queries: WebSearchQuery[]; state: WebState } {
+  aroundPilots: WebSearchQuery[] = [],
+): { queries: WebSearchQuery[]; pilotQueries: WebSearchQuery[]; state: WebState } {
   const used = state?.day === today ? state.used : 0;
   const start = (state?.next ?? 0) % Math.max(all.length, 1);
-  const count = Math.max(0, Math.min(perScan, perDay - used, all.length));
+  const room = Math.max(0, Math.min(perScan, perDay - used));
+  const pilotQueries = pickPilotSearches(aroundPilots, state?.ran ?? {}, today, Math.min(room, RADAR_PILOT_SEARCHES_PER_SCAN));
+  // Forgets searches no longer wanted, so the list cannot grow for ever.
+  const ran = Object.fromEntries(aroundPilots.flatMap(({ q }) => (state?.ran?.[q] ? [[q, state.ran[q]]] : [])));
+  for (const { q } of pilotQueries) ran[q] = today;
+  const count = Math.min(room - pilotQueries.length, all.length);
   const queries = Array.from({ length: count }, (_, i) => all[(start + i) % all.length]);
-  return { queries, state: { day: today, used: used + count, next: (start + count) % Math.max(all.length, 1) } };
+  return {
+    queries,
+    pilotQueries,
+    state: { day: today, used: used + pilotQueries.length + count, next: (start + count) % Math.max(all.length, 1), ran },
+  };
 }
 
 async function braveSearch(key: string, query: WebSearchQuery): Promise<BraveResult[]> {
@@ -121,12 +135,17 @@ export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
   } catch {
     saved = null;
   }
-  const { queries, state } = pickQueries(saved, today);
-  if (queries.length === 0) return { posts: [], notes: [] };
+  const notes: string[] = [];
+  const aroundPilots = await loadPilotSearches(supabase).catch((error) => {
+    notes.push(`Searches around pilots skipped: ${error instanceof Error ? error.message : "error"}.`);
+    return [] as WebSearchQuery[];
+  });
+  const { queries: general, pilotQueries, state } = pickQueries(saved, today, undefined, undefined, undefined, aroundPilots);
+  const queries = [...pilotQueries, ...general];
+  if (queries.length === 0) return { posts: [], notes };
   // Save first, so two scans at once cannot both spend the same day's searches.
   await supabase.from("outreach_state").upsert({ key: STATE_KEY, value: JSON.stringify(state) }, { onConflict: "key" });
 
-  const notes: string[] = [];
   const posts = new Map<string, RawPost>();
   let failed = 0;
   let empty = 0;
@@ -137,7 +156,9 @@ export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
         if (items.length === 0) empty++;
         for (const item of items) {
           const post = braveToPost(item, now);
-          if (post && !posts.has(post.externalId)) posts.set(post.externalId, post);
+          if (!post) continue;
+          if (pilotQueries.includes(query)) posts.set(post.externalId, { ...post, nearPilot: true });
+          else if (!posts.has(post.externalId)) posts.set(post.externalId, post);
         }
       } catch (error) {
         failed++;
@@ -146,5 +167,6 @@ export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
     }),
   );
   notes.push(`Web search: ${queries.length - failed} of ${queries.length} searches ran, ${posts.size} results${empty ? ` (${empty} searches found nothing)` : ""}.`);
+  if (pilotQueries.length) notes.push(`Around our pilots: ${pilotQueries.map(({ q }) => q).join("; ")}.`);
   return { posts: Array.from(posts.values()), notes };
 }

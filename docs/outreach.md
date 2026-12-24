@@ -229,6 +229,8 @@ Hotspots in countries we do not email (for example the US or India) are only rep
 - **Reddit** closed public search to readers without an approved API key on 30 May 2026, and commercial use needs a deal with Reddit. Without `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET` the radar now skips Reddit with one note.
 - **Bluesky** public search answers 403 to readers who are not signed in. Set `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` (a free app password from a read-only account) and the radar searches it. Until then the Manager AI shows an info finding.
 - **Google Alerts feeds** (`RADAR_FEED_URLS`) are the only source working without keys.
+- **Web search** (`src/config/radar-web.ts`, Brave) runs up to 8 searches a scan and 24 a day.
+- **Searches around our pilots come first** (`src/lib/radar/pilot-areas.ts`): each signed-up pilot's town, nearby larger towns and country are searched from the next scan after they join, up to 5 of the 8 searches, each at most once a day. South African pilots get the whole country. Their finds are read before the others. The searches used are listed in the last scan's note on Admin > Job Radar.
 - Search words (`src/config/radar.ts`) now include 7 languages; each scan runs 12 of them in turn.
 
 ## United States (added 9 Dec 2026)
