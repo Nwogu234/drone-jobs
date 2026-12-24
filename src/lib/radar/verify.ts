@@ -30,7 +30,9 @@ export type LinkCheck =
   /** It will never pass (gone, wrong post, can't be reached by Muse): remember and do not try again. */
   | { status: "reject"; reason: string }
   /** Could not tell this time (timeout, server error): try again next run. */
-  | { status: "retry"; reason: string };
+  | { status: "retry"; reason: string }
+  /** The server cannot check this site; the lead is still sent, clearly labelled as not checked. */
+  | { status: "unverified"; reason: string };
 
 function hostOf(url: string): string {
   try {
@@ -42,10 +44,6 @@ function hostOf(url: string): string {
 
 /** Sites where a logged-out server only ever gets a log-in wall, so nothing about the post can be checked. */
 const LOGIN_WALLED: [RegExp, string][] = [
-  [
-    /(^|\.)(facebook|fb)\.com$/,
-    "Facebook: the server cannot open the post (log-in wall) or see what Muse's Page sees; group posts are members-only and most groups do not let Pages post. Kept in the admin queue for a person who is in the group.",
-  ],
   [/(^|\.)instagram\.com$/, "Instagram: log-in wall, the server cannot check the post."],
   [/(^|\.)linkedin\.com$/, "LinkedIn: log-in wall, the server cannot check the post."],
   [/(^|\.)nextdoor\.(com|co\.uk)$/, "Nextdoor: members only, the server cannot check the post."],
@@ -158,7 +156,7 @@ export async function checkPublicPage(url: string, title: string | null, now = D
   }
   if (response.status === 404 || response.status === 410) return { status: "reject", reason: `the link is gone (${response.status})` };
   if (response.status === 401 || response.status === 403) {
-    return { status: "reject", reason: `the site refused the server (${response.status}), so the post cannot be checked` };
+    return { status: "unverified", reason: `the site refused the server (${response.status}), so the post could not be checked` };
   }
   if (response.status >= 500 || response.status === 429) return { status: "retry", reason: `the site answered ${response.status}` };
   if (!response.ok) return { status: "reject", reason: `the site answered ${response.status}` };
@@ -167,7 +165,7 @@ export async function checkPublicPage(url: string, title: string | null, now = D
   const gone = text.match(GONE)?.[0];
   if (gone) return { status: "reject", reason: `the page says "${gone}"` };
   if (!pageMatchesTitle(text, title)) {
-    return { status: "reject", reason: "the page the link opens does not contain the post's title, so it is probably a different post or a list page" };
+    return { status: "unverified", reason: "the page the link opens does not contain the post's title, so it may be a different post or a list page" };
   }
   const postedAt = pageDate(html, now);
   const finalHost = hostOf(response.url || url);
@@ -219,8 +217,8 @@ export async function checkRedditPost(url: string, title: string | null): Promis
   }
   if (!token) {
     return {
-      status: "reject",
-      reason: "Reddit: without approved Reddit API keys the server is refused (403), so it cannot check the post is live, its date or that the link opens the right post.",
+      status: "unverified",
+      reason: "Reddit refuses the server without approved Reddit API keys, so it could not check the post is live, its date or that the link opens the right post",
     };
   }
   let response: Response;
@@ -257,10 +255,77 @@ export async function checkRedditPost(url: string, title: string | null): Promis
   };
 }
 
+function metaContent(html: string, name: string): string | null {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    if (!new RegExp(`(?:property|name)\\s*=\\s*["']${name}["']`, "i").test(tag)) continue;
+    const value = tag.match(/content\s*=\s*"([^"]*)"/i)?.[1] ?? tag.match(/content\s*=\s*'([^']*)'/i)?.[1];
+    if (value) return htmlToText(value.replace(/&#0?39;|&#x27;/gi, "'"));
+  }
+  return null;
+}
+
+/** Facebook only states a post's time inside its page data; null when it is not there. */
+export function facebookDate(html: string, now = Date.now()): string | null {
+  const unix = html.match(/"(?:creation_time|publish_time|created_time)"\s*:\s*(\d{10})\b/)?.[1];
+  return unix ? validDate(new Date(Number(unix) * 1000).toISOString(), now) : null;
+}
+
+/**
+ * Opens a Facebook post link without logging in. Public posts usually come
+ * back with the real post text in the page preview tags (checked 24 Dec: 13
+ * of 14 lead links opened the post in a logged-out browser). Never a reason
+ * to drop a lead: anything the server can't see is sent, labelled.
+ */
+export async function checkFacebookPost(url: string, title: string | null, now = Date.now()): Promise<LinkCheck> {
+  if (/facebook\.com\/fb-answers\//i.test(url)) {
+    return {
+      status: "unverified",
+      reason: "this link is a Facebook \"answers\" page (a Meta AI summary of several posts), not one post: find the original post on that page",
+    };
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html", "Accept-Language": "en" },
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    return { status: "unverified", reason: `Facebook did not answer the server (${error instanceof Error ? error.message : "error"})` };
+  }
+  if (!response.ok) return { status: "unverified", reason: `Facebook answered ${response.status} to the server` };
+  const html = await readCapped(response);
+  if (/This content isn(?:'|&#039;|’)t available/i.test(html)) {
+    return {
+      status: "unverified",
+      reason: "Facebook shows \"This content isn't available\" to a logged-out visitor: the post is in a private group (members only) or was deleted",
+    };
+  }
+  const description = metaContent(html, "og:description") ?? metaContent(html, "description");
+  const ogTitle = metaContent(html, "og:title") ?? "";
+  if (!description || /log in or sign up|see posts, photos and more on facebook/i.test(description)) {
+    return { status: "unverified", reason: "Facebook gave the server its log-in page, not the post" };
+  }
+  const pageText = `${ogTitle}\n${description}`;
+  const matches = !title || pageMatchesTitle(pageText, title);
+  const postedAt = facebookDate(html, now);
+  return {
+    status: "ok",
+    postedAt,
+    dateSource: postedAt ? "Facebook's own post time" : "",
+    pageText,
+    checked: `The server opened the exact Facebook link (not logged in): the post is public and its text is below.${
+      matches ? "" : " WARNING: the post's text does not match the title the search gave, so check it is the job described."
+    }`,
+  };
+}
+
 /** Runs the right check for the link. */
 export async function checkLink(url: string, title: string | null, now = Date.now()): Promise<LinkCheck> {
+  if (/(^|\.)(facebook|fb)\.com$/.test(hostOf(url))) return checkFacebookPost(url, title, now);
   const blocked = uncheckableReason(url);
-  if (blocked) return { status: "reject", reason: blocked };
+  if (blocked) return { status: "unverified", reason: blocked };
   if (/(^|\.)reddit\.com$/.test(hostOf(url)) || hostOf(url) === "redd.it") return checkRedditPost(url, title);
   return checkPublicPage(url, title, now);
 }

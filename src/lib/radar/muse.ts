@@ -375,7 +375,7 @@ async function checkLead(lead: MuseLead, verified: Verified): Promise<MuseCheck 
     messages: [
       {
         role: "user",
-        content: `<post>\nToday: ${new Date().toISOString().slice(0, 10)}\nPost date: ${verified.postedAt.slice(0, 10)} (${verified.dateSource})\nLink: ${lead.url}\n${kind}:\n${leadText(lead).slice(0, 3000)}${page}\n</post>`,
+        content: `<post>\nToday: ${new Date().toISOString().slice(0, 10)}\nPost date: ${verified.postedAt ? `${verified.postedAt.slice(0, 10)} (${verified.dateSource})` : "not known"}\nLink: ${lead.url}\n${kind}:\n${leadText(lead).slice(0, 3000)}${page}\n</post>`,
       },
     ],
   });
@@ -387,16 +387,18 @@ async function checkLead(lead: MuseLead, verified: Verified): Promise<MuseCheck 
 
 /** What the server confirmed about a lead before the email. */
 export interface Verified {
-  postedAt: string;
+  postedAt: string | null;
   dateSource: string;
   pageText: string;
   checked: string;
+  /** Things Muse must check first (old post, no date, not checked, unpaid...). */
+  warnings: string[];
 }
 
 /**
- * Turns a link check into a send/skip decision with a confirmed post date.
- * Without a date from the platform, the page itself or the search engine, the
- * lead is not sent: Muse found that undated leads were mostly stale.
+ * Turns a link check into a send/skip decision. Since 24 Dec 2026 (Clemence:
+ * "from now all send all leads to muse") only a link that is confirmed gone is
+ * dropped; everything the server could not confirm is sent with a warning.
  */
 export function verifiedFrom(
   link: LinkCheck,
@@ -405,18 +407,38 @@ export function verifiedFrom(
 ): { ok: true; verified: Verified } | { ok: false; retry: boolean; reason: string } {
   if (link.status === "retry") return { ok: false, retry: true, reason: link.reason };
   if (link.status === "reject") return { ok: false, retry: false, reason: link.reason };
-  let postedAt = link.postedAt;
-  let dateSource = link.dateSource;
+  const warnings: string[] = [];
+  let postedAt = link.status === "ok" ? link.postedAt : null;
+  let dateSource = link.status === "ok" ? link.dateSource : "";
   if (!postedAt && webOrigin(lead) === "search" && lead.posted_at) {
     postedAt = lead.posted_at;
     dateSource = "the search engine's page date (an estimate)";
   }
-  if (!postedAt) return { ok: false, retry: false, reason: "no post date: neither the page nor the search engine states one, so it may be old" };
-  const ageDays = (now - new Date(postedAt).getTime()) / 86_400_000;
-  if (ageDays > MUSE_MAX_POST_AGE_DAYS) {
-    return { ok: false, retry: false, reason: `stale: posted ${Math.floor(ageDays)} days ago (${postedAt.slice(0, 10)}, ${dateSource})` };
+  if (!postedAt && lead.source !== "web" && lead.posted_at) {
+    postedAt = lead.posted_at;
+    dateSource = "the platform's post time";
   }
-  return { ok: true, verified: { postedAt, dateSource, pageText: link.pageText, checked: link.checked } };
+  if (link.status === "unverified") warnings.push(`NOT CHECKED: ${link.reason}.`);
+  if (!postedAt) {
+    warnings.push(
+      webOrigin(lead) === "alerts" && lead.posted_at
+        ? `POST DATE NOT KNOWN: Google Alerts found it ${formatUtc(lead.posted_at)}, but the post may be much older.`
+        : "POST DATE NOT KNOWN: it may be weeks, months or years old.",
+    );
+  } else {
+    const ageDays = (now - new Date(postedAt).getTime()) / 86_400_000;
+    if (ageDays > MUSE_MAX_POST_AGE_DAYS) warnings.push(`OLD POST: posted ${Math.floor(ageDays)} days ago (${postedAt.slice(0, 10)}, ${dateSource}).`);
+  }
+  return {
+    ok: true,
+    verified: {
+      postedAt,
+      dateSource,
+      pageText: link.status === "ok" ? link.pageText : "",
+      checked: link.status === "ok" ? link.checked : "Not checked by the server (see the warning at the top).",
+      warnings,
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -430,7 +452,7 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string, verified
   const summary = (check.jobSummary || lead.title || "Drone job").replace(/\s+/g, " ").slice(0, 70);
   const subject = `[JOB RADAR] ${platform} — ${location ?? "Location unknown"} — ${summary}`;
 
-  const posted = `${formatUtc(verified.postedAt)} (${verified.dateSource})`;
+  const posted = verified.postedAt ? `${formatUtc(verified.postedAt)} (${verified.dateSource})` : postedAtFor(lead);
   const paid =
     check.paid === "paid"
       ? `Paid${check.paidQuote !== NOT_STATED ? `: ${check.paidQuote}` : ""}`
@@ -448,7 +470,12 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string, verified
     ["Posted at", posted],
     ["Location", location ? `${location} (radar's reading of the post text; confirm on the post)` : NOT_STATED],
     ["Job needed", check.jobNeeded],
-    ["Exact post text", postTextFor(lead)],
+    [
+      "Exact post text",
+      verified.pageText && platform === "Facebook"
+        ? `From the post itself (the server opened the link, not logged in), word for word:\n"${verified.pageText.trim()}"`
+        : postTextFor(lead),
+    ],
     ["Intent signals", check.intentSignals || lead.reason || NOT_STATED],
     ["Urgency/deadline", check.urgency],
     ["Budget mentioned", check.budget],
@@ -463,7 +490,7 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string, verified
             isPageBoilerplate(lead.body) ? ": it only had the title to go on" : ""
           })`,
     ],
-    ["Checks done", `${verified.checked} Post date confirmed within ${MUSE_MAX_POST_AGE_DAYS} days. Not resolved, filled, stale or unpaid by the text. Same text not sent before.`],
+    ["Checks done", `${verified.checked} Same link and same text not sent before.`],
   ];
   const extra: [string, string][] = [
     ["Radar note", check.note],
@@ -472,7 +499,9 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string, verified
     ["Admin queue", absoluteUrl("/admin/radar")],
   ];
 
+  const warnings = verified.warnings;
   const text = [
+    ...(warnings.length ? ["CHECK FIRST:", ...warnings.map((w) => `* ${w}`), ""] : []),
     ...summaryLines.map(([label, value]) => `${label}: ${value}`),
     "",
     ...fields.map(([label, value]) => `- ${label}: ${value}`),
@@ -489,6 +518,7 @@ export function museEmail(lead: MuseLead, check: MuseCheck, to: string, verified
         : escapeHtml(value).replace(/\n/g, "<br>")
     }</li>`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">
+${warnings.length ? `<p style="background:#fff4d6;padding:8px;border-radius:4px"><strong>CHECK FIRST:</strong><br>${warnings.map((w) => escapeHtml(w)).join("<br>")}</p>` : ""}
 <p style="background:#eef6ff;padding:8px;border-radius:4px">${summaryLines
     .map(([l, v]) => `<strong>${escapeHtml(l)}:</strong> ${escapeHtml(v)}`)
     .join("<br>")}</p>
@@ -624,13 +654,14 @@ export async function sendMuseLeads(limit = MUSE_MAX_PER_RUN): Promise<MuseRunRe
       continue;
     }
 
-    const why = !check.clearIntent
-      ? check.category
-      : !check.sameRequest
-        ? "mixed: the title and the text describe different requests, so the link may open another post"
-        : check.paid === "unpaid"
-          ? `unpaid${check.paidQuote !== NOT_STATED ? ` (${check.paidQuote})` : ""}`
-          : null;
+    // Only leads that are clearly not someone wanting drone work done are held back.
+    const why = check.clearIntent || check.category === "stale" || check.category === "unclear" ? null : check.category;
+    if (!why) {
+      if (check.category === "stale") gate.verified.warnings.push("OLD OR PAST: the text suggests the date or event has passed.");
+      if (!check.sameRequest) gate.verified.warnings.push("MIXED: the title and the text seem to describe different requests, so the link may open another post.");
+      if (check.paid === "unpaid") gate.verified.warnings.push(`UNPAID: the post says so${check.paidQuote !== NOT_STATED ? ` (${check.paidQuote})` : ""}.`);
+      if (check.category === "unclear") gate.verified.warnings.push("UNCLEAR: too little text to be sure it is a job.");
+    }
     if (why) {
       await skip(postUrl, lead, `${why}${check.note ? `: ${check.note}` : ""}`);
       if (fingerprint) await skip(fingerprint, lead, `text of ${postUrl}: ${why}`, false);
