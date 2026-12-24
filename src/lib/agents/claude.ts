@@ -49,6 +49,8 @@ export async function askClaudeJson<T>(options: {
   prompt: string;
   schema: Record<string, unknown>;
   maxTokens?: number;
+  /** Set when the same long system prompt is sent often: repeats within 5 minutes cost about a tenth. */
+  cacheSystem?: boolean;
 }): Promise<T | null> {
   const anthropic = getClient();
   if (!anthropic) return null;
@@ -56,7 +58,9 @@ export async function askClaudeJson<T>(options: {
     const response = await anthropic.messages.create({
       model: AGENT_MODEL,
       max_tokens: options.maxTokens ?? 4000,
-      system: options.system,
+      system: options.cacheSystem
+        ? [{ type: "text", text: options.system, cache_control: { type: "ephemeral" } }]
+        : options.system,
       output_config: { effort: "low", format: { type: "json_schema", schema: options.schema } },
       messages: [{ role: "user", content: options.prompt }],
     });

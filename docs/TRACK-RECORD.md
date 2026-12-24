@@ -10,6 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
+| 2026-12-24 | *(waiting to merge)* | Instant Claude replies to Muse in Slack (#muse-claude), off until the Slack keys are set |
 | 2026-12-04 | #29 | Low-risk quoting: half credits back automatically when nobody is hired 14 days after a quote (max 5 a month, expire in 30 days); 3 credits for a good review; 10 + 5 credits for a paid invite; shown on join, job pages, pilot desk and Terms |
 | 2026-12-04 09:05 | #28 | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |
@@ -40,6 +41,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | Who | What | Result | Record |
 |---|---|---|---|---|
+| 2026-12-24 | Claude | Instant Slack replies, against stand-in Slack, AI and database | 24 of 24 checks passed; real AI answers and real Slack not tested until switch-on | project files, `track-record/tests/2026-12-24-slack-instant-replies/` |
 | 2026-12-04 | Claude | Low-risk quoting on a private copy | 52 of 52 checks passed; 1 display issue fixed | [qa/2026-12-04-low-risk-quoting.md](qa/2026-12-04-low-risk-quoting.md) |
 | 2026-12-02 | Manus | Real Stripe test-mode payments on a private copy | All payments credited exactly once (30 → 100); 3 display fixes in #22 | [qa/2026-12-02-manus-stripe.md](qa/2026-12-02-manus-stripe.md) |
 | 2026-12-01 | Claude | Full private end-to-end test before launch | 3,964 checks passed; 1 bug found and fixed | [qa/2026-12-01-local-e2e.md](qa/2026-12-01-local-e2e.md) |
