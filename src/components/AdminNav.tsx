@@ -1,6 +1,6 @@
 import { type AdminSession, ROLE_LABELS, can } from "@/lib/admin-auth";
 
-type Section = "dispatch" | "radar" | "domains" | "handbook" | "team" | "agents" | "assistant";
+type Section = "dispatch" | "radar" | "domains" | "handbook" | "team" | "agents" | "assistant" | "activity" | "found-jobs";
 
 /** Top bar shared by every admin page: the pages this role may open, and sign out. */
 export default function AdminNav({
@@ -15,10 +15,12 @@ export default function AdminNav({
   const links: { key: Section; href: string; label: string }[] = [];
   if (can(session, "dispatch")) links.push({ key: "dispatch", href: "/admin", label: "Dispatch" });
   links.push({ key: "radar", href: "/admin/radar", label: "Job Radar" });
+  if (can(session, "foundJobs")) links.push({ key: "found-jobs", href: "/admin/found-jobs", label: "Found jobs" });
   if (can(session, "domains")) links.push({ key: "domains", href: "/admin/domains", label: "Sending domains" });
   links.push({ key: "handbook", href: "/admin/handbook", label: "Handbook" });
-  links.push({ key: "assistant", href: "/admin/assistant", label: "Ask the manager" });
+  if (can(session, "assistant")) links.push({ key: "assistant", href: "/admin/assistant", label: "Ask the manager" });
   if (can(session, "agents")) links.push({ key: "agents", href: "/admin/agents", label: "AI agents" });
+  if (can(session, "activity")) links.push({ key: "activity", href: "/admin/activity", label: "Activity log" });
   if (can(session, "team")) links.push({ key: "team", href: "/admin/team", label: "Team" });
 
   return (

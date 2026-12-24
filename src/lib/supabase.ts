@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { actorHeader } from "@/lib/actor";
 
 export class ConfigError extends Error {
   constructor(message: string) {
@@ -14,6 +15,15 @@ const clientOptions = {
 /** Private data must never land in Next's fetch cache, so every request skips it. */
 const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
 
+/** Writes also say who is behind them, for the activity log. Reads do not, so pages can still be cached. */
+const serverFetch: typeof fetch = (input, init) => {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD") return noStoreFetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set("x-actor", actorHeader());
+  return noStoreFetch(input, { ...init, headers });
+};
+
 /**
  * Server-only client for private data (pilot contact details, job briefs).
  * Never import this from a client component.
@@ -26,7 +36,7 @@ export function getServiceClient(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (url && serviceKey) {
-    return createClient(url, serviceKey, { ...clientOptions, global: { fetch: noStoreFetch } });
+    return createClient(url, serviceKey, { ...clientOptions, global: { fetch: serverFetch } });
   }
 
   const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -34,7 +44,7 @@ export function getServiceClient(): SupabaseClient {
   if (url && publicKey && appSecret) {
     return createClient(url, publicKey, {
       ...clientOptions,
-      global: { headers: { "x-app-secret": appSecret }, fetch: noStoreFetch },
+      global: { headers: { "x-app-secret": appSecret }, fetch: serverFetch },
     });
   }
 

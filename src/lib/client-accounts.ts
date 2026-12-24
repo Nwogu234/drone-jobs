@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { absoluteUrl } from "@/config/site";
+import { setActor } from "@/lib/actor";
 import { hashToken, isTokenShape } from "@/lib/bids";
 import { linkSecret } from "@/lib/credits";
 import { getServiceClient } from "@/lib/supabase";
@@ -214,6 +215,7 @@ export async function currentClient(supabase?: SupabaseClient): Promise<ClientAc
   if (error || !data) return null;
   const account = data as ClientAccount;
   if (account.session_version !== session.v) return null;
+  setActor({ type: "client", id: account.id, name: "Client" });
   return account;
 }
 

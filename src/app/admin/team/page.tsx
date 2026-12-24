@@ -18,7 +18,7 @@ interface Member {
   created_at: string;
   email: string;
   name: string;
-  role: "management" | "worker";
+  role: "management" | "worker" | "ai_worker";
   is_active: boolean;
   last_login_at: string | null;
 }
@@ -35,23 +35,27 @@ const MESSAGES: Record<string, string> = {
 const ERRORS: Record<string, string> = {
   fields: "Fill in a name, a valid email and a role.",
   exists: "Someone on the team already uses that email.",
-  save: "Could not save that. Check the team tables are set up in Supabase (supabase/admin-team-and-radar.sql).",
+  save: "Could not save that. Check the team tables are set up in Supabase (supabase/admin-team-and-radar.sql, then supabase/activity-log-2026-12-24.sql for the AI Worker role).",
   missing: "That person is no longer on the team.",
   form: "Something went wrong with that form. Try again.",
 };
 
-const ABILITIES: { label: string; lord: boolean; management: boolean; worker: boolean }[] = [
-  { label: "Job Radar: copy replies, mark posts done", lord: true, management: true, worker: true },
-  { label: "Job Radar follow-ups: answer replies to our comments", lord: true, management: true, worker: true },
-  { label: "Read the worker handbook", lord: true, management: true, worker: true },
-  { label: "Sending domains: check blacklists, retire a blacklisted domain", lord: true, management: true, worker: true },
-  { label: "Add or remove sending domains", lord: true, management: true, worker: false },
-  { label: "Assign radar posts and check workers' work", lord: true, management: true, worker: false },
-  { label: "Edit the handbook: jobs, rules, guides, screenshots", lord: true, management: true, worker: false },
-  { label: "Job briefs, pilots and dispatch", lord: true, management: true, worker: false },
-  { label: "Credit refunds for fake leads", lord: true, management: true, worker: false },
-  { label: "Money: Stripe, credit pricing, packs", lord: true, management: false, worker: false },
-  { label: "Settings and adding or removing admins", lord: true, management: false, worker: false },
+const ABILITIES: { label: string; lord: boolean; management: boolean; worker: boolean; ai: boolean }[] = [
+  { label: "Job Radar: copy replies, mark posts done", lord: true, management: true, worker: true, ai: true },
+  { label: "Job Radar follow-ups: answer replies to our comments", lord: true, management: true, worker: true, ai: true },
+  { label: "Read the worker handbook", lord: true, management: true, worker: true, ai: true },
+  { label: "Found jobs: add, correct, match pilots by area", lord: true, management: true, worker: false, ai: true },
+  { label: "Activity log: jobs, leads and pilots", lord: true, management: true, worker: false, ai: true },
+  { label: "Activity log: money, team, clients and disputes", lord: true, management: true, worker: false, ai: false },
+  { label: "Record a message sent on another website", lord: true, management: true, worker: false, ai: true },
+  { label: "Sending domains: check blacklists, retire a blacklisted domain", lord: true, management: true, worker: true, ai: false },
+  { label: "Add or remove sending domains", lord: true, management: true, worker: false, ai: false },
+  { label: "Assign radar posts and check workers' work", lord: true, management: true, worker: false, ai: false },
+  { label: "Edit the handbook: jobs, rules, guides, screenshots", lord: true, management: true, worker: false, ai: false },
+  { label: "Job briefs, pilots and dispatch", lord: true, management: true, worker: false, ai: false },
+  { label: "Credit refunds for fake leads", lord: true, management: true, worker: false, ai: false },
+  { label: "Money: Stripe, credit pricing, packs", lord: true, management: false, worker: false, ai: false },
+  { label: "Settings and adding or removing admins", lord: true, management: false, worker: false, ai: false },
 ];
 
 function formatDate(value: string | null): string {
@@ -158,6 +162,7 @@ export default async function TeamPage({
                     <input type="hidden" name="id" value={member.id} />
                     <select name="role" defaultValue={member.role} className="input !w-auto !py-2" aria-label="Role">
                       <option value="worker">Worker admin</option>
+                      <option value="ai_worker">AI Worker (Muse)</option>
                       <option value="management">Management admin</option>
                     </select>
                     <button type="submit" className="btn-secondary !px-3 !py-2">
@@ -211,6 +216,7 @@ export default async function TeamPage({
           </label>
           <select id="member-role" name="role" className="input" defaultValue="worker">
             <option value="worker">Worker admin</option>
+            <option value="ai_worker">AI Worker (Muse)</option>
             <option value="management">Management admin</option>
           </select>
           <button type="submit" className="btn-primary mt-5 w-full">
@@ -226,14 +232,15 @@ export default async function TeamPage({
                 <th className="py-2 font-semibold"> </th>
                 <th className="py-2 pr-3 font-semibold">Lord</th>
                 <th className="py-2 pr-3 font-semibold">Management</th>
-                <th className="py-2 font-semibold">Worker</th>
+                <th className="py-2 pr-3 font-semibold">Worker</th>
+                <th className="py-2 font-semibold">AI Worker</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {ABILITIES.map((row) => (
                 <tr key={row.label}>
                   <td className="py-2 pr-3 text-slate-300">{row.label}</td>
-                  {[row.lord, row.management, row.worker].map((yes, i) => (
+                  {[row.lord, row.management, row.worker, row.ai].map((yes, i) => (
                     <td key={i} className={yes ? "py-2 text-emerald-300" : "py-2 text-slate-600"}>
                       {yes ? "Yes" : "No"}
                     </td>

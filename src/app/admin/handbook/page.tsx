@@ -239,7 +239,7 @@ export default async function HandbookPage({
   const editor = can(session, "editHandbook");
   const { entries: allEntries, error: loadError } = await loadEntries();
   // Manager jobs are for Lord and Management only.
-  const showManager = session.role !== "worker";
+  const showManager = can(session, "managerHandbook");
   const entries = showManager ? allEntries : allEntries.filter((e) => !isManagerEntry(e));
   const sections: { id: string; kind: HandbookKind; label: string; intro: string; list: HandbookEntry[] }[] = [
     ...KINDS.map((kind) => ({

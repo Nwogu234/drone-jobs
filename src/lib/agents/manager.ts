@@ -4,6 +4,7 @@ import { getMarket } from "@/config/markets";
 import { isFollowupDue } from "@/config/radar";
 import { SITE, absoluteUrl } from "@/config/site";
 import { isTestName } from "@/config/test-data";
+import { setActor } from "@/lib/actor";
 import { askClaude } from "@/lib/agents/claude";
 import {
   type FindingInput,
@@ -355,6 +356,7 @@ export interface ManagerResult {
 }
 
 export async function runManagerAgent(supabase: SupabaseClient, trigger: string): Promise<ManagerResult> {
+  setActor({ type: "system", name: "Manager AI" });
   const setting = await getSetting(supabase, "manager");
   if (!setting?.enabled) return { ran: false, reason: "The Manager AI is switched off.", opened: 0, closed: 0, urgent: 0 };
   const log = new RunLog(supabase, "manager");

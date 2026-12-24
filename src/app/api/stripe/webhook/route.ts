@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CREDIT_PACKS, LAUNCH_OFFER_MONTHS, PRO_MONTHLY_CREDITS, addMonths, jobCreditExpiry } from "@/config/credits";
+import { setActor } from "@/lib/actor";
 import { addCredits } from "@/lib/credits";
 import { pilotEarnedCreditsEmail, sendEmails, type EmailMessage } from "@/lib/email";
 import { rewardReferral } from "@/lib/risk-free";
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
   if (!verifyStripeSignature(payload, request.headers.get("stripe-signature"))) {
     return NextResponse.json({ error: "Bad signature" }, { status: 400 });
   }
+  setActor({ type: "system", name: "Stripe payment" });
   let event: StripeEvent;
   try {
     event = JSON.parse(payload) as StripeEvent;

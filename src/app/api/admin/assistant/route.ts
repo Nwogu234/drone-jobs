@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/admin-auth";
 import { REPORT_FIELDS, type ReportAnswers, answerQuestion, submitReport } from "@/lib/agents/assistant";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -11,9 +11,9 @@ function back(request: Request, query: string) {
   return NextResponse.redirect(new URL(`/admin/assistant${query}`, request.url), 303);
 }
 
-/** Ask the Manager AI a question, or send the daily report. Every admin role. */
+/** Ask the Manager AI a question, or send the daily report. Every admin role except the AI Worker. */
 export async function POST(request: Request) {
-  const session = await getAdminSession();
+  const session = await requireAdmin("assistant");
   if (!session) return NextResponse.redirect(new URL("/admin", request.url), 303);
   const form = await request.formData().catch(() => null);
   const action = String(form?.get("action") ?? "");
