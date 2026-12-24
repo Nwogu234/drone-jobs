@@ -44,6 +44,7 @@ const ABILITIES: { label: string; lord: boolean; management: boolean; worker: bo
   { label: "Job Radar: copy replies, mark posts done", lord: true, management: true, worker: true, ai: true },
   { label: "Job Radar follow-ups: answer replies to our comments", lord: true, management: true, worker: true, ai: true },
   { label: "Read the worker handbook", lord: true, management: true, worker: true, ai: true },
+  { label: "Found jobs: add, correct, match pilots by area", lord: true, management: true, worker: false, ai: true },
   { label: "Activity log: jobs, leads and pilots", lord: true, management: true, worker: false, ai: true },
   { label: "Activity log: money, team, clients and disputes", lord: true, management: true, worker: false, ai: false },
   { label: "Record a message sent on another website", lord: true, management: true, worker: false, ai: true },

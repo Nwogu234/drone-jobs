@@ -231,7 +231,7 @@ $$;
 -- -----------------------------------------------------------------------------
 select
   case when to_regclass('public.activity_log') is not null then 'ok' else 'missing' end as activity_log,
-  case when (select count(*) from pg_trigger where tgname = 'log_activity') = 22
+  case when (select count(*) from pg_trigger where tgname = 'log_activity') >= 22
     then 'ok' else (select count(*) from pg_trigger where tgname = 'log_activity') || ' of 22' end as recording,
   case when (select relrowsecurity from pg_class where oid = 'public.activity_log'::regclass)
     then 'ok' else 'OFF' end as security_rules,

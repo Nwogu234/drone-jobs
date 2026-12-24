@@ -15,7 +15,7 @@ import { getServiceClient } from "@/lib/supabase";
  *               assigning and checking workers. No money, settings or team management.
  *   worker      Own email + password. Only the Job Radar queue and their tasks.
  *   ai_worker   Own email + password, for an AI assistant (Muse). The Job Radar queue,
- *               the handbook, the job and pilot part of the activity log, and recording
+ *               the handbook, found jobs and matching, the job and pilot part of the activity log, and recording
  *               messages it sent on other websites. No team, money, settings, refunds,
  *               client contact details or sending domains.
  *
@@ -55,6 +55,8 @@ const PERMISSIONS = {
   activity: ["lord", "management", "ai_worker"],
   /** Read every activity log entry, including money, team, clients and disputes. */
   activityAll: ["lord", "management"],
+  /** Found jobs and vacancies: add, correct, record a yes, match pilots. Nothing goes live from there. */
+  foundJobs: ["lord", "management", "ai_worker"],
   /** Record a message sent on another website. */
   reportMessages: ["lord", "management", "ai_worker"],
   /** Add, edit and remove worker handbook entries and screenshots. Everyone can read it. */
