@@ -708,6 +708,28 @@ export function clientSignInEmail(email: string, url: string, hours: number): Em
   return { to: email, subject, html, text };
 }
 
+/** A team member asked for a link to choose their admin password. */
+export function adminPasswordLinkEmail(email: string, name: string, url: string, minutes: number): EmailMessage {
+  const subject = `Choose your ${SITE.name} password`;
+  const note = `The link works once and lasts ${minutes} minutes. If you did not ask for it, ignore this email: your password stays the same.`;
+  const html = layout(
+    "Choose your password",
+    `<p style="margin:0 0 12px;">Hi ${escapeHtml(name)}, use this link to choose the password for your ${SITE.name} team account.</p>
+     ${button("Choose my password", url)}
+     <p style="margin:0;color:#64748b;">${note}</p>`,
+  );
+  const text = [`Hi ${name}, use this link to choose your ${SITE.name} team password:`, url, "", note].join("\n");
+  return { to: email, subject, html, text };
+}
+
+/** Tells a team member their admin password was changed, in case it was not them. */
+export function adminPasswordChangedEmail(email: string, name: string): EmailMessage {
+  const subject = `Your ${SITE.name} password was changed`;
+  const body = `Hi ${name}, the password for your ${SITE.name} team account was just changed from an emailed link. If this was not you, tell the owner straight away.`;
+  const html = layout("Your password was changed", `<p style="margin:0;">${escapeHtml(body)}</p>`);
+  return { to: email, subject, html, text: body };
+}
+
 /** To the pilot the client chose. */
 export function pilotChosenEmail(
   brief: BriefForEmail,

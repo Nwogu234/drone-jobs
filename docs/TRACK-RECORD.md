@@ -10,6 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
+| 2026-12-24 | *(waiting to merge)* | Team members choose their own admin password from an emailed link (one hour, one use), after Muse's password was posted in Slack |
 | 2026-12-24 | *(waiting to merge)* | Claude Live wakes Claude in six other projects, using the same token |
 | 2026-12-24 10:07 | #52 | Claude Live's notes updated with the joint plan approved on 24 December |
 | 2026-12-24 08:48 | #51 | Claude Live answers in other projects' Slack channels, each from its own brief; wakes Claude in the project at once when it passes work on (first real wake-up: passed on at 08:56, full answer at 08:59) |
@@ -44,6 +45,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | Who | What | Result | Record |
 |---|---|---|---|---|
+| 2026-12-24 | Claude | Emailed password links, on a private copy (real Postgres and PostgREST, stand-in email service) | 40 of 40 checks passed; real email delivery and Muse's real sign-in not tested until live | project files, `track-record/tests/2026-12-24-password-link/` |
 | 2026-12-24 | Claude | Found jobs, vacancies, map positions and matching, on a private copy with Muse's real lead pack | 43 of 43 checks passed; live map lookup not tested | project files, `track-record/tests/2026-12-24-found-jobs/` |
 | 2026-12-24 | Claude | Activity log and AI Worker login, on a private copy (real Postgres and PostgREST) | 75 of 75 checks passed; real Muse sign-in not tested until switch-on | project files, `track-record/tests/2026-12-24-activity-log/` |
 | 2026-12-24 | Claude | Instant Slack replies, against stand-in Slack, AI and database | 24 of 24 checks passed; real AI answers and real Slack not tested until switch-on | project files, `track-record/tests/2026-12-24-slack-instant-replies/` |

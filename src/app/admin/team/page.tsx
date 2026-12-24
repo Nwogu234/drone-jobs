@@ -120,7 +120,8 @@ export default async function TeamPage({
         <div className="card mt-6 border-brand-500/50 p-5">
           <p className="text-sm font-semibold text-white">Sign-in details for {flash.name}</p>
           <p className="mt-1 text-xs text-slate-400">
-            Shown once. Copy it now and send it to them privately (WhatsApp is fine).
+            Shown once. You don&apos;t need to send it: on the sign-in page they can press &quot;Email me a sign-in link&quot; and
+            choose their own password. Never post a password in a group or a Slack channel.
           </p>
           <textarea
             readOnly
