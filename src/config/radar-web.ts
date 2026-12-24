@@ -9,10 +9,14 @@
  * used by job rescue, so the radar keeps to RADAR_WEB_SEARCHES_PER_DAY.
  */
 
+import type { ServiceSlug } from "@/config/services";
+
 export interface WebSearchQuery {
   q: string;
   /** Two-letter Brave country code, to favour results from one country. Brave has no IE, AE or NG: it refuses the search. */
   country?: string;
+  /** Finds public tenders and requests for quotations, not posts by people. */
+  tender?: boolean;
 }
 
 /**
@@ -82,7 +86,42 @@ export const RADAR_PILOT_NEARBY_TOWNS = 2;
 
 /** Extra searches for a country with a pilot in it. */
 export const RADAR_COUNTRY_QUERIES: Record<string, WebSearchQuery[]> = {
-  za: [{ q: "site:gumtree.co.za drone wanted", country: "ZA" }],
+  za: [
+    // Public buyers ask for drone flights here every month (inspections, surveys, council mapping).
+    { q: "site:tenderbulletins.co.za drone inspection", country: "ZA", tender: true },
+    { q: "site:tenderbulletins.co.za drone survey mapping", country: "ZA", tender: true },
+    { q: "site:tenders-sa.org/sa-tenders/tender drone aerial", country: "ZA", tender: true },
+    { q: "site:tenderalerts.co.za drone aerial", country: "ZA", tender: true },
+    { q: "site:gumtree.co.za drone wanted", country: "ZA" },
+  ],
+};
+
+/**
+ * What people call each service when they ask for it. Searched in public
+ * Facebook groups for the services a pilot lists: on 24 Dec 2026 the same words
+ * searched on the open web gave almost only other drone companies' websites.
+ */
+export const RADAR_SERVICE_WORDS: Record<ServiceSlug, string> = {
+  "roof-inspection": "roof inspection",
+  "thermal-solar": "solar panels thermal",
+  "construction-progress": "construction site progress",
+  "aerial-photography": "property photos",
+  "lidar-topographic": "land survey mapping",
+  "wedding-event-filming": "wedding event video",
+  "film-tv-production": "film shoot",
+  "gutter-chimney-inspection": "gutter chimney",
+  "facade-inspection": "building inspection",
+  "insurance-claims-survey": "storm damage insurance",
+  "wind-turbine-inspection": "wind turbine inspection",
+  "telecom-mast-inspection": "tower mast inspection",
+  "power-line-inspection": "power line inspection",
+  "bridge-inspection": "bridge dam inspection",
+  "confined-space-inspection": "tank inspection indoor",
+  "stockpile-volume-survey": "stockpile quarry volume",
+  "3d-modelling": "3D model scan",
+  "agricultural-survey": "farm crop",
+  "crop-spraying": "crop spraying",
+  "tree-survey": "trees game count",
 };
 
 /** Countries Brave can favour (checked 24 Dec 2026). */

@@ -157,7 +157,7 @@ export async function fetchWebSearch(now = Date.now()): Promise<SourceResult> {
         for (const item of items) {
           const post = braveToPost(item, now);
           if (!post) continue;
-          if (pilotQueries.includes(query)) posts.set(post.externalId, { ...post, nearPilot: true });
+          if (pilotQueries.includes(query)) posts.set(post.externalId, { ...post, nearPilot: true, tender: query.tender });
           else if (!posts.has(post.externalId)) posts.set(post.externalId, post);
         }
       } catch (error) {

@@ -32,6 +32,8 @@ If it is a request, draft a reply that a real person on our team will post from 
 
 A request whose date (or any date or event it mentions) is more than about a month before today is stale: treat it as not a request.
 
+When the post is marked as a page from a tender site, judge the tender instead. It is a request only when a buyer wants someone to fly a drone for them (inspection, survey, mapping, filming, spraying) and it can still be answered: its closing date is today or later, or no closing date is shown. Closed or awarded tenders, lists of many tenders, buying drones or software, pilot training, and security guarding are not requests. For an open one, reply is a note to our team, not a comment to post: the buyer, the work, the place, the closing date (or that none is shown), and any licence, insurance or registration it asks for, using only what the text states.
+
 If it is not a request, set reply to an empty string.
 
 confidence is 0-100: how sure you are the author wants to hire or be recommended someone for drone work now. service is the closest service slug or "other". city is the town or city the work is in, or "" if unknown. country_code is the ISO 3166-1 alpha-2 code (lowercase) of where the work is, or "" if unknown. reason is one short sentence for the team.`;
@@ -65,6 +67,7 @@ export function hasWriter(): boolean {
 function postText(post: RawPost): string {
   const parts = [
     `Source: ${post.source}${post.author ? ` (${post.author})` : ""}`,
+    post.tender ? "This is a page from a tender site, not a social media post." : null,
     post.postedAt ? `Posted: ${post.postedAt}` : null,
     `Today: ${new Date().toISOString().slice(0, 10)}`,
     post.title ? `Title: ${post.title}` : null,
@@ -171,6 +174,10 @@ export async function assessPost(post: RawPost, flaggedByPerson = false): Promis
     if (result) return result;
   } catch (error) {
     console.error("Job Radar reply writer failed", error instanceof Error ? error.message : error);
+  }
+  // The keyword check cannot tell an open tender from a closed one.
+  if (post.tender) {
+    return { isRequest: false, confidence: 0, serviceSlug: null, city: null, countryCode: null, reason: "Tender not read: the reply writer did not answer.", reply: "" };
   }
   return assessWithKeywords(post, flaggedByPerson);
 }

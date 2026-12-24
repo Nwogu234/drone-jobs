@@ -12,6 +12,8 @@ export interface RawPost {
   postedAt: string | null;
   /** Found by a search around one of our signed-up pilots. */
   nearPilot?: boolean;
+  /** Found by a search for public tenders. */
+  tender?: boolean;
 }
 
 /** What the reply writer decided about a post. */

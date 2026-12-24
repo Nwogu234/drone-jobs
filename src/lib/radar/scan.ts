@@ -4,6 +4,7 @@ import {
   RADAR_MAX_AGE_DAYS,
   RADAR_MAX_CLASSIFY_PER_SCAN,
   RADAR_MIN_CONFIDENCE,
+  RADAR_TENDER_MAX_AGE_DAYS,
   REQUEST_WORDS,
   SKIP_WORDS,
 } from "@/config/radar";
@@ -37,7 +38,10 @@ export function normaliseUrl(url: string): string {
 /** Cheap first pass so the reply writer only sees likely requests. */
 export function looksLikeRequest(post: RawPost): boolean {
   const text = `${post.title ?? ""} ${post.body}`;
-  if (post.postedAt && Date.now() - new Date(post.postedAt).getTime() > RADAR_MAX_AGE_DAYS * 86_400_000) return false;
+  const maxAgeDays = post.tender ? RADAR_TENDER_MAX_AGE_DAYS : RADAR_MAX_AGE_DAYS;
+  if (post.postedAt && Date.now() - new Date(post.postedAt).getTime() > maxAgeDays * 86_400_000) return false;
+  // A tender asks in its own words ("appointment of a service provider"), so only the drone words count.
+  if (post.tender) return DRONE_WORDS.test(text);
   return DRONE_WORDS.test(text) && REQUEST_WORDS.test(text) && !SKIP_WORDS.test(text);
 }
 
@@ -57,7 +61,8 @@ function leadRow(post: RawPost, assessment: Assessment) {
     location: [assessment.city, assessment.countryCode?.toUpperCase()].filter(Boolean).join(", ") || null,
     country_code: assessment.countryCode,
     reason: assessment.reason.slice(0, 500),
-    draft_reply: fillQuoteLink(assessment.reply, quoteUrl),
+    // Nobody comments on a tender: its draft is a note for the team, without our link.
+    draft_reply: post.tender ? assessment.reply : fillQuoteLink(assessment.reply, quoteUrl),
     quote_url: quoteUrl,
     // Posts that are not jobs are kept as "skipped by radar" so they are never paid for twice.
     status: keep ? "new" : "skipped",

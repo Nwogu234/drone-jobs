@@ -1,7 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JOB_CALL_WHOLE_COUNTRY } from "@/config/job-calls";
 import { getMarket } from "@/config/markets";
-import { BRAVE_COUNTRIES, RADAR_COUNTRY_QUERIES, RADAR_PILOT_NEARBY_TOWNS, type WebSearchQuery } from "@/config/radar-web";
+import {
+  BRAVE_COUNTRIES,
+  RADAR_COUNTRY_QUERIES,
+  RADAR_PILOT_NEARBY_TOWNS,
+  RADAR_SERVICE_WORDS,
+  type WebSearchQuery,
+} from "@/config/radar-web";
+import type { ServiceSlug } from "@/config/services";
 import { isTestName } from "@/config/test-data";
 import { DEFAULT_TRAVEL_RADIUS_KM, haversineKm } from "@/lib/geo";
 import type { Pilot } from "@/lib/types";
@@ -10,14 +17,14 @@ import type { Pilot } from "@/lib/types";
  * Job Radar searches around the pilots we have. A new pilot's area is searched
  * from the next scan after they sign up, with nothing to set up.
  */
-export type PilotArea = Pick<Pilot, "business_name" | "country_code" | "city" | "latitude" | "longitude" | "travel_radius_km">;
+export type PilotArea = Pick<Pilot, "business_name" | "country_code" | "city" | "latitude" | "longitude" | "travel_radius_km" | "specialties">;
 
-/** The searches for one pilot: their town, larger towns they reach, and their country. */
-export function searchesForPilot(pilot: PilotArea): WebSearchQuery[] {
+/** The searches for one pilot: their town, larger towns they reach, their country, and each service they list. */
+export function searchesForPilot(pilot: PilotArea): { area: WebSearchQuery[]; services: WebSearchQuery[] } {
   const market = getMarket(pilot.country_code);
   // Search marks in a town's name would change the search.
   const town = pilot.city.replace(/[":()]/g, " ").replace(/\s+/g, " ").trim();
-  if (!market || !town) return [];
+  if (!market || !town) return { area: [], services: [] };
   const iso = market.isoCode.toUpperCase();
   const country = BRAVE_COUNTRIES.includes(iso) ? iso : undefined;
 
@@ -29,22 +36,30 @@ export function searchesForPilot(pilot: PilotArea): WebSearchQuery[] {
     .sort((a, b) => a.km - b.km)
     .slice(0, wholeCountry ? undefined : RADAR_PILOT_NEARBY_TOWNS);
 
-  return [
+  // A pilot who covers the whole country gets service searches for all of it.
+  const place = wholeCountry ? `"${market.name}"` : town;
+  const services = (pilot.specialties ?? [])
+    .map((slug) => RADAR_SERVICE_WORDS[slug as ServiceSlug])
+    .filter(Boolean)
+    .map((words) => ({ q: `site:facebook.com/groups drone ${words} needed ${place}`, country }));
+
+  const area = [
     { q: `"drone pilot" needed ${town} ${market.name}`, country },
     { q: `site:facebook.com/groups drone needed ${town}`, country },
-    ...nearby.map((city) => ({ q: `looking for a drone pilot ${city.name} ${market.name}`, country })),
+    ...nearby.map((city) => ({ q: `site:facebook.com/groups drone needed ${city.name}`, country })),
     { q: `"drone pilot" needed "${market.name}"`, country },
     { q: `site:facebook.com/groups drone needed "${market.name}"`, country },
     ...(RADAR_COUNTRY_QUERIES[pilot.country_code] ?? []),
   ];
+  return { area, services };
 }
 
-/** Every pilot's searches, each one once. */
+/** Every pilot's searches, each one once: all the areas first, then the services. */
 export function pilotSearches(pilots: PilotArea[]): WebSearchQuery[] {
+  const each = pilots.filter((pilot) => !isTestName(pilot.business_name)).map(searchesForPilot);
   const byText = new Map<string, WebSearchQuery>();
-  for (const pilot of pilots) {
-    if (isTestName(pilot.business_name)) continue;
-    for (const query of searchesForPilot(pilot)) if (!byText.has(query.q)) byText.set(query.q, query);
+  for (const query of [...each.flatMap((s) => s.area), ...each.flatMap((s) => s.services)]) {
+    if (!byText.has(query.q)) byText.set(query.q, query);
   }
   return Array.from(byText.values());
 }
@@ -52,7 +67,7 @@ export function pilotSearches(pilots: PilotArea[]): WebSearchQuery[] {
 export async function loadPilotSearches(supabase: SupabaseClient): Promise<WebSearchQuery[]> {
   const { data, error } = await supabase
     .from("pilots")
-    .select("business_name, country_code, city, latitude, longitude, travel_radius_km")
+    .select("business_name, country_code, city, latitude, longitude, travel_radius_km, specialties")
     .eq("is_verified", true)
     .is("suspended_at", null)
     .order("created_at", { ascending: false })
