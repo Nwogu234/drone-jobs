@@ -32,12 +32,13 @@ export const SLACK_REPLIES_PER_DAY_TOTAL = 200;
 
 /**
  * When Claude Live passes work on, it runs this scheduled task ("Wake Claude for Muse").
- * For Hire a Drone it does the work. For another project it starts that project's own
- * "Claude Live wake" task, listed in its saved instructions, so one CLAUDE_WAKE_TOKEN
- * covers every project. Runs use the owner's Claude subscription, so they are capped.
+ * For Hire a Drone it does the work. For another project it posts one line in the Hire a
+ * Drone project chat, and the coordinator there passes the ids to that project, so one
+ * CLAUDE_WAKE_TOKEN covers every project. A run started by the token has no tool for
+ * starting other tasks. Runs use the owner's Claude subscription, so they are capped.
  */
 export const CLAUDE_WAKE_TASK_ID = "trig_01MzBQzeED2P5jVw5p8JPADW";
-/** Other projects' channels whose own task is listed in that task's instructions. */
+/** Other projects' channels. Each must also be listed in that task's instructions. */
 export const SLACK_WAKE_CHANNELS = [
   "C0CV66ZTHMZ", // proj-cesspronet
   "C0CV66ZTGE7", // proj-cesspro-technologies

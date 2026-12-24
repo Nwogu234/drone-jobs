@@ -257,6 +257,12 @@ async function loadEarlierBrief(channel: string): Promise<boolean> {
 const whenRead = (channel: string) =>
   SLACK_HOME_CHANNELS.includes(channel) ? "at the next check of this channel" : "the next time that project looks at this channel";
 
+/** Another project gets the message through the coordinator, so it is told, not yet seen working. */
+const wakeNote = (channel: string) =>
+  SLACK_HOME_CHANNELS.includes(channel)
+    ? "Claude is looking at it now and will answer in this thread."
+    : "That project's Claude is being told now and should answer in this thread.";
+
 /**
  * Wakes Claude in the project to read this thread now. Sends only where to look,
  * never what was written. False means it waits for the next check instead.
@@ -368,7 +374,7 @@ Answer the newest message${inThread ? " in the thread" : ""}, plus anything just
     if (decision.handoff.trim()) {
       const awake = await wakeProject(channel, threadTs);
       parts.push(
-        `*Passed to Claude in the project:* ${decision.handoff.trim()}\n_${awake ? "Claude is looking at it now and will answer in this thread." : `Claude will pick it up ${whenRead(channel)}.`}_`,
+        `*Passed to Claude in the project:* ${decision.handoff.trim()}\n_${awake ? wakeNote(channel) : `Claude will pick it up ${whenRead(channel)}.`}_`,
       );
     }
     if (decision.owner_question.trim()) {
