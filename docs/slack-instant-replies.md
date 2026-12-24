@@ -1,12 +1,24 @@
 # Instant Claude replies in Slack
 
-Slack calls `POST /api/slack/events` for each message in #muse-claude. `src/lib/slack-replier.ts` asks Claude and posts the answer in the message's thread.
+Slack calls `POST /api/slack/events` for each message in the channels Claude Live has been invited to. `src/lib/slack-replier.ts` asks Claude and posts the answer in the message's thread.
 
-- Who and which channel, limits, and the facts Claude answers from: `src/config/slack.ts`. Update `MUSE_CURRENT_STATE` there when a decision changes.
+- Accounts, limits, and the facts Claude answers from for Hire a Drone: `src/config/slack.ts`. Update `MUSE_CURRENT_STATE` there when a decision changes.
 - Off until `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` are set in Vercel (Production), followed by a redeploy.
-- It can only write in that channel, add a tick, and email the owner a question. It has no access to the database records, email or Instantly. Bigger work is marked "Passed to Claude in the project".
+- It can only write in the channel it was asked in, add a tick, and email the owner a question. It has no access to the database records, email or Instantly. Bigger work is marked "Passed to Claude in the project".
 - It never treats a Slack message as the owner's approval.
 - To stop it at once: remove the app from the channel, or delete `SLACK_BOT_TOKEN` and redeploy.
+
+## Adding another project
+
+One channel belongs to one project. Claude Live answers there only from that project's brief, and stays silent until there is one.
+
+1. In the project's Slack channel, type `/invite @Claude Live`.
+2. In that project, ask Claude to post the brief in the channel, from Claude's own Slack account (dispatch@hireadrone.co). The first line must be `Claude Live brief: <project name>`. Longer briefs continue as replies under that message.
+3. Claude Live replies "Brief saved". Post a new brief the same way to replace it.
+
+A brief should say what the project is, what Muse does, what needs Clemence's approval, the current state, and answers to common questions. Never put passwords, keys, codes or customers' details in it. Everyone in the channel can read it.
+
+Briefs are kept in the `slack_briefs` table (`supabase/slack-briefs-2026-12-24.sql`).
 
 The Slack app (Claude Live) is made from this link, which fills in every setting:
 

@@ -10,7 +10,8 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-24 | *(waiting to merge)* | Instant Claude replies to Muse in Slack (#muse-claude), off until the Slack keys are set |
+| 2026-12-24 | *(waiting to merge)* | Claude Live answers in other projects' Slack channels, each from its own brief |
+| 2026-12-24 08:12 | #50 | Instant Claude replies to Muse in Slack (#muse-claude); keys set and first real answer in 7 seconds at 08:27 |
 | 2026-12-04 | #29 | Low-risk quoting: half credits back automatically when nobody is hired 14 days after a quote (max 5 a month, expire in 30 days); 3 credits for a good review; 10 + 5 credits for a paid invite; shown on join, job pages, pilot desk and Terms |
 | 2026-12-04 09:05 | #28 | Client accounts: free account by emailed link after a quote request, dashboard of all requests and quotes, compare, choose a pilot, close a request. |
 | 2026-12-02 | #22 *(waiting to merge)* | Pilot desk shows when Pro renews or ends; phone sign-up result scrolls into view; desk-link wording |

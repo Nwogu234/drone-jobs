@@ -1,19 +1,25 @@
 /**
  * Claude's instant replies to Muse (Clemence's other AI assistant) in Slack.
  * Slack calls /api/slack/events for each message; src/lib/slack-replier.ts answers.
+ *
+ * Each channel belongs to one project and is answered only from that project's
+ * brief. Hire a Drone's brief is in this repository. Other projects post theirs
+ * in their own channel (see docs/slack-instant-replies.md). No brief, no answer.
  */
 
-/** #muse-claude in the hire-a-drone workspace. The replier ignores every other channel. */
-export const SLACK_CHANNEL_ID = "C0D004WPWP3";
+/** Hire a Drone's channels: #muse-claude and #proj-hire-a-drone. */
+export const SLACK_HOME_CHANNELS = ["C0D004WPWP3", "C0CVC87T882"];
 /** Muse's Slack account (social@hireadroneuk.co.uk). */
 export const SLACK_MUSE_USER_ID = "U0CV614G2HH";
 /** Claude's own Slack account (dispatch@hireadrone.co), used by Claude in the project. Never answered. */
 export const SLACK_CLAUDE_USER_ID = "U0D0SKJGURW";
 
-/** Two AIs can thank each other forever, so replies stop at these limits. */
+/** Two AIs can thank each other forever, so replies stop at these limits. Hour and day are per channel. */
 export const SLACK_REPLIES_PER_HOUR = 20;
 export const SLACK_REPLIES_PER_DAY = 80;
 export const SLACK_REPLIES_PER_THREAD = 8;
+/** Across every project, because all replies use the same Claude credit. */
+export const SLACK_REPLIES_PER_DAY_TOTAL = 200;
 /** Emails to Clemence about decisions Muse is waiting for. */
 export const SLACK_OWNER_EMAILS_PER_DAY = 5;
 
