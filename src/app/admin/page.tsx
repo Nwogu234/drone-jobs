@@ -28,6 +28,7 @@ export const metadata: Metadata = {
 };
 
 const LOGIN_ERRORS: Record<string, string> = {
+  email: "Enter the email address of your team account.",
   invalid: "That email or password is not correct.",
   unavailable: "Team sign-in is not available right now. Try again in a minute.",
   locked: "Too many attempts. Wait 15 minutes and try again.",
@@ -42,21 +43,31 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
-function LoginScreen({ error }: { error?: string }) {
+const LOGIN_NOTICES = {
+  sent: "If that email has a team account, a link is on its way. It works once and lasts one hour.",
+  password: "Your password is saved. Sign in with it now.",
+};
+
+function LoginScreen({ error, notice }: { error?: string; notice?: string }) {
   const configured = isAdminConfigured();
   return (
-    <div className="container-page flex min-h-[60vh] items-center justify-center py-16">
+    <div className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-5 py-16">
       <form method="post" action="/api/admin/login" className="card w-full max-w-sm p-6 sm:p-8">
         <p className="eyebrow">Admin</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Dispatch dashboard</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Team members: sign in with your email and the password you were given. Owner: leave
+          Team members: sign in with your email and password. Owner: leave
           email empty and use the main admin password.
         </p>
         {!configured && (
           <p className="mt-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
             Set the <code className="font-mono">ADMIN_PASSWORD</code> environment variable to
             enable this dashboard.
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="mt-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+            {notice}
           </p>
         )}
         {error && LOGIN_ERRORS[error] && (
@@ -90,6 +101,27 @@ function LoginScreen({ error }: { error?: string }) {
         />
         <button type="submit" className="btn-primary mt-5 w-full" disabled={!configured}>
           Sign in
+        </button>
+      </form>
+      <form method="post" action="/api/admin/password-link" className="card w-full max-w-sm p-6 sm:p-8">
+        <h2 className="text-lg font-semibold text-white">New here, or forgot your password?</h2>
+        <p className="mt-2 text-sm text-slate-400">
+          Team members can choose their own password. We&apos;ll email a link to the address on your account.
+        </p>
+        <label htmlFor="link-email" className="label mt-4">
+          Your team email
+        </label>
+        <input
+          id="link-email"
+          name="email"
+          type="email"
+          className="input"
+          autoComplete="username"
+          required
+          disabled={!configured}
+        />
+        <button type="submit" className="btn-secondary mt-5 w-full" disabled={!configured}>
+          Email me a sign-in link
         </button>
       </form>
     </div>
@@ -450,11 +482,16 @@ function CreditJobPanel({ brief, pilots }: { brief: JobBrief; pilots: Pilot[] })
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams?: { error?: string; indexnow?: string };
+  searchParams?: { error?: string; sent?: string; done?: string; indexnow?: string };
 }) {
   const session = await getAdminSession();
   if (!session) {
-    return <LoginScreen error={searchParams?.error} />;
+    const notice = searchParams?.sent
+      ? LOGIN_NOTICES.sent
+      : searchParams?.done === "password"
+        ? LOGIN_NOTICES.password
+        : undefined;
+    return <LoginScreen error={searchParams?.error} notice={notice} />;
   }
   if (!can(session, "dispatch")) redirect(homePathFor(session.role));
 

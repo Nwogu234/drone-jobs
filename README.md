@@ -138,7 +138,7 @@ Run `supabase/admin-team-and-radar.sql` in the Supabase SQL editor once (after `
 - **Management admin**: own email and password. Briefs, pilots, credit refunds, Job Radar, assigning radar posts and checking workers.
 - **Worker admin**: own email and password. Only the Job Radar queue.
 
-Add people on `/admin/team`. Each person gets a password shown once. Pausing someone, changing their role or giving them a new password signs them out straight away. Permissions live in `src/lib/admin-auth.ts` (`can(session, "money")` etc.). Money pages should check `requireAdmin("money")` or `isLordAdmin()`.
+Add people on `/admin/team`. Each person gets a password shown once, or chooses their own: "Email me a sign-in link" on `/admin` emails a one-hour, one-use link to the address on their account (`src/lib/admin-password-link.ts`, no database table needed). Pausing someone, changing their role or giving them a new password signs them out straight away. Permissions live in `src/lib/admin-auth.ts` (`can(session, "money")` etc.). Money pages should check `requireAdmin("money")` or `isLordAdmin()`.
 
 ## Job Radar
 
