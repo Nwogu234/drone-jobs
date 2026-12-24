@@ -12,6 +12,7 @@ import {
   US_SHARE_MAX,
   US_SHARE_MIN,
 } from "@/config/agents";
+import { JOB_CALL_DAILY_LIMIT } from "@/config/job-calls";
 import { LEGAL, operatorLine } from "@/config/legal";
 import { SITE } from "@/config/site";
 import { openFinding, type RunLog } from "@/lib/agents/store";
@@ -28,7 +29,7 @@ import {
   removeLeadEverywhere,
 } from "@/lib/instantly";
 import { emailEligibility, poorMatchReason, type Prospect } from "@/lib/outreach";
-import { US_CAMPAIGN_KEY, loadSuppressions, usCampaignId } from "@/lib/outreach-db";
+import { US_CAMPAIGN_KEY, getJobCalls, loadSuppressions, usCampaignId } from "@/lib/outreach-db";
 import { leadVariables } from "@/lib/outreach-leads";
 import { type Hotspot, demandScore, lastDemandMap, loadGeoCache, pointFor, prospectIso, prospectPlace, rankByDemand } from "@/lib/demand";
 
@@ -147,7 +148,7 @@ export async function pauseAllOutreach(extraIds: (string | null | undefined)[] =
 }
 
 async function safetyPause(supabase: SupabaseClient, log: RunLog, setting: AutopilotSetting, reason: string) {
-  const problems = await pauseAllOutreach([await usCampaignId(supabase)]);
+  const problems = await pauseAllOutreach([await usCampaignId(supabase), (await getJobCalls(supabase)).campaignId]);
   await setAutopilot(supabase, { ...setting, mode: "safety_paused", reason });
   await log.add("outreach", "failed", `Paused all cold email for safety: ${reason}${problems.length ? ` (pause problems: ${problems.join("; ")})` : ""}`);
   await openFinding(supabase, {
@@ -187,9 +188,10 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   }
 
   let usId = await usCampaignId(supabase);
+  const jobCalls = await getJobCalls(supabase);
 
   // 1. Safety check on what has gone out so far.
-  for (const [label, id] of [["Claim", claimId], ["US claim", usId], ["Job rescue", rescueId]] as const) {
+  for (const [label, id] of [["Claim", claimId], ["US claim", usId], ["Job rescue", rescueId], ["Jobs near you", jobCalls.campaignId]] as const) {
     if (!id) continue;
     const stats = await campaignStats(id);
     if (stats.sent < OUTREACH_MIN_SENT) continue;
@@ -271,7 +273,7 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   try {
     const current = await getCampaign(claimId);
     mailboxes = Math.max(current.email_list?.length ?? 0, 1);
-    totalCap = Math.max(per * mailboxes - (rescueId ? RESCUE_DAILY_LIMIT : 0), 1);
+    totalCap = Math.max(per * mailboxes - (rescueId ? RESCUE_DAILY_LIMIT : 0) - (jobCalls.mode === "on" ? JOB_CALL_DAILY_LIMIT : 0), 1);
   } catch (err) {
     await log.add("outreach", "failed", `Claim campaign settings: ${err instanceof Error ? err.message : "error"}`);
     return;

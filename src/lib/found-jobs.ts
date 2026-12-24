@@ -5,9 +5,10 @@ import { DEFAULT_TRAVEL_RADIUS_KM, geocode, geocodeAnywhere, haversineKm, type G
 
 /**
  * Jobs found in public posts, before anyone agreed to anything. One-off jobs
- * and full-time vacancies live in separate tables: quotes, credits and pilot
- * alerts read only job_briefs, so nothing here can cost a pilot credits or
- * reach the public site. Tables: supabase/found-jobs-2026-12-24.sql.
+ * and full-time vacancies live in separate tables: quotes and credits read only
+ * job_briefs, so nothing here can cost a pilot credits or reach the public site.
+ * One-off jobs can reach pilots by email, through src/lib/job-calls.ts only.
+ * Tables: supabase/found-jobs-2026-12-24.sql.
  */
 export type Track = "one_off" | "full_time";
 

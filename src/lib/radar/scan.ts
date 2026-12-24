@@ -7,6 +7,7 @@ import {
   REQUEST_WORDS,
   SKIP_WORDS,
 } from "@/config/radar";
+import { RADAR_PILOT_POSTS_FIRST } from "@/config/radar-web";
 import { assessPost, fillQuoteLink, quoteUrlFor } from "@/lib/radar/classify";
 import { fetchBluesky, fetchFeeds, fetchReddit } from "@/lib/radar/sources";
 import { fetchWebSearch } from "@/lib/radar/web-search";
@@ -111,7 +112,7 @@ export async function runScan(trigger: string, minGapMinutes: number): Promise<S
   const byUrl = new Map<string, RawPost>();
   for (const post of results.flatMap((r) => r.posts).filter(looksLikeRequest)) {
     const key = post.url ? normaliseUrl(post.url) : `${post.source}:${post.externalId}`;
-    if (!byUrl.has(key)) byUrl.set(key, post);
+    if (!byUrl.has(key) || post.nearPilot) byUrl.set(key, post);
   }
   const candidates = Array.from(byUrl.values());
 
@@ -135,11 +136,13 @@ export async function runScan(trigger: string, minGapMinutes: number): Promise<S
     const { data } = await supabase.from("radar_leads").select("url").in("url", urls.slice(i, i + 100));
     for (const row of data ?? []) if (row.url) seenUrls.add(normaliseUrl(row.url));
   }
-  const fresh = candidates
+  const unseen = candidates
     .filter((p) => !seen.has(`${p.source}:${p.externalId}`))
     .filter((p) => !p.url || !seenUrls.has(normaliseUrl(p.url)))
-    .sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""))
-    .slice(0, RADAR_MAX_CLASSIFY_PER_SCAN);
+    .sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""));
+  // Finds near our own pilots are read first. Most have no date, so the newest-first order would drop them.
+  const first = unseen.filter((p) => p.nearPilot).slice(0, RADAR_PILOT_POSTS_FIRST);
+  const fresh = [...first, ...unseen.filter((p) => !first.includes(p))].slice(0, RADAR_MAX_CLASSIFY_PER_SCAN);
 
   const rows = await runLimited(fresh, 6, async (post) => leadRow(post, await assessPost(post)));
   let added = 0;

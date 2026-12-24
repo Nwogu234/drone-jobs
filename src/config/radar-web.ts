@@ -11,7 +11,7 @@
 
 export interface WebSearchQuery {
   q: string;
-  /** Two-letter Brave country code, to favour results from one country. */
+  /** Two-letter Brave country code, to favour results from one country. Brave has no IE, AE or NG: it refuses the search. */
   country?: string;
 }
 
@@ -54,7 +54,7 @@ export const RADAR_WEB_QUERIES: WebSearchQuery[] = [
   { q: '"anyone know a drone"', country: "GB" },
   { q: '"looking for a drone"', country: "GB" },
   { q: 'site:mumsnet.com drone recommend', country: "GB" },
-  { q: '"drone" "can anyone recommend"', country: "IE" },
+  { q: '"drone" "can anyone recommend" Ireland' },
   // Other languages (the reply writer answers in the post's language)
   { q: '"busco piloto de dron"' },
   { q: '"procuro piloto de drone"' },
@@ -67,6 +67,26 @@ export const RADAR_WEB_SEARCHES_PER_DAY = 24;
 
 /** Web searches made in one scan. Scans run several times a day. */
 export const RADAR_WEB_SEARCHES_PER_SCAN = 8;
+
+/**
+ * Searches around signed-up pilots (src/lib/radar/pilot-areas.ts) come first:
+ * up to this many of each scan's searches, each search at most once a day.
+ */
+export const RADAR_PILOT_SEARCHES_PER_SCAN = 5;
+
+/** Posts found by those searches read first by the reply writer in one scan, so other finds cannot crowd them out. */
+export const RADAR_PILOT_POSTS_FIRST = 15;
+
+/** Larger towns near a pilot that are searched as well as their own. */
+export const RADAR_PILOT_NEARBY_TOWNS = 2;
+
+/** Extra searches for a country with a pilot in it. */
+export const RADAR_COUNTRY_QUERIES: Record<string, WebSearchQuery[]> = {
+  za: [{ q: "site:gumtree.co.za drone wanted", country: "ZA" }],
+};
+
+/** Countries Brave can favour (checked 24 Dec 2026). */
+export const BRAVE_COUNTRIES = ["GB", "US", "CA", "AU", "DE", "ZA"];
 
 /**
  * Brave's own date filter ("pw" = past week, "pm" = past month). Left empty:

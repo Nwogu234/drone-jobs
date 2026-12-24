@@ -1,5 +1,6 @@
 import { SITE, absoluteUrl } from "@/config/site";
 import { EARNED_CREDIT_EXPIRY_DAYS, JOB_CREDIT_EXPIRY_MONTHS, LAUNCH_OFFER_DAYS } from "@/config/credits";
+import { JOB_CALL_WHOLE_COUNTRY } from "@/config/job-calls";
 import { getMarket } from "@/config/markets";
 import { urgencyLabel } from "@/config/services";
 import { briefReference, briefServiceLabel, countryName, serviceName } from "@/lib/brief-text";
@@ -393,6 +394,37 @@ export function adminNotificationEmail(subject: string, lines: string[]): EmailM
      <p style="margin:16px 0 0;"><a href="${escapeHtml(absoluteUrl("/admin"))}" style="color:#0891b2;">Open the dispatch dashboard</a></p>`,
   );
   return { to, subject, html, text: [...lines, "", absoluteUrl("/admin")].join("\n") };
+}
+
+/** Found jobs near a signed-up pilot, before any of them is a client's job request (src/lib/job-calls.ts). */
+export function jobCallEmail(
+  pilot: Pick<Pilot, "id" | "email" | "contact_name" | "travel_radius_km" | "country_code">,
+  areas: string[],
+  paragraphs: string[],
+): EmailMessage {
+  const firstName = pilot.contact_name.trim().split(/\s+/)[0] || "there";
+  const subject = `Drone work around ${areas.slice(0, 2).join(" and ")}`;
+  const stopUrl = alertsOffUrl(pilot.id);
+  const ask =
+    "Would you take work like this? If so, just reply with your usual price for half a day, and we will come back to you if they want to go ahead. Putting you forward costs you no credits.";
+  const distance = JOB_CALL_WHOLE_COUNTRY.includes(pilot.country_code)
+    ? `We send you jobs from all over ${countryName(pilot.country_code)}. Reply with how far you will travel, so we know which ones suit you.`
+    : pilot.travel_radius_km
+      ? `Your profile says you travel up to ${pilot.travel_radius_km} km. If that is wrong, reply with where you will travel to.`
+      : "Reply with where you will travel to, so we only send you work you can reach.";
+  const lines = [`Hi ${firstName},`, ...paragraphs, ask, distance];
+  const html = layout(
+    subject,
+    `${lines.map((line) => `<p style="margin:0 0 12px;">${escapeHtml(line)}</p>`).join("")}
+     <p style="margin:16px 0 0;font-size:12px;color:#94a3b8;">Don't want job alert emails? <a href="${escapeHtml(stopUrl)}" style="color:#94a3b8;">Turn them off</a>.</p>`,
+  );
+  return {
+    to: pilot.email,
+    subject,
+    html,
+    text: [...lines, `Don't want job alert emails? Turn them off: ${stopUrl}`].join("\n\n"),
+    headers: { "List-Unsubscribe": `<${stopUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
 }
 
 /** Tells a pilot their standing quote was sent to a client, with the client's details. */

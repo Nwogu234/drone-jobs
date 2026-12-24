@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
+import JobCallsPanel from "@/components/JobCallsPanel";
 import { OTHER_COUNTRIES } from "@/config/countries";
 import { MARKET_LIST } from "@/config/markets";
 import { can, getAdminSession, homePathFor } from "@/lib/admin-auth";
@@ -18,6 +19,9 @@ import {
   nearbyCandidates,
   toFoundJob,
 } from "@/lib/found-jobs";
+import { type JobCallPlan, planJobCalls } from "@/lib/job-calls";
+import { getJobCalls } from "@/lib/outreach-db";
+import { type ReplyWatch, getReplyWatch } from "@/lib/replies";
 import { getServiceClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +39,8 @@ const MESSAGES: Record<string, string> = {
   status: "Status saved.",
   match: "Pilot saved for this job.",
   "pilot-place": "The pilot is now on the map.",
+  "calls-on": "Emails to pilots are on. The next ones go out after the next radar scan.",
+  "calls-off": "Emails to pilots are off.",
 };
 
 const ERRORS: Record<string, string> = {
@@ -50,6 +56,7 @@ const ERRORS: Record<string, string> = {
   "poster-first": "Not saved. The poster must say yes before a pilot's profile is sent.",
   pilot: "Not saved. That pilot was not found.",
   missing: "Not saved. That job was not found.",
+  calls: "The switch did not work. Check the line under Emails to pilots, then try again.",
   save: "Not saved. If this page is new, run supabase/found-jobs-2026-12-24.sql in Supabase first.",
 };
 
@@ -199,6 +206,18 @@ export default async function FoundJobsPage({
     loadError = true;
     console.error("[found-jobs] could not load", error);
   }
+  let calls: { plan: JobCallPlan; watch: ReplyWatch } | null = null;
+  let callsError = false;
+  if (track === "one_off" && !past && can(session, "settings")) {
+    try {
+      const supabase = getServiceClient();
+      const [plan, watch] = await Promise.all([planJobCalls(supabase, await getJobCalls(supabase)), getReplyWatch(supabase)]);
+      calls = { plan, watch };
+    } catch (error) {
+      callsError = true;
+      console.error("[job-calls] could not load", error);
+    }
+  }
   const isOpen = (job: FoundJob) => OPEN_STATUSES[track].includes(job.status);
   const openCount = jobs.filter(isOpen).length;
   const shown = jobs.filter((job) => isOpen(job) !== past);
@@ -211,6 +230,8 @@ export default async function FoundJobsPage({
       <AdminNav session={session} current="found-jobs" title="Found jobs" />
       <p className="mt-3 max-w-3xl text-sm text-slate-400">
         Jobs found in public posts. None of them is on the website, and pilots cannot see this page.{" "}
+        {track === "one_off" &&
+          "When job emails are on, pilots near an open job hear about it by email, so only add jobs whose post you have opened, with the date, town and country. "}
         {track === "one_off"
           ? "Contact the poster within 12 hours, with or without a pilot lined up."
           : "Never advertise a vacancy before the employer authorises it in writing, and never charge a pilot for one."}
@@ -245,6 +266,13 @@ export default async function FoundJobsPage({
       {(error || loadError) && (
         <p role="alert" className="mt-6 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
           {error ?? "Could not load the jobs. If this page is new, run supabase/found-jobs-2026-12-24.sql in Supabase first."}
+        </p>
+      )}
+
+      {calls && <JobCallsPanel {...calls} />}
+      {callsError && (
+        <p role="alert" className="mt-6 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          Could not load the emails to pilots. If this is new, run supabase/job-calls-2026-12-24.sql in Supabase first.
         </p>
       )}
 

@@ -10,8 +10,10 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-24 | *(waiting to merge)* | Team members choose their own admin password from an emailed link (one hour, one use), after Muse's password was posted in Slack |
-| 2026-12-24 | *(waiting to merge)* | Claude Live wakes Claude in six other projects, using the same token |
+| 2026-12-24 | *(waiting to merge)* | Emails to pilots about found jobs near them (off until the owner switches it on), an email to the owner whenever a pilot or client replies, and the radar now searches around every signed-up pilot by itself, the whole country for South Africa |
+| 2026-12-24 11:22 | #55 | Team members choose their own admin password from an emailed link (one hour, one use), after Muse's password was posted in Slack |
+| 2026-12-24 | #53 | Activity log, a limited login for Muse, and found jobs with pilot matching |
+| 2026-12-24 10:29 | #54 | Claude Live wakes Claude in six other projects, using the same token |
 | 2026-12-24 10:07 | #52 | Claude Live's notes updated with the joint plan approved on 24 December |
 | 2026-12-24 08:48 | #51 | Claude Live answers in other projects' Slack channels, each from its own brief; wakes Claude in the project at once when it passes work on (first real wake-up: passed on at 08:56, full answer at 08:59) |
 | 2026-12-24 08:12 | #50 | Instant Claude replies to Muse in Slack (#muse-claude); keys set and first real answer in 7 seconds at 08:27 |
@@ -45,6 +47,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | Who | What | Result | Record |
 |---|---|---|---|---|
+| 2026-12-24 | Claude | Emails to pilots near found jobs, and reply alerts, on a private copy (real Postgres and PostgREST, stand-ins for Resend and Instantly) | 42 of 42 checks passed; real Instantly, real Resend webhook and email delivery not tested until live | project files, `track-record/tests/2026-12-24-job-calls/` |
 | 2026-12-24 | Claude | Emailed password links, on a private copy (real Postgres and PostgREST, stand-in email service) | 40 of 40 checks passed; real email delivery and Muse's real sign-in not tested until live | project files, `track-record/tests/2026-12-24-password-link/` |
 | 2026-12-24 | Claude | Found jobs, vacancies, map positions and matching, on a private copy with Muse's real lead pack | 43 of 43 checks passed; live map lookup not tested | project files, `track-record/tests/2026-12-24-found-jobs/` |
 | 2026-12-24 | Claude | Activity log and AI Worker login, on a private copy (real Postgres and PostgREST) | 75 of 75 checks passed; real Muse sign-in not tested until switch-on | project files, `track-record/tests/2026-12-24-activity-log/` |
@@ -59,7 +62,9 @@ Keep this file updated in the same pull request as each change.
 
 | Date | File | Result |
 |---|---|---|
-| 2026-12-24 | `supabase/activity-log-2026-12-24.sql` (activity log, AI Worker role) | Waiting to be run |
+| 2026-12-24 | `supabase/job-calls-2026-12-24.sql` (job emails to pilots, reply alerts) | Waiting to be run |
+| 2026-12-24 | `supabase/found-jobs-2026-12-24.sql` (found jobs, vacancies, matching) | Run |
+| 2026-12-24 | `supabase/activity-log-2026-12-24.sql` (activity log, AI Worker role) | Run |
 | 2026-12-04 09:43 | `supabase/risk-free-quoting-2026-12-04.sql` (reviews, invites, new credit reasons) | Run; all four checks "ok" |
 | 2026-12-04 09:00 | `supabase/client-accounts-2026-12-04.sql` (client accounts) | Run; all four checks "ok" |
 | 2026-12-02 | `cleanup-stripe-test-2026-12-02.sql` (removes the Stripe test pilot) | Waiting to be run |

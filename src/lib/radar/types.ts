@@ -10,6 +10,8 @@ export interface RawPost {
   title: string | null;
   body: string;
   postedAt: string | null;
+  /** Found by a search around one of our signed-up pilots. */
+  nearPilot?: boolean;
 }
 
 /** What the reply writer decided about a post. */
