@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import {
+  CLAUDE_WAKES_PER_DAY,
+  CLAUDE_WAKES_PER_HOUR,
+  CLAUDE_WAKE_TASK_ID,
   MUSE_CURRENT_STATE,
   SLACK_CLAUDE_USER_ID,
   SLACK_HOME_CHANNELS,
@@ -18,6 +21,8 @@ import { escapeHtml } from "@/lib/validation";
 
 /** SLACK_API_URL lets tests point at a fake Slack. Never set in production. */
 const SLACK_API = process.env.SLACK_API_URL || "https://slack.com/api";
+/** Where scheduled tasks are run from. CLAUDE_WAKE_API_URL is for tests only. */
+const WAKE_API = process.env.CLAUDE_WAKE_API_URL || "https://api.anthropic.com/v1/claude_code/routines";
 const HOUR = 3600;
 /** Wait this long so a burst of messages gets one answer. */
 const SETTLE_MS = 1200;
@@ -152,7 +157,7 @@ What to do with a message:
 - Answer it from the notes below and the conversation. Newer messages from Claude in the project win over the notes, and a current state wins over a brief.
 - Lead with the answer. Plain words, usually under 120 words. Slack formatting: *bold* with single asterisks, no headings or tables.
 - You can only write messages here. You cannot see email, databases, code, accounts or other channels, and you cannot do anything outside this channel. Never say you did, checked or will do something there.
-- Work that needs those goes in "handoff": one clear sentence for Claude in the project. Tell Muse it is passed on and will be picked up at the next check of this channel.
+- Work that needs those goes in "handoff": one clear sentence for Claude in the project. Tell Muse it is passed on, but not when it will be done: a line added under your reply says when Claude in the project will look.
 - If you don't know, say so and hand it off. Never guess a fact, a number, an approval or a status.
 
 Approvals:
@@ -235,6 +240,39 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+/** Picks up a brief posted before Claude Live could save it, such as before it joined the channel. */
+async function loadEarlierBrief(channel: string): Promise<boolean> {
+  if (!(await allowed(`find-brief:${channel}`, 1, HOUR))) return false;
+  const { messages } = await slack<{ messages: SlackMessage[] }>("conversations.history", { channel, limit: 200 });
+  // Newest first, so the latest brief wins.
+  const brief = messages.find((m) => m.user === SLACK_CLAUDE_USER_ID && !m.subtype && BRIEF_TITLE.test(m.text ?? ""));
+  return brief ? saveBrief({ ...brief, channel }) : false;
+}
+
+/**
+ * Wakes Claude in the project to read this thread now. Sends only where to look,
+ * never what was written. False means it waits for the next check instead.
+ */
+async function wakeProject(channel: string, threadTs: string): Promise<boolean> {
+  const token = process.env.CLAUDE_WAKE_TOKEN?.trim();
+  if (!token || !SLACK_HOME_CHANNELS.includes(channel)) return false;
+  if (!(await allowed("wake-hour", CLAUDE_WAKES_PER_HOUR, HOUR)) || !(await allowed("wake-day", CLAUDE_WAKES_PER_DAY, 24 * HOUR))) return false;
+  try {
+    // No retry: each accepted request is another run.
+    const res = await fetch(`${WAKE_API}/${CLAUDE_WAKE_TASK_ID}/fire`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ text: `Slack channel ${channel}, thread ${threadTs}` }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) console.error("[slack] could not wake Claude", res.status);
+    return res.ok;
+  } catch (error) {
+    console.error("[slack] could not wake Claude", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
 async function askOwner(project: string, question: string): Promise<boolean> {
   const to = process.env.ADMIN_NOTIFY_EMAIL;
   if (!to || !(await allowed("owner-email", SLACK_OWNER_EMAILS_PER_DAY, 24 * HOUR))) return false;
@@ -264,7 +302,8 @@ export async function answerSlackMessage(envelope: SlackEnvelope): Promise<void>
       await saveBrief(event);
       return;
     }
-    const project = await projectFor(channel);
+    let project = await projectFor(channel);
+    if (!project && (await loadEarlierBrief(channel))) project = await projectFor(channel);
     if (!project) return;
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
 
@@ -313,7 +352,12 @@ Answer the newest message${inThread ? " in the thread" : ""}, plus anything just
     }
 
     const parts = [decision.reply.trim()];
-    if (decision.handoff.trim()) parts.push(`*Passed to Claude in the project:* ${decision.handoff.trim()}`);
+    if (decision.handoff.trim()) {
+      const awake = await wakeProject(channel, threadTs);
+      parts.push(
+        `*Passed to Claude in the project:* ${decision.handoff.trim()}\n_${awake ? "Claude is looking at it now and will answer in this thread." : "Claude will pick it up at the next check of this channel."}_`,
+      );
+    }
     if (decision.owner_question.trim()) {
       const sent = await askOwner(project.name, decision.owner_question.trim());
       parts.push(`*${sent ? "Emailed to Clemence" : "Waiting for Clemence"}:* ${decision.owner_question.trim()}`);

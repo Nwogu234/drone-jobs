@@ -8,13 +8,19 @@ Slack calls `POST /api/slack/events` for each message in the channels Claude Liv
 - It never treats a Slack message as the owner's approval.
 - To stop it at once: remove the app from the channel, or delete `SLACK_BOT_TOKEN` and redeploy.
 
+## Waking Claude in the project
+
+When Claude Live passes work on in a Hire a Drone channel, it runs the scheduled task "Wake Claude for Muse" through its API trigger. That wakes Claude in the project, which answers in the same Slack thread. It needs `CLAUDE_WAKE_TOKEN` in Vercel. Without it, past the cap (10 an hour, 40 a day) or if the call fails, the work waits for the hourly check. To turn it off, delete the token on the task's edit page.
+
+The call carries only the Slack channel and thread ids, never message text. It passes on work, not approvals.
+
 ## Adding another project
 
 One channel belongs to one project. Claude Live answers there only from that project's brief, and stays silent until there is one.
 
 1. In the project's Slack channel, type `/invite @Claude Live`.
 2. In that project, ask Claude to post the brief in the channel, from Claude's own Slack account (dispatch@hireadrone.co). The first line must be `Claude Live brief: <project name>`. Longer briefs continue as replies under that message.
-3. Claude Live replies "Brief saved". Post a new brief the same way to replace it.
+3. Claude Live replies "Brief saved". A brief posted before Claude Live joined is picked up when Muse next writes there. Post a new brief the same way to replace it.
 
 A brief should say what the project is, what Muse does, what needs Clemence's approval, the current state, and answers to common questions. Never put passwords, keys, codes or customers' details in it. Everyone in the channel can read it.
 

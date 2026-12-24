@@ -20,6 +20,15 @@ export const SLACK_REPLIES_PER_DAY = 80;
 export const SLACK_REPLIES_PER_THREAD = 8;
 /** Across every project, because all replies use the same Claude credit. */
 export const SLACK_REPLIES_PER_DAY_TOTAL = 200;
+
+/**
+ * When Claude Live passes work on, it runs this scheduled task ("Wake Claude for Muse"),
+ * which wakes Claude in the project at once. Needs CLAUDE_WAKE_TOKEN. Each run uses the
+ * owner's Claude subscription, so runs are capped. Past the cap, the hourly check picks it up.
+ */
+export const CLAUDE_WAKE_TASK_ID = "trig_01MzBQzeED2P5jVw5p8JPADW";
+export const CLAUDE_WAKES_PER_HOUR = 10;
+export const CLAUDE_WAKES_PER_DAY = 40;
 /** Emails to Clemence about decisions Muse is waiting for. */
 export const SLACK_OWNER_EMAILS_PER_DAY = 5;
 
