@@ -55,6 +55,13 @@ export const RADAR_WEB_QUERIES: WebSearchQuery[] = [
   { q: '"looking for a drone"', country: "GB" },
   { q: 'site:mumsnet.com drone recommend', country: "GB" },
   { q: '"drone" "can anyone recommend"', country: "IE" },
+  // South Africa, where our first signed-up pilot works (4 finds by 24 Dec 2026, none of them a job)
+  { q: '"drone pilot" needed South Africa', country: "ZA" },
+  { q: '"looking for a drone" Cape Town OR Stellenbosch OR "Western Cape"', country: "ZA" },
+  { q: '"looking for a drone" Johannesburg OR Pretoria OR Gauteng', country: "ZA" },
+  { q: '"looking for a drone" Durban OR "KwaZulu-Natal" OR "Eastern Cape"', country: "ZA" },
+  { q: 'site:facebook.com/groups drone needed "South Africa"', country: "ZA" },
+  { q: 'site:gumtree.co.za drone wanted', country: "ZA" },
   // Other languages (the reply writer answers in the post's language)
   { q: '"busco piloto de dron"' },
   { q: '"procuro piloto de drone"' },

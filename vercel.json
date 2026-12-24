@@ -39,6 +39,14 @@
     {
       "path": "/api/cron/risk-free",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/job-calls",
+      "schedule": "20 7,13,19 * * *"
+    },
+    {
+      "path": "/api/cron/replies",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

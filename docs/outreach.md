@@ -247,3 +247,26 @@ Hotspots in countries we do not email (for example the US or India) are only rep
   the US campaign.
 - Demand recruiting (`src/lib/demand-recruit.ts`) now searches US hotspots too (web search only:
   the US has no national register of drone businesses to search by name).
+
+## Emails about found jobs, and reply alerts (24 Dec 2026)
+
+**Job emails** (`src/lib/job-calls.ts`, 07:20, 13:20 and 19:20 UTC). Off until the owner switches them on at
+`/admin/found-jobs`, where the page lists exactly who would get one and the words.
+
+- Source: open one-off jobs on the Found jobs page with a map position, posted in the last 14 days (30 once the poster
+  said yes). Never vacancies, and never a radar lead nobody has checked.
+- Signed-up pilots: from dispatch@, within their travel distance. In South Africa, anywhere in the country
+  (`JOB_CALL_WHOLE_COUNTRY`). One-click stop link.
+- Pilots with only a private draft: one job email in total, through a separate Instantly campaign the site creates, at
+  most 6 a day, within 80 km, and only if `emailEligibility()` allows it. Only 3 to 9 days after their first claim
+  email, because the third claim email (day 11) promises not to write again. Nobody who replied or opted out.
+- Before the poster says yes, pilots are told either only that work exists in the area, or what the job is without the
+  poster's name. The owner chooses.
+- The safety pause and the owner's Pause button cover this campaign too.
+
+**Reply alerts** (`src/lib/replies.ts`). Every real reply is emailed to `ADMIN_NOTIFY_EMAIL` once.
+
+- Instantly: checked every 10 minutes, because its webhooks need a dearer plan. If the check fails for an hour, the
+  owner is told. The Instantly key needs the `emails:read` scope.
+- dispatch@: Resend calls `/api/webhooks/inbox` (event `inbox.email.received`, secret `RESEND_INBOX_WEBHOOK_SECRET`).
+- Not covered: Muse's own mailbox, social@hireadroneuk.co.uk.

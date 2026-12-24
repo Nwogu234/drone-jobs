@@ -7,7 +7,8 @@
  * page offers a CSV download to import into Instantly by hand.
  */
 
-const API = "https://api.instantly.ai/api/v2";
+/** INSTANTLY_API_URL lets the test copy point at a stand-in. Never set in production. */
+const API = process.env.INSTANTLY_API_URL || "https://api.instantly.ai/api/v2";
 
 export function isInstantlyConfigured(): boolean {
   return Boolean(process.env.INSTANTLY_API_KEY && process.env.INSTANTLY_CAMPAIGN_ID);
@@ -350,4 +351,84 @@ export async function ensureDisclosure(id: string): Promise<boolean> {
   const check = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
   if (!hasDisclosure(check.sequences)) throw new Error("The advertisement line did not save");
   return true;
+}
+
+// -----------------------------------------------------------------------------
+// Jobs near you: one email to pilots who have a draft but no profile yet.
+// Its own campaign, because the job rescue emails speak of a client who asked us.
+// -----------------------------------------------------------------------------
+
+export const JOB_CALL_CAMPAIGN_NAME = "Drone jobs near you";
+export const JOB_CALL_SUBJECT = "Drone work around {{job_area}}";
+
+/** The email, with Instantly's merge fields. {{job_call}} is written by src/lib/job-calls.ts. */
+export function jobCallBody(address: string): string {
+  return [
+    "Hi,",
+    "",
+    "{{job_call}}",
+    "",
+    "Would you take work like this? If so, just reply with how far you would travel and your usual price for half a day, and we will come back to you if they want to go ahead.",
+    "",
+    "You can also claim your free profile, so clients can see you: {{claim_url}}",
+    "--",
+    "Clemence, Hire a Drone (hireadrone.co)",
+    address,
+    AD_DISCLOSURE,
+    "Don't want these emails? Unsubscribe in one click: {{unsubscribe_url}}",
+  ]
+    .map((line) => `<div>${line || "<br />"}</div>`)
+    .join("");
+}
+
+/** Creates it from the claim campaign's mailboxes and settings. Starts as a draft. */
+export async function createJobCallCampaign(sourceId: string, address: string, dailyLimit: number): Promise<string> {
+  const source = await request<InstantlyCampaign & Record<string, unknown>>("GET", `/campaigns/${sourceId}`);
+  const schedule = (source.campaign_schedule?.schedules?.[0] ?? {}) as Schedule;
+  const body: Record<string, unknown> = {
+    name: JOB_CALL_CAMPAIGN_NAME,
+    sequences: [{ steps: [{ type: "email", delay: 0, variants: [{ subject: JOB_CALL_SUBJECT, body: jobCallBody(address) }] }] }],
+    campaign_schedule: { schedules: [schedule] },
+    daily_limit: dailyLimit,
+  };
+  for (const key of COPIED_SETTINGS) if (source[key] !== undefined) body[key] = source[key];
+  const created = await request<{ id?: string }>("POST", "/campaigns", body);
+  if (!created.id) throw new Error("Instantly did not return the new campaign's id");
+  return created.id;
+}
+
+/** Throws unless the campaign in Instantly still has the address, the advertisement line and the opt-out link. */
+export async function checkJobCallCampaign(id: string, address: string): Promise<CampaignState> {
+  const campaign = await getCampaign(id);
+  const variants = (campaign.sequences ?? []).flatMap((s) => (s.steps ?? []).flatMap((step) => step.variants ?? []));
+  const complete = (body = "") => [address, AD_DISCLOSURE, "{{unsubscribe_url}}"].every((part) => body.includes(part));
+  if (!variants.length || !variants.every((v) => complete(v.body))) {
+    throw new Error("The job email in Instantly is missing the address, the advertisement line or the unsubscribe link");
+  }
+  return campaign.state;
+}
+
+// -----------------------------------------------------------------------------
+// Replies
+// -----------------------------------------------------------------------------
+
+export interface InstantlyReply {
+  id: string;
+  timestamp_email?: string;
+  timestamp_created: string;
+  subject?: string;
+  body?: { text?: string; html?: string };
+  content_preview?: string;
+  from_address_email?: string;
+  from_address_json?: { name?: string; address?: string }[];
+  lead?: string;
+  eaccount?: string;
+  is_auto_reply?: number;
+  i_status?: number;
+}
+
+/** Emails received since a moment, newest first (Instantly allows 20 calls a minute). */
+export async function receivedEmails(since: Date): Promise<InstantlyReply[]> {
+  const query = new URLSearchParams({ email_type: "received", limit: "100", min_timestamp_created: since.toISOString() });
+  return (await request<{ items?: InstantlyReply[] }>("GET", `/emails?${query}`)).items ?? [];
 }

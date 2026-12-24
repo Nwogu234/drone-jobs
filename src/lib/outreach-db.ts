@@ -100,3 +100,35 @@ export async function usCampaignId(supabase: SupabaseClient): Promise<string | n
   const { data } = await supabase.from("outreach_state").select("value").eq("key", US_CAMPAIGN_KEY).maybeSingle();
   return (data?.value as string | undefined) || null;
 }
+
+/**
+ * The owner's switch for emails about found jobs near a pilot (src/lib/job-calls.ts).
+ *   area  says only that work exists in the area, until the poster says yes
+ *   job   says what the job is straight away, never who posted it
+ */
+export interface JobCallSetting {
+  mode: "off" | "on";
+  detail: "area" | "job";
+  /** The Instantly campaign the site created for pilots without a profile. */
+  campaignId: string | null;
+}
+
+const JOB_CALL_KEY = "job_calls";
+
+export async function getJobCalls(supabase: SupabaseClient): Promise<JobCallSetting> {
+  const { data, error } = await supabase.from("outreach_state").select("value").eq("key", JOB_CALL_KEY).maybeSingle();
+  if (error) throw new Error(error.message);
+  const saved = JSON.parse((data?.value as string | undefined) ?? "{}") as Partial<JobCallSetting>;
+  return {
+    mode: saved.mode === "on" ? "on" : "off",
+    detail: saved.detail === "job" ? "job" : "area",
+    campaignId: saved.campaignId ?? null,
+  };
+}
+
+export async function setJobCalls(supabase: SupabaseClient, setting: JobCallSetting): Promise<void> {
+  const { error } = await supabase
+    .from("outreach_state")
+    .upsert({ key: JOB_CALL_KEY, value: JSON.stringify(setting) }, { onConflict: "key" });
+  if (error) throw new Error(error.message);
+}
