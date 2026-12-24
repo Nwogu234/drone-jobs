@@ -5,6 +5,7 @@ import {
   CLAUDE_WAKE_TASK_ID,
   MUSE_CURRENT_STATE,
   SLACK_CLAUDE_USER_ID,
+  SLACK_CLOSED_CHANNELS,
   SLACK_HOME_CHANNELS,
   SLACK_MUSE_USER_ID,
   SLACK_OWNER_EMAILS_PER_DAY,
@@ -67,7 +68,7 @@ export function validSlackSignature(body: string, timestamp: string | null, sign
 export function shouldHandle(envelope: SlackEnvelope): boolean {
   const event = envelope.event;
   if (envelope.type !== "event_callback" || !envelope.event_id || event?.type !== "message") return false;
-  if (!event.channel) return false;
+  if (!event.channel || SLACK_CLOSED_CHANNELS.includes(event.channel)) return false;
   if (event.subtype && event.subtype !== "file_share" && event.subtype !== "thread_broadcast") return false;
   if (!event.user || !event.text?.trim()) return false;
   const self = envelope.authorizations?.find((a) => a.is_bot)?.user_id;

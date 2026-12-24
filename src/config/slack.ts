@@ -14,6 +14,15 @@ export const SLACK_MUSE_USER_ID = "U0CV614G2HH";
 /** Claude's own Slack account (dispatch@hireadrone.co), used by Claude in the project. Never answered. */
 export const SLACK_CLAUDE_USER_ID = "U0D0SKJGURW";
 
+/** Closed by the owner on 24 December 2026. Never answered, and briefs posted there are never saved. */
+export const SLACK_CLOSED_CHANNELS = [
+  "C0D024SHPTN", // proj-dubai-company
+  "C0D02AJB3E0", // proj-visa
+  "C0CVCDZREHG", // proj-petrichor-healthcare
+  "C0CV7APAM3P", // proj-call-transcribe
+  "C0CUX80QYA3", // proj-gta-library
+];
+
 /** Two AIs can thank each other forever, so replies stop at these limits. Hour and day are per channel. */
 export const SLACK_REPLIES_PER_HOUR = 20;
 export const SLACK_REPLIES_PER_DAY = 80;

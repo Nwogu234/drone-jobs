@@ -24,6 +24,8 @@ One channel belongs to one project. Claude Live answers there only from that pro
 
 A brief should say what the project is, what Muse does, what needs Clemence's approval, the current state, and answers to common questions. Never put passwords, keys, codes or customers' details in it. Everyone in the channel can read it.
 
+To turn a channel off, add its id to `SLACK_CLOSED_CHANNELS` in `src/config/slack.ts`.
+
 Briefs are kept in the `slack_briefs` table (`supabase/slack-briefs-2026-12-24.sql`).
 
 The Slack app (Claude Live) is made from this link, which fills in every setting:
