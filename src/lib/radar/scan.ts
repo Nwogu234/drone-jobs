@@ -11,6 +11,7 @@ import {
 import { RADAR_PILOT_POSTS_FIRST } from "@/config/radar-web";
 import { assessPost, fillQuoteLink, quoteUrlFor } from "@/lib/radar/classify";
 import { fetchBluesky, fetchFeeds, fetchReddit } from "@/lib/radar/sources";
+import { checkLink } from "@/lib/radar/verify";
 import { fetchWebSearch } from "@/lib/radar/web-search";
 import type { Assessment, RawPost } from "@/lib/radar/types";
 import { getServiceClient } from "@/lib/supabase";
@@ -35,6 +36,12 @@ export function normaliseUrl(url: string): string {
   }
 }
 
+/** The title alone asks for drone work, e.g. "Drone pilot needed in Cape Town". */
+function titleAsks(post: RawPost): boolean {
+  const title = post.title ?? "";
+  return DRONE_WORDS.test(title) && REQUEST_WORDS.test(title) && !SKIP_WORDS.test(title);
+}
+
 /** Cheap first pass so the reply writer only sees likely requests. */
 export function looksLikeRequest(post: RawPost): boolean {
   const text = `${post.title ?? ""} ${post.body}`;
@@ -42,7 +49,37 @@ export function looksLikeRequest(post: RawPost): boolean {
   if (post.postedAt && Date.now() - new Date(post.postedAt).getTime() > maxAgeDays * 86_400_000) return false;
   // A tender asks in its own words ("appointment of a service provider"), so only the drone words count.
   if (post.tender) return DRONE_WORDS.test(text);
+  // A web search can pair one post's title with another post's text, so that text cannot rule out a clear title.
+  if (post.source === "web" && titleAsks(post)) return true;
   return DRONE_WORDS.test(text) && REQUEST_WORDS.test(text) && !SKIP_WORDS.test(text);
+}
+
+/**
+ * Opens a web find whose title clearly asks for drone work, so it is judged on
+ * the post itself. On 24 Dec 2026 a real filming job in Cape Town was skipped
+ * because the search showed another post's text under its title.
+ */
+async function openPost(post: RawPost): Promise<RawPost> {
+  if (post.source !== "web" || post.tender || !post.url || !titleAsks(post)) return post;
+  const link = await checkLink(post.url, post.title).catch(() => null);
+  if (link?.status !== "ok" || !link.pageText.trim()) return post;
+  return { ...post, openedText: link.pageText, postedAt: link.postedAt ?? post.postedAt };
+}
+
+async function assessOpened(found: RawPost): Promise<ReturnType<typeof leadRow>> {
+  const post = await openPost(found);
+  if (post.openedText && post.postedAt && Date.now() - new Date(post.postedAt).getTime() > RADAR_MAX_AGE_DAYS * 86_400_000) {
+    return leadRow(post, {
+      isRequest: false,
+      confidence: 0,
+      serviceSlug: null,
+      city: null,
+      countryCode: null,
+      reason: `Opened the post: it is from ${post.postedAt.slice(0, 10)}, too old.`,
+      reply: "",
+    });
+  }
+  return leadRow(post, await assessPost(post));
 }
 
 function leadRow(post: RawPost, assessment: Assessment) {
@@ -54,7 +91,8 @@ function leadRow(post: RawPost, assessment: Assessment) {
     url: post.url,
     author: post.author,
     title: post.title?.slice(0, 500) ?? null,
-    body: post.body.slice(0, 8000),
+    // Muse's email quotes this as the search text, so say when it is the post itself.
+    body: (post.openedText ? `[Text of the post, opened by our server] ${post.openedText}` : post.body).slice(0, 8000),
     posted_at: post.postedAt,
     confidence: assessment.confidence,
     service_slug: assessment.serviceSlug,
@@ -149,7 +187,7 @@ export async function runScan(trigger: string, minGapMinutes: number): Promise<S
   const first = unseen.filter((p) => p.nearPilot).slice(0, RADAR_PILOT_POSTS_FIRST);
   const fresh = [...first, ...unseen.filter((p) => !first.includes(p))].slice(0, RADAR_MAX_CLASSIFY_PER_SCAN);
 
-  const rows = await runLimited(fresh, 6, async (post) => leadRow(post, await assessPost(post)));
+  const rows = await runLimited(fresh, 6, assessOpened);
   let added = 0;
   if (rows.length > 0) {
     const { error } = await supabase

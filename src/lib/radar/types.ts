@@ -14,6 +14,8 @@ export interface RawPost {
   nearPilot?: boolean;
   /** Found by a search for public tenders. */
   tender?: boolean;
+  /** The post's own text, when the server opened the link. */
+  openedText?: string;
 }
 
 /** What the reply writer decided about a post. */
