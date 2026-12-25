@@ -5,12 +5,13 @@ import HeroBackdrop from "@/components/HeroBackdrop";
 import { getMarket } from "@/config/markets";
 import { getService, urgencyLabel } from "@/config/services";
 import { countryName } from "@/lib/brief-text";
+import { type CallJob, jobFacts, openFoundJobs } from "@/lib/job-calls";
 import { jobArea, wasInvitedToJob } from "@/lib/job-rescue";
 import { getServiceClient } from "@/lib/supabase";
 import type { JobBrief } from "@/lib/types";
 import { SITE } from "@/config/site";
 import { FOUNDER_OFFER, commissionFreeUntil, verifyJobToken } from "@/lib/outreach";
-import { prospectFromToken } from "@/lib/outreach-db";
+import { emailTestOf, prospectFromToken } from "@/lib/outreach-db";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,19 @@ async function loadJob(prospectId: string, jobParam: string | undefined): Promis
   }
 }
 
+/** The found job a jobs-first email spoke of (src/lib/email-test.ts). "closed" once it is no longer open. */
+async function loadFoundJob(prospectId: string): Promise<CallJob | "closed" | null> {
+  try {
+    const supabase = getServiceClient();
+    const test = await emailTestOf(supabase, prospectId);
+    if (test?.version !== "b") return null;
+    const job = (await openFoundJobs(supabase, "job")).find((j) => j.lead_id === test.lead_id);
+    return job && jobFacts(job) ? job : "closed";
+  } catch {
+    return null;
+  }
+}
+
 export default async function ClaimPage({
   params,
   searchParams,
@@ -46,6 +60,9 @@ export default async function ClaimPage({
   if (!prospect) notFound();
   const job = await loadJob(prospect.id, searchParams?.job);
   const jobService = job ? (job.custom_title ?? getService(job.service_slug)?.name ?? job.service_slug) : null;
+
+  const found = job ? null : await loadFoundJob(prospect.id);
+  const facts = found && found !== "closed" ? jobFacts(found) : null;
 
   const market = getMarket(prospect.country_code);
   const services = prospect.specialties.map((slug) => getService(slug)?.shortName ?? slug);
@@ -100,6 +117,50 @@ export default async function ClaimPage({
               and the full brief, with the client&apos;s contact details, is emailed to you straight away. No fee and no
               commission: you quote and invoice the client directly.
             </p>
+          </section>
+        )}
+
+        {found && (
+          <section className="mt-8 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-5">
+            {found === "closed" ? (
+              <>
+                <h2 className="text-xl font-bold text-white">The drone request we wrote to you about has closed</h2>
+                <p className="mt-2 text-sm text-slate-300">
+                  {claimed
+                    ? "We will email you when we find another one near you."
+                    : "Claim your free profile and we will email you when we find another one near you."}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="eyebrow">Found in a public post</p>
+                <h2 className="mt-2 text-xl font-bold text-white">
+                  {claimed && facts ? facts.need : `Someone in ${found.area} is looking for a drone pilot`}
+                </h2>
+                {claimed && facts ? (
+                  <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+                    {[
+                      ["Area", found.area],
+                      ["When", facts.when ?? "Not stated"],
+                      ["Pay", facts.pay ?? "Not stated"],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-slate-500">{label}</dt>
+                        <dd className="text-slate-100">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-300">
+                    Claim your free profile and we email you {facts?.when ? "what they need and when" : "what they need"} straight away.
+                  </p>
+                )}
+                <p className="mt-3 text-sm text-slate-400">
+                  They are not our client yet and may have found someone already.
+                  {claimed && " Want it? Reply to our email with your usual price for half a day and we will ask them."}
+                </p>
+              </>
+            )}
           </section>
         )}
 
@@ -181,7 +242,7 @@ export default async function ClaimPage({
                 href={`/join?claim=${encodeURIComponent(token)}${job && searchParams?.job ? `&job=${encodeURIComponent(searchParams.job)}` : ""}#join-form`}
                 className="btn-amber !min-h-[52px] flex-1"
               >
-                {job ? "Claim my profile and this job" : "Claim and finish my profile"}
+                {job ? "Claim my profile and this job" : facts ? "Claim my profile and see the job" : "Claim and finish my profile"}
               </Link>
               )}
               <form method="post" action="/api/claim/remove" className="flex-1">

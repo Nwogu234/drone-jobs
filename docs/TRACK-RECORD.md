@@ -10,8 +10,9 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
+| 2026-12-25 04:04 | #60 | A/B test of the first email to pilots (claim first against jobs first); pilots stuck in the email queue go first |
 | 2026-12-25 | #59 | Pilots can add their operator certificate number, the name it is held in, insurer, end date and proof of insurance to their profile, all optional; a "profile complete" bar on the pilot desk |
-| 2026-12-25 | *(waiting to merge)* | The radar opens a post before judging it when the title clearly asks for a drone pilot (a real Cape Town job was skipped on 24 December) |
+| 2026-12-25 03:52 | #58 | The radar opens a post before judging it when the title clearly asks for a drone pilot (a real Cape Town job was skipped on 24 December) |
 | 2026-12-25 02:23 | #57 | The radar also searches for each service a pilot lists, and reads South African tender sites |
 | 2026-12-24 12:43 | #56 | Emails to pilots about found jobs near them (off until the owner switches it on), an email to the owner whenever a pilot or client replies, and the radar now searches around every signed-up pilot by itself, the whole country for South Africa |
 | 2026-12-24 11:22 | #55 | Team members choose their own admin password from an emailed link (one hour, one use), after Muse's password was posted in Slack |

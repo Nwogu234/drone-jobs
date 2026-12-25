@@ -15,7 +15,7 @@ import { DEFAULT_TRAVEL_RADIUS_KM, type GeoPoint, haversineKm } from "@/lib/geo"
 import { activateCampaign, addLeadToCampaign, checkJobCallCampaign, createJobCallCampaign, pauseCampaign } from "@/lib/instantly";
 import { type Prospect, emailEligibility } from "@/lib/outreach";
 import { footerAddress, getAutopilot } from "@/lib/outreach-autopilot";
-import { type JobCallSetting, getJobCalls, loadSuppressions, setJobCalls } from "@/lib/outreach-db";
+import { type JobCallSetting, getJobCalls, loadEmailTest, loadSuppressions, setJobCalls } from "@/lib/outreach-db";
 import { leadVariables } from "@/lib/outreach-leads";
 import { selectAll } from "@/lib/select-all";
 import type { Pilot } from "@/lib/types";
@@ -31,15 +31,17 @@ import type { Pilot } from "@/lib/types";
  *                      through Instantly, one email each, and only where the
  *                      cold email rules in src/lib/outreach.ts allow it
  *
- * Until its poster says yes, a job is told as a count for the area ("area"), or
- * without the poster's name ("job"), as the owner chose. Off until switched on.
+ * Signed-up pilots hear what is needed, when and the pay, never who posted it.
+ * Until the poster says yes, pilots with only a draft hear a count for the area
+ * ("area") or the same as signed-up pilots ("job"), as the owner chose.
+ * Off until switched on.
  */
 
 const DAY = 86_400_000;
 
 type Detail = JobCallSetting["detail"];
 
-interface CallJob extends FoundJob, GeoPoint {
+export interface CallJob extends FoundJob, GeoPoint {
   latitude: number;
   longitude: number;
   area: string;
@@ -84,6 +86,33 @@ function openJobs(rows: Record<string, unknown>[], detail: Detail, now: number):
   });
 }
 
+async function openRows(supabase: SupabaseClient, now: number): Promise<Record<string, unknown>[]> {
+  const found = await supabase
+    .from(TRACKS.one_off.table)
+    .select("*")
+    .in("status", OPEN_STATUSES.one_off)
+    .gte("posted_on", new Date(now - JOB_CALL_AGREED_MAX_AGE_DAYS * DAY).toISOString().slice(0, 10))
+    .limit(1000);
+  if (found.error) throw new Error(found.error.message);
+  return found.data;
+}
+
+/** Found one-off jobs that are recent, open and on the map. */
+export async function openFoundJobs(supabase: SupabaseClient, detail: Detail, now = Date.now()): Promise<CallJob[]> {
+  return openJobs(await openRows(supabase, now), detail, now);
+}
+
+/** What a pilot who claimed a profile sees of one job. Never who posted it. Null when there is nothing to show. */
+export function jobFacts(job: CallJob): { need: string; when: string | null; pay: string | null } | null {
+  const need = job.detail === "job" ? safeNeed(job) : null;
+  if (!need) return null;
+  return {
+    need,
+    when: job.timing && !/not stated/i.test(job.timing) ? job.timing : null,
+    pay: job.pay && !/not stated|^asks/i.test(job.pay) ? job.pay : null,
+  };
+}
+
 /** The sentences that tell a pilot about their jobs, one per area or job. */
 export function callParagraphs(jobs: CallJob[]): string[] {
   const counts = new Map<string, number>();
@@ -100,11 +129,8 @@ export function callParagraphs(jobs: CallJob[]): string[] {
   for (const job of jobs) {
     if (job.detail !== "job") continue;
     const posted = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(job.posted_on!));
-    const facts = [
-      `${safeNeed(job)}. Area: ${job.area}.`,
-      job.timing && !/not stated/i.test(job.timing) ? `When: ${job.timing}.` : "",
-      job.pay && !/not stated|^asks/i.test(job.pay) ? `Pay: ${job.pay}.` : "",
-    ].filter(Boolean);
+    const { need, when, pay } = jobFacts(job)!;
+    const facts = [`${need}. Area: ${job.area}.`, when ? `When: ${when}.` : "", pay ? `Pay: ${pay}.` : ""].filter(Boolean);
     const truth =
       job.status === TRACKS.one_off.yes
         ? "They have told us they are happy to hear from pilots."
@@ -114,7 +140,7 @@ export function callParagraphs(jobs: CallJob[]): string[] {
   return lines;
 }
 
-function near(jobs: CallJob[], at: GeoPoint, radiusKm: number) {
+export function near(jobs: CallJob[], at: GeoPoint, radiusKm: number) {
   return jobs
     .map((job) => ({ job, distanceKm: Math.round(haversineKm(job, at)) }))
     .filter(({ distanceKm }) => distanceKm <= radiusKm)
@@ -140,17 +166,12 @@ export async function planJobCalls(
 ): Promise<JobCallPlan> {
   const now = options.now ?? Date.now();
   const plan: JobCallPlan = { setting, pilots: [], prospects: [] };
-  const found = await supabase
-    .from(TRACKS.one_off.table)
-    .select("*")
-    .in("status", OPEN_STATUSES.one_off)
-    .gte("posted_on", new Date(now - JOB_CALL_AGREED_MAX_AGE_DAYS * DAY).toISOString().slice(0, 10))
-    .limit(1000);
-  if (found.error) throw new Error(found.error.message);
-  const jobs = openJobs(found.data, setting.detail, now);
+  const rows = await openRows(supabase, now);
+  const jobs = openJobs(rows, "job", now);
+  const draftJobs = openJobs(rows, setting.detail, now);
   if (jobs.length === 0) return plan;
 
-  const [pilots, prospects, sent, replies, suppressed, geo] = await Promise.all([
+  const [pilots, prospects, sent, replies, suppressed, geo, tested] = await Promise.all([
     supabase.from("pilots").select("*").eq("is_verified", true).is("suspended_at", null).is("email_alerts_off_at", null).limit(1000),
     supabase
       .from("prospects")
@@ -169,6 +190,7 @@ export async function planJobCalls(
     ),
     loadSuppressions(supabase),
     loadGeoCache(supabase),
+    loadEmailTest(supabase),
   ]);
   if (pilots.error) throw new Error(pilots.error.message);
   if (prospects.error) throw new Error(prospects.error.message);
@@ -190,10 +212,12 @@ export async function planJobCalls(
   // Pilots without a profile. Someone who replied is in conversation with us, so they get no automatic email.
   const written = new Set(sent.map((s) => s.prospect_id));
   const replied = new Set(replies.map((r) => r.from_email));
+  // Pilots in the A/B test get only the emails of their version.
+  const inTest = new Set((tested ?? []).map((t) => t.prospect_id));
   const signedUp = new Set((pilots.data as Pilot[]).map((p) => p.email.toLowerCase()));
   const open = (prospects.data as Prospect[]).filter((p) => {
     const email = p.business_email?.toLowerCase() ?? "";
-    return emailEligibility(p, suppressed).ok && !written.has(p.id) && !replied.has(email) && !signedUp.has(email);
+    return emailEligibility(p, suppressed).ok && !written.has(p.id) && !inTest.has(p.id) && !replied.has(email) && !signedUp.has(email);
   });
   if (options.lookUp) {
     const wanted = open.flatMap((p) => (prospectPlace(p) ? [{ isoCode: prospectIso(p), place: prospectPlace(p)! }] : []));
@@ -201,7 +225,7 @@ export async function planJobCalls(
   }
   for (const prospect of open) {
     const at = pointFor(geo, prospectIso(prospect), prospectPlace(prospect));
-    const mine = at ? near(jobs, at, JOB_CALL_PROSPECT_RADIUS_KM) : [];
+    const mine = at ? near(draftJobs, at, JOB_CALL_PROSPECT_RADIUS_KM) : [];
     if (mine.length) plan.prospects.push({ to: prospect, jobs: mine });
   }
   return plan;
@@ -217,6 +241,16 @@ async function record(supabase: SupabaseClient, who: { pilot_id: string } | { pr
   // Another run got there first, or the note could not be saved: either way, do not send.
   if (error) console.error("[job-calls] not sent, could not be recorded", error.message);
   return error ? null : data.map((row) => row.id as string);
+}
+
+/**
+ * The email to a pilot who just claimed a profile after being told about a job:
+ * the job itself, whatever distance they set. Null when it has closed since.
+ */
+export async function claimedJobEmail(supabase: SupabaseClient, pilot: Pilot, leadId: string) {
+  const jobs = near((await openFoundJobs(supabase, "job")).filter((j) => j.lead_id === leadId && j.detail === "job"), pilot, Infinity);
+  if (!jobs.length || !(await record(supabase, { pilot_id: pilot.id }, jobs))) return null;
+  return jobCallEmail(pilot, areasOf(jobs), callParagraphs(jobs.map(({ job }) => job)));
 }
 
 export interface JobCallResult {

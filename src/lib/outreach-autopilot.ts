@@ -27,10 +27,12 @@ import {
   pauseCampaign,
   prepareCampaign,
   removeLeadEverywhere,
+  waitingEmails,
 } from "@/lib/instantly";
 import { emailEligibility, poorMatchReason, type Prospect } from "@/lib/outreach";
 import { US_CAMPAIGN_KEY, getJobCalls, loadSuppressions, usCampaignId } from "@/lib/outreach-db";
 import { leadVariables } from "@/lib/outreach-leads";
+import { loadEmailTest, runEmailTest, scoreTest, testCampaigns } from "@/lib/email-test";
 import { type Hotspot, demandScore, lastDemandMap, loadGeoCache, pointFor, prospectIso, prospectPlace, rankByDemand } from "@/lib/demand";
 
 /**
@@ -44,7 +46,9 @@ import { type Hotspot, demandScore, lastDemandMap, loadGeoCache, pointFor, prosp
  *   3. Keeps the footer postal address filled in and the daily cap on the
  *      warm-up ramp (10 a day per mailbox, rising to 30 from week 6).
  *   4. Adds the day's batch of new drafts that pass the legal check, those
- *      near places where jobs are appearing first (src/lib/demand.ts).
+ *      near places where jobs are appearing first (src/lib/demand.ts), but
+ *      only as many as Instantly can send: drafts still queued there come first.
+ *      The A/B test of the first email (src/lib/email-test.ts) picks first.
  *   5. Makes sure the campaigns are switched on.
  *
  * US businesses get their own claim campaign (US working hours, and a line
@@ -124,6 +128,31 @@ export function splitDailyCap(total: number, share: number, usOpen: boolean): { 
   return { us, other: total - us };
 }
 
+/** Follow-ups a day for pilots emailed in the last FOLLOW_UP_DAYS: two each, on days 4 and 11. */
+const FOLLOW_UP_DAYS = 11;
+export function followUpsPerDay(recentlyEmailed: number): number {
+  return Math.ceil((recentlyEmailed * 2) / FOLLOW_UP_DAYS);
+}
+
+/**
+ * Hands emails one campaign has no use for today to the other. Without this,
+ * 36 UK drafts waited in Instantly behind follow-ups on a cap of 6 a day while
+ * the US campaign had room to spare (Dec 2026).
+ */
+export function shareSpare(caps: { us: number; other: number }, need: { us: number; other: number }): { us: number; other: number } {
+  const total = caps.us + caps.other;
+  if (caps.us === 0) return caps;
+  if (need.us < caps.us && need.other > caps.other) {
+    const us = Math.max(1, need.us, total - need.other);
+    return { us, other: total - us };
+  }
+  if (need.other < caps.other && need.us > caps.us) {
+    const other = Math.max(1, need.other, total - need.us);
+    return { us: total - other, other };
+  }
+  return caps;
+}
+
 /** True when bounces or opt-outs are both frequent and numerous enough to pause sending. */
 export function tooManyProblems(stats: { sent: number; bounced: number; unsubscribed: number }): boolean {
   if (stats.sent < OUTREACH_MIN_SENT) return false;
@@ -131,6 +160,11 @@ export function tooManyProblems(stats: { sent: number; bounced: number; unsubscr
   const optOuts =
     stats.unsubscribed >= OUTREACH_MIN_UNSUBSCRIBES && stats.unsubscribed / stats.sent > OUTREACH_MAX_UNSUBSCRIBE_RATE;
   return bounces || optOuts;
+}
+
+/** Every campaign the site created itself, for pausing and safety checks. */
+export async function createdCampaigns(supabase: SupabaseClient): Promise<(string | null)[]> {
+  return [await usCampaignId(supabase), (await getJobCalls(supabase)).campaignId, ...Object.values(await testCampaigns(supabase))];
 }
 
 /** Stops every campaign now. Used by the owner's Pause button and the safety check. */
@@ -148,7 +182,7 @@ export async function pauseAllOutreach(extraIds: (string | null | undefined)[] =
 }
 
 async function safetyPause(supabase: SupabaseClient, log: RunLog, setting: AutopilotSetting, reason: string) {
-  const problems = await pauseAllOutreach([await usCampaignId(supabase), (await getJobCalls(supabase)).campaignId]);
+  const problems = await pauseAllOutreach(await createdCampaigns(supabase));
   await setAutopilot(supabase, { ...setting, mode: "safety_paused", reason });
   await log.add("outreach", "failed", `Paused all cold email for safety: ${reason}${problems.length ? ` (pause problems: ${problems.join("; ")})` : ""}`);
   await openFinding(supabase, {
@@ -191,7 +225,7 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   const jobCalls = await getJobCalls(supabase);
 
   // 1. Safety check on what has gone out so far.
-  for (const [label, id] of [["Claim", claimId], ["US claim", usId], ["Job rescue", rescueId], ["Jobs near you", jobCalls.campaignId]] as const) {
+  for (const [label, id] of [["Claim", claimId], ["US claim", usId], ["Job rescue", rescueId], ["Jobs near you", jobCalls.campaignId], ...Object.values(await testCampaigns(supabase)).map((id) => ["A/B test", id] as const)] as const) {
     if (!id) continue;
     const stats = await campaignStats(id);
     if (stats.sent < OUTREACH_MIN_SENT) continue;
@@ -278,8 +312,33 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
     await log.add("outreach", "failed", `Claim campaign settings: ${err instanceof Error ? err.message : "error"}`);
     return;
   }
+  // 3b. Drafts Instantly has not emailed yet. Their 30 days (DRAFT_RETENTION_DAYS)
+  // and their job emails count from the first email, so the date moves on until it is sent.
+  let waiting: Record<"us" | "other", Set<string>>;
+  try {
+    const [other, us] = await Promise.all([waitingEmails(claimId), usId ? waitingEmails(usId) : []]);
+    waiting = { other: new Set(other), us: new Set(us) };
+  } catch (err) {
+    await log.add("outreach", "failed", `Could not read who is still waiting in Instantly, so no drafts were added today: ${err instanceof Error ? err.message : "error"}`);
+    return;
+  }
+  const isWaiting = (p: Prospect) => {
+    const email = p.business_email?.toLowerCase() ?? "";
+    return waiting.us.has(email) || waiting.other.has(email);
+  };
+  const emailed = (emailedRows ?? []) as Prospect[];
+  const queued = emailed.filter(isWaiting).map((p) => p.id);
+  for (let i = 0; i < queued.length; i += 100) {
+    await supabase.from("prospects").update({ emailed_at: new Date().toISOString() }).in("id", queued.slice(i, i + 100));
+  }
+  const recent = emailed.filter((p) => !isWaiting(p) && Date.now() - Date.parse(p.emailed_at ?? "") < FOLLOW_UP_DAYS * 86_400_000);
+  const recentUs = recent.filter((p) => p.country_code === "us").length;
+
   const share = usShare(demand?.hotspots);
-  const caps = splitDailyCap(totalCap, share, Boolean(usId) || usReady.length > 0);
+  const caps = shareSpare(splitDailyCap(totalCap, share, Boolean(usId) || usReady.length > 0), {
+    us: waiting.us.size + usReady.length + followUpsPerDay(recentUs),
+    other: waiting.other.size + otherReady.length + followUpsPerDay(recent.length - recentUs),
+  });
 
   // The US campaign: created the first time a US draft passes the legal check.
   if (!usId && caps.us > 0) {
@@ -292,10 +351,37 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
     }
   }
   const usCap = usId ? caps.us : 0;
-  const claimCap = totalCap - usCap;
+  const regionCap = { us: usCap, other: totalCap - usCap };
+
+  // 3c. The A/B test of the first email takes its pilots and its share of the day first.
+  let test: Awaited<ReturnType<typeof runEmailTest>> = { taken: new Set(), uses: { us: 0, other: 0 } };
+  try {
+    test = await runEmailTest(supabase, log, {
+      ready: eligible,
+      queued: emailed.filter((p) => isWaiting(p) && emailEligibility(p, suppressed).ok),
+      emailed,
+      caps: regionCap,
+      source: { us: usId, other: claimId },
+      address: footerAddress(),
+      startDate: setting.from ?? today,
+    });
+    const verdict = scoreTest((await loadEmailTest(supabase)) ?? []).verdict;
+    if (verdict && (await openFinding(supabase, { key: "outreach:email-test", severity: "info", about: "business", title: "The A/B test of pilot emails has an answer", body: verdict }))) {
+      const alert = adminNotificationEmail("The A/B test of pilot emails has an answer", [verdict, "Tell Claude which email to keep."]);
+      if (alert) await sendEmails([alert]).catch(() => undefined);
+    }
+  } catch (err) {
+    await log.add("outreach", "failed", `A/B test: ${err instanceof Error ? err.message : "error"}`);
+  }
+  for (const id of Array.from(test.taken)) {
+    const email = emailed.find((p) => p.id === id)?.business_email?.toLowerCase();
+    if (email) waiting[waiting.us.has(email) ? "us" : "other"].delete(email);
+  }
+  const claimCap = Math.max(1, regionCap.other - test.uses.other);
+  const usClaimCap = Math.max(1, regionCap.us - test.uses.us);
 
   try {
-    claim = await prepareCampaign(claimId, { address: footerAddress(), dailyLimit: claimCap, startDate: setting.from ?? today });
+    claim = await prepareCampaign(claimId, { address: footerAddress(), dailyLimit: claimCap, startDate: setting.from ?? today, newLeadsFirst: waiting.other.size > 0 });
   } catch (err) {
     await log.add("outreach", "failed", `Claim campaign settings: ${err instanceof Error ? err.message : "error"}`);
     return;
@@ -303,12 +389,12 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   await log.add(
     "outreach",
     "done",
-    `Claim campaign: ${claim.filledAddress ? "footer address filled in, " : ""}cap ${claimCap} emails a day${usCap ? ` and US claim campaign ${usCap} a day (${Math.round(share * 100)}% by where jobs are appearing)` : ""} (${per} per mailbox x ${mailboxes} mailboxes, warm-up ramp).`,
+    `Claim campaign: ${claim.filledAddress ? "footer address filled in, " : ""}cap ${claimCap} emails a day${usCap ? ` and US claim campaign ${usClaimCap} a day (${Math.round(share * 100)}% by where jobs are appearing)` : ""} (${per} per mailbox x ${mailboxes} mailboxes, warm-up ramp).`,
   );
   let us: Awaited<ReturnType<typeof prepareCampaign>> | null = null;
   if (usId && usCap > 0) {
     try {
-      us = await prepareCampaign(usId, { address: footerAddress(), dailyLimit: usCap, startDate: setting.from ?? today });
+      us = await prepareCampaign(usId, { address: footerAddress(), dailyLimit: usClaimCap, startDate: setting.from ?? today, newLeadsFirst: waiting.us.size > 0 });
       if (await ensureDisclosure(usId)) await log.add("outreach", "done", "Added the advertisement line to the US claim emails.");
     } catch (err) {
       us = null;
@@ -331,8 +417,8 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   const scoreOf = (p: Prospect) =>
     demand ? demandScore(pointFor(geo, prospectIso(p), prospectPlace(p)), prospectIso(p), demand.hotspots) : 0;
   const plan: { prospect: Prospect; campaign: string | undefined }[] = [
-    ...rankByDemand(otherReady, scoreOf).slice(0, claimCap).map((prospect) => ({ prospect, campaign: undefined })),
-    ...(us && usId ? rankByDemand(usReady, scoreOf).slice(0, usCap).map((prospect) => ({ prospect, campaign: usId! })) : []),
+    ...rankByDemand(otherReady.filter((p) => !test.taken.has(p.id)), scoreOf).slice(0, Math.max(0, claimCap - waiting.other.size)).map((prospect) => ({ prospect, campaign: undefined })),
+    ...(us && usId ? rankByDemand(usReady.filter((p) => !test.taken.has(p.id)), scoreOf).slice(0, Math.max(0, usClaimCap - waiting.us.size)).map((prospect) => ({ prospect, campaign: usId! })) : []),
   ];
   const batch = plan.map((x) => x.prospect);
   const nearDemand = batch.filter((p) => scoreOf(p) > 0);
@@ -355,7 +441,7 @@ export async function runOutreachAutopilot(supabase: SupabaseClient, log: RunLog
   await log.add(
     "outreach",
     failures.length ? "failed" : "done",
-    `Added ${added.length} new drafts to the claim campaigns${addedUs ? ` (${addedUs} in the US)` : ""}${nearDemand.length ? ` (${nearDemand.length} near places where jobs are appearing: ${Array.from(new Set(nearDemand.map((p) => p.city ?? p.region))).slice(0, 5).join(", ")})` : ""}.${held > 0 ? ` ${held} drafts held back (legal check, poor match or tomorrow's batch).` : ""}${failures.length ? ` Problems: ${failures.slice(0, 3).join("; ")}` : ""}`,
+    `Added ${added.length} new drafts to the claim campaigns${addedUs ? ` (${addedUs} in the US)` : ""}${nearDemand.length ? ` (${nearDemand.length} near places where jobs are appearing: ${Array.from(new Set(nearDemand.map((p) => p.city ?? p.region))).slice(0, 5).join(", ")})` : ""}.${queued.length ? ` ${queued.length} added earlier are still waiting for their first email.` : ""}${held > 0 ? ` ${held} drafts held back (legal check, poor match or tomorrow's batch).` : ""}${failures.length ? ` Problems: ${failures.slice(0, 3).join("; ")}` : ""}`,
   );
 
   // 5. Switched on.

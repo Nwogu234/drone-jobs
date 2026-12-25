@@ -262,8 +262,9 @@ Hotspots in countries we do not email (for example the US or India) are only rep
 - Pilots with only a private draft: one job email in total, through a separate Instantly campaign the site creates, at
   most 6 a day, within 80 km, and only if `emailEligibility()` allows it. Only 3 to 9 days after their first claim
   email, because the third claim email (day 11) promises not to write again. Nobody who replied or opted out.
-- Before the poster says yes, pilots are told either only that work exists in the area, or what the job is without the
-  poster's name. The owner chooses.
+- Signed-up pilots hear what is needed, when and the pay, never who posted it (owner, 25 Dec 2026). Before the poster
+  says yes, pilots with only a draft hear only that work exists in the area, or the same as signed-up pilots. The owner
+  chooses.
 - The safety pause and the owner's Pause button cover this campaign too.
 
 **Reply alerts** (`src/lib/replies.ts`). Every real reply is emailed to `ADMIN_NOTIFY_EMAIL` once.
@@ -272,3 +273,21 @@ Hotspots in countries we do not email (for example the US or India) are only rep
   owner is told. The Instantly key needs the `emails:read` scope.
 - dispatch@: Resend calls `/api/webhooks/inbox` (event `inbox.email.received`, secret `RESEND_INBOX_WEBHOOK_SECRET`).
 - Not covered: Muse's own mailbox, social@hireadroneuk.co.uk.
+
+## A/B test of the first email (25 Dec 2026)
+
+`src/lib/email-test.ts`, run by the outreach autopilot each morning. Table: `supabase/email-test-2026-12-25.sql`.
+Results: `/admin/outreach`.
+
+- **A** is the claim email as it is. **B** opens with a found job near the pilot; they claim to see it. The words are
+  `JOB_FIRST_EMAILS` in `src/lib/instantly.ts`.
+- In it: pilots never emailed before (new drafts, or still waiting in Instantly), who pass the legal check and have an
+  open found job within 80 km, posted at most 12 days ago. Given A or B at random, in pairs.
+- Each version has its own Instantly campaign, copied from the claim campaign, with the same mailboxes, hours, days and
+  daily amount. Together they use at most two thirds of a region's daily emails.
+- If the job closes before a first email goes, that pilot leaves the test.
+- After claiming, a pilot who got B is emailed the job and sees it on the claim page, without the poster's name.
+- Clear answer: 6 claims against none. Otherwise 280 pilots per version (1% against 5%). The owner is emailed.
+
+**Queue.** The site marks a draft "emailed" when it hands it to Instantly. Drafts still waiting there keep today's date
+until the email really goes, come before follow-ups, and no more are added behind a full queue.
