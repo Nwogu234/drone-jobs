@@ -10,7 +10,8 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-24 | *(waiting to merge)* | The radar also searches for each service a pilot lists, and reads South African tender sites |
+| 2026-12-25 | *(waiting to merge)* | The radar opens a post before judging it when the title clearly asks for a drone pilot (a real Cape Town job was skipped on 24 December) |
+| 2026-12-25 02:23 | #57 | The radar also searches for each service a pilot lists, and reads South African tender sites |
 | 2026-12-24 12:43 | #56 | Emails to pilots about found jobs near them (off until the owner switches it on), an email to the owner whenever a pilot or client replies, and the radar now searches around every signed-up pilot by itself, the whole country for South Africa |
 | 2026-12-24 11:22 | #55 | Team members choose their own admin password from an emailed link (one hour, one use), after Muse's password was posted in Slack |
 | 2026-12-24 | #53 | Activity log, a limited login for Muse, and found jobs with pilot matching |
