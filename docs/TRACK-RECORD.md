@@ -10,7 +10,8 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-24 | *(waiting to merge)* | The radar also searches for each service a pilot lists, and reads South African tender sites |
+| 2026-12-25 | *(waiting to merge)* | Pilots can add their operator certificate number, the name it is held in, insurer, end date and proof of insurance to their profile, all optional; a "profile complete" bar on the pilot desk |
+| 2026-12-25 02:22 | #57 | The radar also searches for each service a pilot lists, and reads South African tender sites |
 | 2026-12-24 12:43 | #56 | Emails to pilots about found jobs near them (off until the owner switches it on), an email to the owner whenever a pilot or client replies, and the radar now searches around every signed-up pilot by itself, the whole country for South Africa |
 | 2026-12-24 11:22 | #55 | Team members choose their own admin password from an emailed link (one hour, one use), after Muse's password was posted in Slack |
 | 2026-12-24 | #53 | Activity log, a limited login for Muse, and found jobs with pilot matching |
@@ -50,6 +51,7 @@ Keep this file updated in the same pull request as each change.
 |---|---|---|---|---|
 | 2026-12-24 | Claude | Emails to pilots near found jobs, and reply alerts, on a private copy (real Postgres and PostgREST, stand-ins for Resend and Instantly) | 42 of 42 checks passed; real Instantly, real Resend webhook and email delivery not tested until live | project files, `track-record/tests/2026-12-24-job-calls/` |
 | 2026-12-24 | Claude | Emailed password links, on a private copy (real Postgres and PostgREST, stand-in email service) | 40 of 40 checks passed; real email delivery and Muse's real sign-in not tested until live | project files, `track-record/tests/2026-12-24-password-link/` |
+| 2026-12-25 | Claude | Certificate and insurance on profiles, on a private copy (stand-in file store) | 40 of 40 checks passed; Supabase's real file store not tested until the SQL is run | project files, `track-record/tests/2026-12-25-pilot-papers/` |
 | 2026-12-24 | Claude | Found jobs, vacancies, map positions and matching, on a private copy with Muse's real lead pack | 43 of 43 checks passed; live map lookup not tested | project files, `track-record/tests/2026-12-24-found-jobs/` |
 | 2026-12-24 | Claude | Activity log and AI Worker login, on a private copy (real Postgres and PostgREST) | 75 of 75 checks passed; real Muse sign-in not tested until switch-on | project files, `track-record/tests/2026-12-24-activity-log/` |
 | 2026-12-24 | Claude | Instant Slack replies, against stand-in Slack, AI and database | 24 of 24 checks passed; real AI answers and real Slack not tested until switch-on | project files, `track-record/tests/2026-12-24-slack-instant-replies/` |
@@ -63,7 +65,8 @@ Keep this file updated in the same pull request as each change.
 
 | Date | File | Result |
 |---|---|---|
-| 2026-12-24 | `supabase/job-calls-2026-12-24.sql` (job emails to pilots, reply alerts) | Waiting to be run |
+| 2026-12-25 | `supabase/pilot-papers-2026-12-25.sql` (certificate and insurance on pilot profiles) | Waiting to be run |
+| 2026-12-25 02:22 | `supabase/job-calls-2026-12-24.sql` (job emails to pilots, reply alerts) | Run |
 | 2026-12-24 | `supabase/found-jobs-2026-12-24.sql` (found jobs, vacancies, matching) | Run |
 | 2026-12-24 | `supabase/activity-log-2026-12-24.sql` (activity log, AI Worker role) | Run |
 | 2026-12-04 09:43 | `supabase/risk-free-quoting-2026-12-04.sql` (reviews, invites, new credit reasons) | Run; all four checks "ok" |

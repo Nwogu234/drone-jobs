@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { ClientPapers } from "@/lib/papers";
 
 export interface DashboardQuote {
   id: string;
@@ -21,6 +22,7 @@ export interface DashboardQuote {
     portfolioUrl: string | null;
     droneModels: string | null;
     work: { count: number; thumbs: { url: string; video: boolean }[] };
+    papers: ClientPapers | null;
     email: string;
     phone: string | null;
   };
@@ -82,6 +84,43 @@ async function decide(body: Record<string, string>): Promise<string | null> {
   } catch {
     return "We could not reach the server. Check your connection and try again.";
   }
+}
+
+/** Certificate and insurance details this pilot added. The client still checks them before booking. */
+function PilotPapersNote({ pilotId, papers }: { pilotId: string; papers: ClientPapers }) {
+  const insurance = [
+    papers.insurer,
+    papers.insuranceExpiresOn
+      ? `until ${new Date(papers.insuranceExpiresOn).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <div className="mt-3 rounded-lg border border-slate-800 px-3 py-2 text-xs leading-relaxed text-slate-300">
+      {papers.certificateNumber && (
+        <p className="break-words">
+          Operator certificate: <span className="font-semibold text-white">{papers.certificateNumber}</span>
+          {papers.certificateHolder ? `, held by ${papers.certificateHolder}` : ""}
+        </p>
+      )}
+      {(insurance || papers.proof !== "none") && (
+        <p className="break-words">
+          Insurance: {insurance || "proof added"}
+          {papers.proof === "open" && (
+            <>
+              {" · "}
+              <a href={`/api/account/papers/${pilotId}`} target="_blank" rel="noopener" className="prose-link">
+                Open proof of insurance
+              </a>
+            </>
+          )}
+          {papers.proof === "added" && (insurance ? " · proof added, ask the pilot for a copy" : ", ask the pilot for a copy")}
+        </p>
+      )}
+      <p className="text-slate-500">Added by the pilot, not checked by Hire a Drone.</p>
+    </div>
+  );
 }
 
 function RequestCard({ request }: { request: DashboardRequest }) {
@@ -207,6 +246,7 @@ function RequestCard({ request }: { request: DashboardRequest }) {
                     {quote.message && (
                       <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">“{quote.message}”</p>
                     )}
+                    {quote.pilot.papers && <PilotPapersNote pilotId={quote.pilot.id} papers={quote.pilot.papers} />}
                     {quote.pilot.work.count > 0 && (
                       <a
                         href={`/pilots/${quote.pilot.id}`}
