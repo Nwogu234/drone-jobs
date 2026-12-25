@@ -12,10 +12,11 @@ import { issuePilotLink, pilotSettingsUrl } from "@/lib/bids";
 import { addCredits, leadUrl } from "@/lib/credits";
 import { geocode, haversineKm } from "@/lib/geo";
 import { blockInInstantly } from "@/lib/instantly";
+import { claimedJobEmail } from "@/lib/job-calls";
 import { claimJobInvitation } from "@/lib/job-rescue";
 import { verifyJobToken } from "@/lib/outreach";
-import { prospectFromToken } from "@/lib/outreach-db";
-import type { JobBrief } from "@/lib/types";
+import { emailTestOf, prospectFromToken } from "@/lib/outreach-db";
+import type { JobBrief, Pilot } from "@/lib/types";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ConfigError, getServiceClient } from "@/lib/supabase";
 import { cleanString, isEmail, normalizePhone, normalizeUrl } from "@/lib/validation";
@@ -238,6 +239,20 @@ export async function POST(request: Request) {
         );
       }
     }
+
+    // In the A/B test of the first email: count the claim, and show the job that version B promised.
+    const tested = prospectId ? await emailTestOf(supabase, prospectId).catch(() => null) : null;
+    if (tested) {
+      const { error: testError } = await supabase.from("email_tests").update({ claimed_at: new Date().toISOString() }).eq("id", tested.id);
+      if (testError) console.error(`[pilots] could not count the claim in the A/B test: ${testError.message}`);
+      if (tested.version === "b") {
+        const foundJob = await claimedJobEmail(supabase, pilot as unknown as Pilot, tested.lead_id).catch((jobError) => {
+          console.error("[pilots] could not prepare the found job email", jobError);
+          return null;
+        });
+        if (foundJob) messages.push(foundJob);
+      }
+    }
     const adminCopy = adminNotificationEmail(`New pilot: ${businessName} (${city}, ${market.name})`, [
       `Contact: ${contactName} <${email}>${whatsappPhone ? `, WhatsApp ${whatsappPhone}` : ""}`,
       `Base: ${city}, ${postalCode} (radius ${travelRadiusKm} km)`,
@@ -246,6 +261,7 @@ export async function POST(request: Request) {
       `WhatsApp job alerts: ${whatsappOptIn ? "yes" : "no"}`,
       `Free credits: ${creditsGiven}${isFounding ? " (Founding Pilot)" : ""}`,
       ...(prospectId ? ["Claimed a pre-built profile: founder offer applies (5 years no commission, founder credits)."] : []),
+      ...(tested ? [`A/B test: claimed from email ${tested.version === "b" ? "B (jobs first)" : "A (claim your profile)"}.`] : []),
       ...(rescuedJob ? [`Claimed from a job invitation: the brief ${rescuedJob.job_location_query} was emailed to them.`] : []),
     ]);
     if (adminCopy) messages.push(adminCopy);

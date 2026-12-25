@@ -101,10 +101,47 @@ export async function usCampaignId(supabase: SupabaseClient): Promise<string | n
   return (data?.value as string | undefined) || null;
 }
 
+export type TestVersion = "a" | "b";
+export type TestRegion = "us" | "other";
+
+/** One pilot in the A/B test of the first email (src/lib/email-test.ts). */
+export interface EmailTestRow {
+  id: string;
+  prospect_id: string | null;
+  version: TestVersion;
+  region: TestRegion;
+  lead_id: string;
+  sent_at: string | null;
+  claimed_at: string | null;
+}
+
+const noTable = (code: string | undefined) => code === "42P01" || code === "PGRST205";
+
+/** Everyone in the test, or null while its table does not exist. */
+export async function loadEmailTest(supabase: SupabaseClient): Promise<EmailTestRow[] | null> {
+  const rows: EmailTestRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("email_tests").select("*").order("id").range(from, from + 999);
+    if (error) {
+      if (noTable(error.code)) return null;
+      throw new Error(error.message);
+    }
+    rows.push(...(data as EmailTestRow[]));
+    if (data.length < 1000) return rows;
+  }
+}
+
+/** The test row of one pilot, or null. */
+export async function emailTestOf(supabase: SupabaseClient, prospectId: string): Promise<EmailTestRow | null> {
+  const { data } = await supabase.from("email_tests").select("*").eq("prospect_id", prospectId).maybeSingle();
+  return (data as EmailTestRow | null) ?? null;
+}
+
 /**
  * The owner's switch for emails about found jobs near a pilot (src/lib/job-calls.ts).
  *   area  says only that work exists in the area, until the poster says yes
  *   job   says what the job is straight away, never who posted it
+ * This is for pilots with only a draft. Signed-up pilots always hear what the job is.
  */
 export interface JobCallSetting {
   mode: "off" | "on";

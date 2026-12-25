@@ -8,7 +8,8 @@ import { claimCampaignSummary, isInstantlyConfigured } from "@/lib/instantly";
 import { getAutopilot, perMailboxToday } from "@/lib/outreach-autopilot";
 import { requireAdmin } from "@/lib/admin-auth";
 import { OUTREACH_RULES, emailEligibility, type Prospect } from "@/lib/outreach";
-import { DRAFT_RETENTION_DAYS, loadSuppressions, purgeStaleProspects } from "@/lib/outreach-db";
+import { scoreTest } from "@/lib/email-test";
+import { DRAFT_RETENTION_DAYS, loadEmailTest, loadSuppressions, purgeStaleProspects } from "@/lib/outreach-db";
 import { getServiceClient } from "@/lib/supabase";
 import { lastDemandMap } from "@/lib/demand";
 
@@ -83,6 +84,9 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
   const campaign = instantly ? await claimCampaignSummary() : null;
   const autopilot = instantly ? await getAutopilot(getServiceClient()).catch(() => null) : null;
   const demand = await lastDemandMap(getServiceClient()).catch(() => null);
+
+  const testRows = await loadEmailTest(getServiceClient()).catch(() => null);
+  const test = testRows?.length ? scoreTest(testRows) : null;
 
   const rows = prospects.map((p) => ({ p, eligibility: emailEligibility(p, suppressed) }));
   const byCountry = MARKET_LIST.map((market) => {
@@ -224,6 +228,33 @@ export default async function OutreachPage({ searchParams = {} }: { searchParams
               )}
             </>
           )}
+        </div>
+      )}
+      {test && (
+        <div className="card mt-8 p-5" id="email-test">
+          <p className="text-lg font-semibold text-white">A/B test of the first email</p>
+          <p className="mt-1 text-sm text-slate-400">
+            Pilots never emailed before, with a found job near them, get one version at random. What counts is claimed profiles.
+          </p>
+          <table className="mt-4 w-full max-w-lg text-left text-sm text-slate-200">
+            <thead className="text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="py-2 pr-4">Version</th>
+                <th className="py-2 pr-4">Emailed</th>
+                <th className="py-2">Claimed</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800">
+              {([["A: claim your profile", test.a], ["B: jobs first", test.b]] as const).map(([name, side]) => (
+                <tr key={name}>
+                  <td className="py-2 pr-4">{name}</td>
+                  <td className="py-2 pr-4">{side.sent}</td>
+                  <td className="py-2">{side.claimed}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-sm text-slate-300">{test.verdict ?? "No clear answer yet."}</p>
         </div>
       )}
       <div className="mt-8 grid gap-6 lg:grid-cols-2">

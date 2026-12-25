@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { RunLog } from "@/lib/agents/store";
 import { requireAdmin } from "@/lib/admin-auth";
-import { getJobCalls, usCampaignId } from "@/lib/outreach-db";
-import { getAutopilot, pauseAllOutreach, runOutreachAutopilot, setAutopilot } from "@/lib/outreach-autopilot";
+import { createdCampaigns, getAutopilot, pauseAllOutreach, runOutreachAutopilot, setAutopilot } from "@/lib/outreach-autopilot";
 import { getServiceClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -13,7 +12,7 @@ export const maxDuration = 120;
  * Owner only. The outreach autopilot switch:
  *   on    the Worker AI runs the campaigns every morning from the chosen day
  *         (and runs once now if that day has come)
- *   pause kill-switch: both Instantly campaigns pause now and the autopilot
+ *   pause kill-switch: every Instantly campaign pauses now and the autopilot
  *         stays off until switched on again
  */
 export async function POST(request: Request) {
@@ -28,7 +27,7 @@ export async function POST(request: Request) {
     if (action === "pause") {
       const current = await getAutopilot(supabase);
       await setAutopilot(supabase, { ...current, mode: "off", reason: "Paused by the owner" });
-      const problems = await pauseAllOutreach([await usCampaignId(supabase), (await getJobCalls(supabase)).campaignId]);
+      const problems = await pauseAllOutreach(await createdCampaigns(supabase));
       return back(problems.length ? { error: `Autopilot off, but Instantly said: ${problems.join("; ")}` } : { campaign: "paused" });
     }
     if (action !== "on") return back({ error: "Unknown action" });

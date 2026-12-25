@@ -117,9 +117,10 @@ export interface InstantlyCampaign {
   name?: string;
   status?: number;
   daily_limit?: number;
+  prioritize_new_leads?: boolean | null;
   email_list?: string[];
   campaign_schedule?: { start_date?: string | null; end_date?: string | null; schedules?: unknown[] };
-  sequences?: { steps?: { variants?: { subject?: string; body?: string }[] }[] }[];
+  sequences?: { steps?: { delay?: number; variants?: { subject?: string; body?: string }[] }[] }[];
 }
 
 async function request<T>(method: "GET" | "PATCH" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
@@ -191,7 +192,10 @@ export async function getCampaign(id: string): Promise<InstantlyCampaign & { sta
  * Fills in the footer postal address and sets the daily cap (and, if given,
  * the first sending day). Checks the address saved before returning.
  */
-export async function prepareCampaign(id: string, options: { address: string; dailyLimit: number; startDate?: string }) {
+export async function prepareCampaign(
+  id: string,
+  options: { address: string; dailyLimit: number; startDate?: string; newLeadsFirst?: boolean },
+) {
   if (!options.address.trim()) throw new Error("No postal address set in src/config/legal.ts");
   const campaign = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
   const needsAddress = JSON.stringify(campaign.sequences ?? []).includes(ADDRESS_PLACEHOLDER);
@@ -201,6 +205,7 @@ export async function prepareCampaign(id: string, options: { address: string; da
   if (options.startDate && campaign.campaign_schedule?.start_date !== options.startDate) {
     patch.campaign_schedule = { ...(campaign.campaign_schedule ?? {}), start_date: options.startDate };
   }
+  if (options.newLeadsFirst && !campaign.prioritize_new_leads) patch.prioritize_new_leads = true;
   if (Object.keys(patch).length) await request("PATCH", `/campaigns/${id}`, patch);
   if (needsAddress) {
     const check = await request<InstantlyCampaign>("GET", `/campaigns/${id}`);
@@ -217,6 +222,25 @@ export async function activateCampaign(id: string) {
 
 export async function pauseCampaign(id: string) {
   await request("POST", `/campaigns/${id}/pause`);
+}
+
+/** Addresses in a campaign that have not been sent their first email yet. */
+export async function waitingEmails(id: string): Promise<string[]> {
+  const emails: string[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const found = await request<{ items?: { email?: string }[]; next_starting_after?: string }>("POST", "/leads/list", {
+      campaign: id,
+      filter: "FILTER_VAL_NOT_CONTACTED",
+      limit: 100,
+      ...(after ? { starting_after: after } : {}),
+    });
+    const items = found.items ?? [];
+    for (const lead of items) if (lead.email) emails.push(lead.email.toLowerCase());
+    if (items.length < 100 || !found.next_starting_after) break;
+    after = found.next_starting_after;
+  }
+  return emails;
 }
 
 export interface CampaignStats {
@@ -406,6 +430,86 @@ export async function checkJobCallCampaign(id: string, address: string): Promise
     throw new Error("The job email in Instantly is missing the address, the advertisement line or the unsubscribe link");
   }
   return campaign.state;
+}
+
+// -----------------------------------------------------------------------------
+// A/B test of the first email to pilots (src/lib/email-test.ts)
+// -----------------------------------------------------------------------------
+
+/** Version B: the job first. Wording approved by the owner on 25 Dec 2026. */
+export const JOB_FIRST_EMAILS: { subject: string; lines: string[] }[] = [
+  {
+    subject: "Someone in {{job_area}} is looking for a drone pilot",
+    lines: [
+      "Hi,",
+      "",
+      "In the last two weeks someone in {{job_area}} posted publicly that they need a drone pilot. We look for requests like this every day, and {{company_name}} is close enough to take it.",
+      "",
+      "They are not our client yet and may have found someone already, so I can't promise you the work.",
+      "",
+      "To see {{job_shows}}, claim your free profile. I've already filled in most of it from your website: {{claim_url}}",
+      "",
+      "You'll then hear from us when we find more requests near you. You pay no commission until {{commission_free_until}}.",
+      "",
+      "Not for you? The same page has a delete button and we remove everything.",
+    ],
+  },
+  {
+    subject: "",
+    lines: [
+      "Hi, a quick follow-up about the drone request in {{job_area}}. It may be filled by now, but pilots with a claimed profile hear from us when we find more near them. Yours is still here: {{claim_url}}",
+    ],
+  },
+  {
+    subject: "Deleting your draft profile",
+    lines: [
+      "Hi, last note from me. If {{company_name}} doesn't claim its draft, we delete it in a couple of weeks and won't email again. Claim it here if you'd like to hear about drone requests near you: {{claim_url}}",
+    ],
+  },
+];
+
+/** Version A is the claim campaign as it is. B keeps its days, footer and settings and changes only the words. */
+export function testSequences(source: InstantlyCampaign["sequences"], address: string, version: "a" | "b"): InstantlyCampaign["sequences"] {
+  const filled = fillAddress(source, address);
+  if (version === "a") return filled;
+  const advert = hasDisclosure(filled);
+  return (filled ?? []).map((sequence) => {
+    if ((sequence.steps ?? []).length !== JOB_FIRST_EMAILS.length) throw new Error("The claim campaign no longer has 3 emails, so the A/B test cannot copy it");
+    return {
+      ...sequence,
+      steps: (sequence.steps ?? []).map((step, i) => {
+        const lines = [
+          ...JOB_FIRST_EMAILS[i].lines,
+          "--",
+          "Clemence, Hire a Drone (hireadrone.co)",
+          address,
+          ...(advert ? [AD_DISCLOSURE] : []),
+          "Don't want these emails? Unsubscribe in one click: {{unsubscribe_url}}",
+        ];
+        return { ...step, variants: [{ subject: JOB_FIRST_EMAILS[i].subject, body: lines.map((l) => `<div>${l || "<br />"}</div>`).join("") }] };
+      }),
+    };
+  });
+}
+
+/** One side of the test, copied from the claim campaign of its region. Starts as a draft. */
+export async function createTestCampaign(sourceId: string, address: string, dailyLimit: number, version: "a" | "b", region: "us" | "other"): Promise<string> {
+  const source = await request<InstantlyCampaign & Record<string, unknown>>("GET", `/campaigns/${sourceId}`);
+  const body: Record<string, unknown> = {
+    name: `A/B test ${version.toUpperCase()}: ${version === "a" ? "claim your profile" : "jobs first"}${region === "us" ? " (US)" : ""}`,
+    sequences: testSequences(source.sequences, address, version),
+    campaign_schedule: { schedules: source.campaign_schedule?.schedules ?? [] },
+    daily_limit: dailyLimit,
+  };
+  for (const key of COPIED_SETTINGS) if (source[key] !== undefined) body[key] = source[key];
+  const created = await request<{ id?: string }>("POST", "/campaigns", body);
+  if (!created.id) throw new Error("Instantly did not return the new campaign's id");
+  const saved = await request<InstantlyCampaign>("GET", `/campaigns/${created.id}`);
+  const bodies = (saved.sequences ?? []).flatMap((s) => (s.steps ?? []).flatMap((step) => (step.variants ?? []).map((v) => v.body ?? "")));
+  if (bodies.length < 3 || !bodies.every((b) => b.includes(address) && b.includes("{{unsubscribe_url}}"))) {
+    throw new Error("The A/B test emails did not save with the address and the unsubscribe link");
+  }
+  return created.id;
 }
 
 // -----------------------------------------------------------------------------
