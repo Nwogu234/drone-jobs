@@ -18,6 +18,8 @@ interface DeskStartHereProps {
   cheapestQuote: number;
   /** At least one photo or video in the pilot's portfolio. */
   hasWork: boolean;
+  /** Optional extras that make the profile look finished, in the order to suggest them. */
+  profileParts: { label: string; done: boolean; href: string }[];
   className?: string;
 }
 
@@ -48,6 +50,9 @@ const DESK_TOUR: TourStep[] = [
     body: "Every quote you send shows here with its job reference. The client contacts you directly to agree the final price.",
   },
 ];
+
+/** Parts every pilot gave at sign-up: base and range, licence, services. */
+const SIGN_UP_PARTS = 3;
 
 const BOOKMARK_KEY = "dj-desk-bookmarked";
 
@@ -98,6 +103,7 @@ export default function DeskStartHere({
   credits,
   cheapestQuote,
   hasWork,
+  profileParts,
   className = "",
 }: DeskStartHereProps) {
   const [bookmarked, setBookmarked] = useState(false);
@@ -120,7 +126,11 @@ export default function DeskStartHere({
   }
 
   const quotesLeft = cheapestQuote > 0 ? Math.floor(credits / cheapestQuote) : 0;
-  const steps = [bookmarked, alertsOn, credits > 0 || hasQuoted, hasWork, autoBidsOn, hasQuoted];
+  const papersDone = profileParts.filter((p) => p.href === "#papers").every((p) => p.done);
+  // The sign-up form already covers the basics, so the profile starts part done.
+  const percent = Math.round(((SIGN_UP_PARTS + profileParts.filter((p) => p.done).length) / (SIGN_UP_PARTS + profileParts.length)) * 100);
+  const nextPart = profileParts.find((p) => !p.done);
+  const steps = [bookmarked, alertsOn, credits > 0 || hasQuoted, hasWork, papersDone, autoBidsOn, hasQuoted];
   const doneCount = steps.filter(Boolean).length;
 
   return (
@@ -136,6 +146,28 @@ export default function DeskStartHere({
         <span className="text-slate-500">
           {doneCount} of {steps.length} done
         </span>
+      </div>
+      <div className="border-b border-slate-800 px-5 py-4">
+        <div className="flex items-baseline justify-between gap-3 text-sm">
+          <p id="profile-strength" className="font-semibold text-white">
+            Your profile is {percent}% complete
+          </p>
+          {nextPart && (
+            <a href={nextPart.href} className="tap text-right font-medium text-amber-300 hover:text-amber-200">
+              Add {nextPart.label} <span aria-hidden="true">→</span>
+            </a>
+          )}
+        </div>
+        <div
+          role="progressbar"
+          aria-labelledby="profile-strength"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"
+        >
+          <div className={`h-full ${percent === 100 ? "bg-emerald-400" : "bg-amber-400"}`} style={{ width: `${percent}%` }} />
+        </div>
       </div>
       <ol className="divide-y divide-slate-800 px-5">
         <li className="flex gap-3 py-3">
@@ -197,6 +229,13 @@ export default function DeskStartHere({
           body="Add photos and a short video of past jobs. Each one is watermarked with your name and hireadrone.co, so clients see what you can do and nobody can reuse it."
           href="#portfolio"
           action="Add work"
+        />
+        <Row
+          done={papersDone}
+          title={papersDone ? "Your certificate and insurance are added" : "Add your certificate and insurance (optional)"}
+          body="We tell clients to ask for these before they book. Add what you have, and it goes with every quote."
+          href="#papers"
+          action="Add"
         />
         <Row
           done={autoBidsOn}

@@ -65,7 +65,8 @@ export default function PrivacyPage() {
           <li><strong>Clients:</strong> name, email, phone number (optional), the job&apos;s location, service, timing and details.</li>
           <li>
             <strong>Pilots:</strong> business and contact name, email, WhatsApp number (optional), base location and travel radius, licence
-            and certification details, insurance status, services, equipment, portfolio link and the watermarked photos and videos you add, credits and payment history, bid settings.
+            and certification details, insurance status, your operator certificate number, the name it is held in, your insurer and proof of insurance if you
+            choose to add them, services, equipment, portfolio link and the watermarked photos and videos you add, credits and payment history, bid settings.
           </li>
           <li>
             <strong>Pre-built profiles:</strong> business information that is already public, such as a drone business&apos;s name, website,
@@ -124,7 +125,8 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>The other side of a job:</strong> clients&apos; contact details go to the pilots who quote on their job, and pilots&apos;
-            details go to the clients they quote.
+            details go to the clients they quote. If a pilot adds certificate or insurance details, the clients they quote see them. The proof of
+            insurance file itself is opened only by those clients if the pilot allows it, and by our team.
           </li>
           <li><strong>The other side of a dispute:</strong> they see the statements and evidence as explained on the case page.</li>
           <li>

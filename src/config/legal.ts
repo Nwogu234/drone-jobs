@@ -16,7 +16,7 @@ export const LEGAL = {
   /** ICO data protection fee registration number, if registered. */
   icoNumber: "",
   /** Date the Terms and Privacy Policy last changed. */
-  updated: "7 December 2026",
+  updated: "25 December 2026",
 } as const;
 
 export function operatorLine(siteName: string): string {
