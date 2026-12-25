@@ -8,6 +8,7 @@ import { isTestName } from "@/config/test-data";
 import { getMarket } from "@/config/markets";
 import { getService } from "@/config/services";
 import { quoteHref } from "@/lib/pilot-links";
+import { loadPaperLabels } from "@/lib/papers";
 import { loadPortfolio } from "@/lib/portfolio";
 import { getPublicClient } from "@/lib/supabase";
 import { PUBLIC_PILOT_COLUMNS, type PublicPilot } from "@/lib/types";
@@ -50,7 +51,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 export default async function PilotProfilePage({ params }: { params: { id: string } }) {
   const pilot = await loadPilot(params.id);
   if (!pilot) notFound();
-  const work = await loadWork(pilot.id);
+  const [work, labels] = await Promise.all([loadWork(pilot.id), loadPaperLabels(pilot.id)]);
   const market = getMarket(pilot.country_code);
   const services = (pilot.specialties ?? []).map((slug) => getService(slug)?.shortName ?? slug);
 
@@ -130,6 +131,21 @@ export default async function PilotProfilePage({ params }: { params: { id: strin
               <dd className="mt-0.5 text-sm text-slate-200">{pilot.drone_models || "On request"}</dd>
             </div>
           </dl>
+          {(labels.hasCertificate || labels.hasInsuranceProof) && (
+            <div className="mt-4 border-t border-dashed border-slate-800 pt-4">
+              <ul className="flex flex-wrap gap-2">
+                {labels.hasCertificate && (
+                  <li className="badge border-brand-400/40 bg-brand-500/10 text-brand-200">Operator certificate added</li>
+                )}
+                {labels.hasInsuranceProof && (
+                  <li className="badge border-brand-400/40 bg-brand-500/10 text-brand-200">Proof of insurance added</li>
+                )}
+              </ul>
+              <p className="mt-2 text-xs text-slate-400">
+                Added by the pilot, not checked by Hire a Drone. Details come with their quote.
+              </p>
+            </div>
+          )}
           {services.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-dashed border-slate-800 pt-4">
               {services.map((name) => (

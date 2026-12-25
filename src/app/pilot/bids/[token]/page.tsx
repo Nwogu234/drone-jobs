@@ -7,6 +7,7 @@ import JobAlertsPrompt from "@/components/JobAlertsPrompt";
 import DeskStartHere from "@/components/guide/DeskStartHere";
 import LaunchOffer from "@/components/LaunchOffer";
 import EmailAlertsToggle from "@/components/EmailAlertsToggle";
+import PilotPapers from "@/components/PilotPapers";
 import PortfolioManager from "@/components/PortfolioManager";
 import WhatsAppAlertsToggle from "@/components/WhatsAppAlertsToggle";
 import {
@@ -20,6 +21,8 @@ import {
   formatAmount,
   marketPricing,
 } from "@/config/credits";
+import { CERTIFICATE_EXPECTED, CERTIFICATE_HINT } from "@/config/papers";
+import { isExpired, loadPapers, papersDraft } from "@/lib/papers";
 import { creditBalance, expireCredits } from "@/lib/credits";
 import { isPortfolioConfigured, listPilotMedia } from "@/lib/portfolio";
 import { referralCodeFor, referralUrl, riskFreeSummary } from "@/lib/risk-free";
@@ -104,7 +107,22 @@ export default async function PilotBidsPage({
     riskFreeSummary(supabase, pilot.id).catch(() => null),
     referralCodeFor(supabase, pilot.id).catch(() => null),
   ]);
-  const media = await listPilotMedia(supabase, pilot.id).catch(() => null);
+  const [media, papers] = await Promise.all([
+    listPilotMedia(supabase, pilot.id).catch(() => null),
+    loadPapers(supabase, pilot.id).catch(() => undefined),
+  ]);
+  // What makes a profile look finished to a client. All of it is optional.
+  const profileParts = [
+    { label: "photos of your work", done: (media?.length ?? 0) > 0, href: "#portfolio" },
+    ...(CERTIFICATE_EXPECTED.includes(market.code) || papers?.certificate_number
+      ? [{ label: "your operator certificate", done: Boolean(papers?.certificate_number), href: "#papers" }]
+      : []),
+    {
+      label: "proof of insurance",
+      done: Boolean(papers?.proof_path) && !isExpired(papers?.insurance_expires_on),
+      href: "#papers",
+    },
+  ];
   const pricing = marketPricing(pilot.country_code);
   const launchDeadline = launchOfferDeadline(pilot);
   const bids = (bidRows ?? []) as Bid[];
@@ -148,7 +166,7 @@ export default async function PilotBidsPage({
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
         Everything for winning jobs is on this page: your job alerts, your credits, your automatic
-        bids and the photos and videos of your work. New here? Work down the list below.
+        bids, your work and your certificate details. New here? Work down the list below.
       </p>
 
       <DeskStartHere
@@ -160,6 +178,7 @@ export default async function PilotBidsPage({
         credits={balance}
         cheapestQuote={Math.min(...Object.values(QUOTE_COST))}
         hasWork={(media?.length ?? 0) > 0}
+        profileParts={profileParts}
       />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -343,6 +362,15 @@ export default async function PilotBidsPage({
             </p>
           </div>
         </aside>
+      </div>
+
+      <div className="mt-8">
+        <PilotPapers
+          token={params.token}
+          initial={papersDraft(papers)}
+          certificateHint={CERTIFICATE_HINT[market.code]}
+          enabled={papers !== undefined}
+        />
       </div>
 
       <div className="mt-8">

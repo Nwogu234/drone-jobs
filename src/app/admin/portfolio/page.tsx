@@ -5,6 +5,7 @@ import { MAX_PHOTOS, MAX_VIDEOS, storeLimitBytes } from "@/config/portfolio";
 import { getService } from "@/config/services";
 import { requireAdmin } from "@/lib/admin-auth";
 import { isPortfolioConfigured, storedBytes, type PilotMediaRow } from "@/lib/portfolio";
+import { isExpired, type PilotPapersRow } from "@/lib/papers";
 import { getServiceClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,15 @@ export default async function AdminPortfolioPage({ searchParams }: { searchParam
     .order("created_at", { ascending: false })
     .limit(300);
   const rows = (data ?? []) as PilotMediaRow[];
-  const pilotIds = Array.from(new Set(rows.map((r) => r.pilot_id)));
+  const { data: papersData, error: papersError } = await supabase
+    .from("pilot_papers")
+    .select("*")
+    .order("updated_at", { ascending: false })
+    .limit(300);
+  const papers = ((papersData ?? []) as PilotPapersRow[]).filter(
+    (p) => p.certificate_number || p.certificate_holder || p.insurer || p.insurance_expires_on || p.proof_path,
+  );
+  const pilotIds = Array.from(new Set([...rows, ...papers].map((r) => r.pilot_id)));
   const { data: pilotRows } = pilotIds.length
     ? await supabase.from("pilots").select("id, business_name, city, is_verified").in("id", pilotIds)
     : { data: [] };
@@ -77,6 +86,52 @@ export default async function AdminPortfolioPage({ searchParams }: { searchParam
           <p className="mt-2 text-sm text-amber-200">
             The portfolio table is missing. Run supabase/pilot-portfolio-2026-12-07.sql in the Supabase SQL editor.
           </p>
+        )}
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-bold text-white">Certificates and insurance</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Added by pilots, and optional. Clients are told we have not checked them. Files open through a link that works
+          for 10 minutes.
+        </p>
+        {papersError ? (
+          <p className="mt-4 text-sm text-amber-200">
+            The table is missing. Run supabase/pilot-papers-2026-12-25.sql in the Supabase SQL editor.
+          </p>
+        ) : papers.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-400">Nothing added yet.</p>
+        ) : (
+          <ul className="card mt-4 divide-y divide-slate-800">
+            {papers.map((row) => (
+              <li key={row.pilot_id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
+                <div className="min-w-0 break-words">
+                  <p className="font-semibold text-white">{pilots.get(row.pilot_id)?.business_name ?? "Unknown pilot"}</p>
+                  <p className="text-slate-300">
+                    Certificate: {row.certificate_number ?? "not added"}
+                    {row.certificate_holder ? `, held by ${row.certificate_holder}` : ""}
+                  </p>
+                  <p className="text-slate-300">
+                    Insurance: {row.insurer ?? "insurer not added"}
+                    {row.insurance_expires_on ? `, until ${row.insurance_expires_on}` : ""}
+                    {isExpired(row.insurance_expires_on) && <span className="text-amber-200"> (expired)</span>}
+                  </p>
+                </div>
+                {row.proof_path ? (
+                  <a
+                    href={`/api/admin/papers/${row.pilot_id}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="btn-secondary !px-3 !py-1.5"
+                  >
+                    Open proof
+                  </a>
+                ) : (
+                  <span className="text-slate-500">No file</span>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
