@@ -71,7 +71,13 @@ function postText(post: RawPost): string {
     post.postedAt ? `Posted: ${post.postedAt}` : null,
     `Today: ${new Date().toISOString().slice(0, 10)}`,
     post.title ? `Title: ${post.title}` : null,
-    `Text: ${post.body.slice(0, 4000)}`,
+    post.openedText
+      ? `Text of the post itself (our server opened the link; judge this, not the title): ${post.openedText.slice(0, 4000)}`
+      : `Text: ${post.body.slice(0, 4000)}`,
+    // The two can come from different posts, so a mismatch alone does not make a clear request false.
+    post.source === "web" && !post.openedText
+      ? "Note: a search engine gave this title and text, and they can come from different posts. If the title clearly asks for drone work and only the text does not fit, treat it as a request with confidence 50 to 60 and say in reason that the post must be opened first."
+      : null,
   ];
   return parts.filter(Boolean).join("\n");
 }
