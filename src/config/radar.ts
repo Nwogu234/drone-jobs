@@ -67,6 +67,8 @@ export const SKIP_WORDS =
 
 /** Posts older than this are ignored. */
 export const RADAR_MAX_AGE_DAYS = 14;
+/** Tenders stay open for weeks, so they are read for longer; the reply writer drops closed ones. */
+export const RADAR_TENDER_MAX_AGE_DAYS = 60;
 
 /** Leads below this score are kept out of the queue. */
 export const RADAR_MIN_CONFIDENCE = 50;
