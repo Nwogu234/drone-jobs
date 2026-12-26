@@ -10,6 +10,7 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
+| 2026-12-26 | *(waiting to merge)* | Claude Live always answers Clemence, answers up to 20 times in a thread instead of 8, and never goes silent on real work (it had stopped in the Cesspro Networks and FundPatnr threads) |
 | 2026-12-25 04:04 | #60 | A/B test of the first email to pilots (claim first against jobs first); pilots stuck in the email queue go first |
 | 2026-12-25 | #59 | Pilots can add their operator certificate number, the name it is held in, insurer, end date and proof of insurance to their profile, all optional; a "profile complete" bar on the pilot desk |
 | 2026-12-25 03:52 | #58 | The radar opens a post before judging it when the title clearly asks for a drone pilot (a real Cape Town job was skipped on 24 December) |
