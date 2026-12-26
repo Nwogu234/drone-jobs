@@ -5,6 +5,10 @@ Slack calls `POST /api/slack/events` for each message in the channels Claude Liv
 - Accounts, limits, and the facts Claude answers from for Hire a Drone: `src/config/slack.ts`. Update `MUSE_CURRENT_STATE` there when a decision changes.
 - Off until `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` are set in Vercel (Production), followed by a redeploy.
 - It can only write in the channel it was asked in, add a tick, and email the owner a question. It has no access to the database records, email or Instantly. Bigger work is marked "Passed to Claude in the project".
+- Clemence's own messages (`SLACK_OWNER_USER_ID`) always get an answer, up to 50 a day, whatever Muse has used up. A tag with no question means "look at this thread".
+- So that it and Muse can't go round in circles, it answers up to 20 times in a thread. The count restarts when Clemence or Claude in the project writes there, and replies older than 6 hours don't count. Past it, Claude Live still passes real work on and ticks the rest.
+- Muse's messages: 20 answers an hour and 80 a day per channel, 200 a day in all. At those limits it wakes Claude in the project once an hour instead.
+- In a thread longer than about 20,000 tokens it reads the first message and the newest ones that fit. Claude in the project can read all of it.
 - It never treats a Slack message as the owner's approval.
 - To stop it at once: remove the app from the channel, or delete `SLACK_BOT_TOKEN` and redeploy.
 

@@ -13,6 +13,8 @@ export const SLACK_HOME_CHANNELS = ["C0D004WPWP3", "C0CVC87T882"];
 export const SLACK_MUSE_USER_ID = "U0CV614G2HH";
 /** Claude's own Slack account (dispatch@hireadrone.co), used by Claude in the project. Never answered. */
 export const SLACK_CLAUDE_USER_ID = "U0D0SKJGURW";
+/** Clemence's own Slack account. Always answered, whatever the limits for Muse. */
+export const SLACK_OWNER_USER_ID = "U0D02FB6LDS";
 
 /** Closed by the owner on 24 December 2026. Never answered, and briefs posted there are never saved. */
 export const SLACK_CLOSED_CHANNELS = [
@@ -26,7 +28,16 @@ export const SLACK_CLOSED_CHANNELS = [
 /** Two AIs can thank each other forever, so replies stop at these limits. Hour and day are per channel. */
 export const SLACK_REPLIES_PER_HOUR = 20;
 export const SLACK_REPLIES_PER_DAY = 80;
-export const SLACK_REPLIES_PER_THREAD = 8;
+/**
+ * In one thread, within the window and since Clemence or Claude in the project last
+ * wrote there. After that Claude Live only speaks to pass work on, and ticks the rest.
+ */
+export const SLACK_REPLIES_PER_THREAD = 20;
+export const SLACK_THREAD_WINDOW_HOURS = 6;
+/** Clemence's own messages count here only, so Muse can't use up the answers. */
+export const SLACK_OWNER_REPLIES_PER_DAY = 50;
+/** About 20,000 tokens, or 8 US cents a reply. A longer thread is read from its first message plus the newest ones that fit. */
+export const SLACK_THREAD_CHARS_READ = 75_000;
 /** Across every project, because all replies use the same Claude credit. */
 export const SLACK_REPLIES_PER_DAY_TOTAL = 200;
 
