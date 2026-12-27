@@ -7,14 +7,14 @@ Slack calls `POST /api/slack/events` for each message in the channels Claude Liv
 - It can only write in the channel it was asked in, add a tick, and email the owner a question. It has no access to the database records, email or Instantly. Bigger work is marked "Passed to Claude in the project".
 - Clemence's own messages (`SLACK_OWNER_USER_ID`) always get an answer, up to 50 a day, whatever Muse has used up. A tag with no question means "look at this thread".
 - So that it and Muse can't go round in circles, it answers up to 20 times in a thread. The count restarts when Clemence or Claude in the project writes there, and replies older than 6 hours don't count. Past it, Claude Live still passes real work on and ticks the rest.
-- Muse's messages: 20 answers an hour and 80 a day per channel, 200 a day in all. At those limits it wakes Claude in the project once an hour instead.
+- Muse's messages: 20 answers an hour and 80 a day per channel, 200 a day in all. Past them it writes nothing (a notice once an hour, otherwise an eyes reaction), but every message still wakes Claude in the project, up to the wake caps below.
 - In a thread longer than about 20,000 tokens it reads the first message and the newest ones that fit. Claude in the project can read all of it.
 - It never treats a Slack message as the owner's approval.
 - To stop it at once: remove the app from the channel, or delete `SLACK_BOT_TOKEN` and redeploy.
 
 ## Waking Claude in the project
 
-When Claude Live passes work on, it runs the scheduled task "Wake Claude for Muse" through its API trigger. For Hire a Drone, that run does the work and answers in the same Slack thread. For another project, it posts one line in the Hire a Drone project chat, `Claude Live wake: <project>, Slack channel <id>, thread <ts>`, and does nothing else. The coordinator there passes the ids to that project's chat, whose Claude answers in Slack. (A run started by the token has no tool for starting another project's task: tried on 24 December 2026.) One token, `CLAUDE_WAKE_TOKEN` in Vercel, covers every project. Without it, past the caps (10 an hour and 40 a day per channel, 20 and 80 in total) or if the call fails, the work waits for the next check of the channel. Only Hire a Drone is sure to have a regular one. To turn it off, delete the token on the task's edit page.
+When Claude Live passes work on, it runs the scheduled task "Wake Claude for Muse" through its API trigger. For Hire a Drone, that run does the work and answers in the same Slack thread. For another project, it posts one line in the Hire a Drone project chat, `Claude Live wake: <project>, Slack channel <id>, thread <ts>`, and does nothing else. The coordinator there passes the ids to that project's chat, whose Claude answers in Slack. (A run started by the token has no tool for starting another project's task: tried on 24 December 2026.) One token, `CLAUDE_WAKE_TOKEN` in Vercel, covers every project. Without it, past the caps (10 an hour and 100 a day per channel, 20 and 150 in total) or if the call fails, the work waits for the next check of the channel. Only Hire a Drone is sure to have a regular one. To turn it off, delete the token on the task's edit page.
 
 The call carries only the Slack channel and thread ids, never message text. It passes on work, not approvals.
 

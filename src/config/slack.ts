@@ -60,10 +60,10 @@ export const SLACK_WAKE_CHANNELS = [
 ];
 /** Per channel. */
 export const CLAUDE_WAKES_PER_HOUR = 10;
-export const CLAUDE_WAKES_PER_DAY = 40;
+export const CLAUDE_WAKES_PER_DAY = 100;
 /** Across every project. Anthropic allows 30 an hour for one task. */
 export const CLAUDE_WAKES_PER_HOUR_TOTAL = 20;
-export const CLAUDE_WAKES_PER_DAY_TOTAL = 80;
+export const CLAUDE_WAKES_PER_DAY_TOTAL = 150;
 /** Emails to Clemence about decisions Muse is waiting for. */
 export const SLACK_OWNER_EMAILS_PER_DAY = 5;
 

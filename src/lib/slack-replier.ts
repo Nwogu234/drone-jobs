@@ -139,9 +139,12 @@ function transcript(messages: SlackMessage[], self: string | undefined): string 
     .join("\n\n");
 }
 
-/** Every message of a thread, oldest first. Slack sends the oldest ones first, a page at a time. */
+/**
+ * Every message of a thread, oldest first. Slack fills the first page with the newest
+ * messages and repeats the opening message on each page, so put them back in order.
+ */
 async function readThread(channel: string, ts: string): Promise<SlackMessage[]> {
-  const messages: SlackMessage[] = [];
+  const messages = new Map<string, SlackMessage>();
   let cursor = "";
   for (let page = 0; page < 10; page++) {
     const data = await slack<{ messages: SlackMessage[]; response_metadata?: { next_cursor?: string } }>("conversations.replies", {
@@ -150,11 +153,11 @@ async function readThread(channel: string, ts: string): Promise<SlackMessage[]> 
       limit: 200,
       ...(cursor ? { cursor } : {}),
     });
-    messages.push(...data.messages);
+    for (const message of data.messages) messages.set(message.ts, message);
     cursor = data.response_metadata?.next_cursor ?? "";
     if (!cursor) break;
   }
-  return messages;
+  return Array.from(messages.values()).sort((a, b) => Number(a.ts) - Number(b.ts));
 }
 
 /**
@@ -412,13 +415,17 @@ export async function answerSlackMessage(envelope: SlackEnvelope): Promise<void>
         (await allowed(`day:${channel}`, SLACK_REPLIES_PER_DAY, 24 * HOUR)) &&
         (await allowed("day-total", SLACK_REPLIES_PER_DAY_TOTAL, 24 * HOUR));
     if (!withinLimits) {
+      // Writing a reply is what costs money, so past the limit the project's Claude is still
+      // told about every message. Only the notice is held to one an hour.
+      const awake = await wakeProject(channel, threadTs);
       if (await allowed(`limit-notice:${fromOwner ? "owner" : channel}`, 1, HOUR)) {
-        const awake = await wakeProject(channel, threadTs);
         await post(
           channel,
           `I've reached my reply limit for now. Carry on with approved work.\n*Passed to Claude in the project:* please read the newest messages here and answer what is waiting.\n_${awake ? wakeNote(channel) : `Claude will pick it up ${whenRead(channel)}.`}_`,
           threadTs,
         );
+      } else if (awake) {
+        await slack("reactions.add", { channel, timestamp: event.ts, name: "eyes" });
       }
       return;
     }
