@@ -57,6 +57,7 @@ export const SLACK_WAKE_CHANNELS = [
   "C0D00A7VAP3", // proj-poolr
   "C0D00FXJX0R", // proj-iynfluencer
   "C0D02AJ6C4U", // proj-game
+  "C0D0MNG5X52", // proj-luke-app (the Postie project)
 ];
 /** Per channel. */
 export const CLAUDE_WAKES_PER_HOUR = 10;
