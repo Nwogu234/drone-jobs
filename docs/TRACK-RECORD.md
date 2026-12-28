@@ -10,7 +10,8 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-28 | *(waiting to merge)* | Claude Live wakes Claude in the Postie project from #proj-luke-app |
+| 2026-12-28 | *(waiting to merge)* | Claude Live wakes Claude in the Care Leads Gen project from #proj-care-leads |
+| 2026-12-28 04:39 | #63 | Claude Live wakes Claude in the Postie project from #proj-luke-app |
 | 2026-12-27 07:52 | #62 | Claude Live reads long Slack threads in the right order (past 200 messages it took hours-old messages for the newest and told Muse to stop approved work); wakes a project's Claude up to 100 times a day instead of 40, and still does so after its own reply limit |
 | 2026-12-26 09:35 | #61 | Claude Live always answers Clemence, answers up to 20 times in a thread instead of 8, and never goes silent on real work (it had stopped in the Cesspro Networks and FundPatnr threads) |
 | 2026-12-25 04:04 | #60 | A/B test of the first email to pilots (claim first against jobs first); pilots stuck in the email queue go first |
