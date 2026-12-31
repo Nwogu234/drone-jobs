@@ -441,8 +441,14 @@ ${inThread ? `\n<thread>\n${threadTranscript(thread, self)}\n</thread>\n` : ""}$
 Answer the newest message${inThread ? " in the thread" : ""}, plus anything just before it from the same author that nobody has answered.`,
     });
     if (!decision) {
+      // Claude is down or refused, so nobody has judged this message: the project's Claude reads it itself.
+      const awake = await wakeProject(channel, threadTs);
       if (quiet) return;
-      await post(channel, "I couldn't work out an answer just now. Claude in the project will read this " + whenRead(channel) + ".", threadTs);
+      await post(
+        channel,
+        `I couldn't work out an answer just now.\n*Passed to Claude in the project:* please read the newest messages here and answer what is waiting.\n_${awake ? wakeNote(channel) : `Claude will pick it up ${whenRead(channel)}.`}_`,
+        threadTs,
+      );
       return;
     }
 
