@@ -10,7 +10,8 @@ Keep this file updated in the same pull request as each change.
 
 | Date | PR | What changed |
 |---|---|---|
-| 2026-12-28 | *(waiting to merge)* | Claude Live wakes Claude in the Care Leads Gen project from #proj-care-leads |
+| 2026-12-31 | *(waiting to merge)* | When Claude Live can't write an answer (its Claude key stopped working on 28 or 29 December), it still wakes the project's Claude to answer |
+| 2026-12-28 13:17 | #64 | Claude Live wakes Claude in the Care Leads Gen project from #proj-care-leads |
 | 2026-12-28 04:39 | #63 | Claude Live wakes Claude in the Postie project from #proj-luke-app |
 | 2026-12-27 07:52 | #62 | Claude Live reads long Slack threads in the right order (past 200 messages it took hours-old messages for the newest and told Muse to stop approved work); wakes a project's Claude up to 100 times a day instead of 40, and still does so after its own reply limit |
 | 2026-12-26 09:35 | #61 | Claude Live always answers Clemence, answers up to 20 times in a thread instead of 8, and never goes silent on real work (it had stopped in the Cesspro Networks and FundPatnr threads) |
